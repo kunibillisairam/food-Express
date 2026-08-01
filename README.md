@@ -29,13 +29,13 @@ Food Express operates to serve both customers and administrators, solving key op
 *(Ensure your screenshots are uploaded to a `screenshots` folder in this repository for them to display below)*
 
 ### 1. Home / Menu Screen
-![Home Screen](screenshots/1.png)
+![Home Screen](screensorts/home.png.png)
 
 ### 2. User Dashboard
-![User Dashboard](screenshots/2.png)
+![User Dashboard](screensorts/account.png.png)
 
 ### 3. Cart & Squad Sustenance
-![Cart Screen](screenshots/3.png)
+![Cart Screen](screensorts/cart.png.png)
 
 ### 4. Checkout & Rewards
-![Checkout Screen](screenshots/4.png)
+![Checkout Screen](screensorts/payment.png.png)
