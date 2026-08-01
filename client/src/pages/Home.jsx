@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useMemo, useCallback, useRef } from 'react';
 import { foodData, categories } from '../data/foodData';
 import { CartContext } from '../context/CartContext';
 import axios from 'axios';
@@ -17,6 +17,8 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
     const { addToCart } = useContext(CartContext);
     const [isStandalone, setIsStandalone] = useState(false);
     const [ratings, setRatings] = useState({});
+    const [visibleCount, setVisibleCount] = useState(8);
+    const sentinelRef = useRef(null);
 
     // Dynamic Menu Data
     const [foodItems, setFoodItems] = useState([]);
@@ -117,16 +119,43 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
 
 
 
-    // Filter logic
-    const filteredFood = foodItems.filter(item => {
-        const matchesCategory = activeCategory === 'All' || item.category === activeCategory;
-        const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
-        return matchesCategory && matchesSearch;
-    });
+    // Filter logic memoized
+    const filteredFood = useMemo(() => {
+        return foodItems.filter(item => {
+            const matchesCategory = activeCategory === 'All' || item.category === activeCategory;
+            const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
+            return matchesCategory && matchesSearch;
+        });
+    }, [foodItems, activeCategory, searchTerm]);
 
-    const handleAdd = (item) => {
+    const handleAdd = useCallback((item) => {
         addToCart(item);
-    };
+    }, [addToCart]);
+
+    useEffect(() => {
+        setVisibleCount(8);
+    }, [activeCategory, searchTerm]);
+
+    useEffect(() => {
+        if (loading || filteredFood.length <= visibleCount) return;
+
+        const observer = new IntersectionObserver((entries) => {
+            if (entries[0].isIntersecting) {
+                setVisibleCount(prev => Math.min(prev + 8, filteredFood.length));
+            }
+        }, { rootMargin: '200px' });
+
+        const currentSentinel = sentinelRef.current;
+        if (currentSentinel) {
+            observer.observe(currentSentinel);
+        }
+
+        return () => {
+            if (currentSentinel) {
+                observer.unobserve(currentSentinel);
+            }
+        };
+    }, [loading, filteredFood.length, visibleCount]);
 
     return (
         <div className="home-page fade-in">
@@ -191,7 +220,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                             {loading ? (
                                 [...Array(8)].map((_, i) => <SkeletonCard key={i} />)
                             ) : (
-                                filteredFood.map(item => (
+                                filteredFood.slice(0, visibleCount).map(item => (
                                     <HolographicCard
                                         key={item.id}
                                         item={item}
@@ -202,6 +231,12 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                                 ))
                             )}
                         </div>
+
+                        {filteredFood.length > visibleCount && (
+                            <div ref={sentinelRef} style={{ height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '20px 0' }}>
+                                <div className="spinner-mini" style={{ width: '24px', height: '24px', border: '3px solid rgba(255, 71, 87, 0.1)', borderTopColor: '#ff4757', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                            </div>
+                        )}
 
                         {!loading && filteredFood.length === 0 && (
                             <div style={{ textAlign: 'center', fontSize: '1.2rem', color: '#888', marginTop: '3rem' }}>

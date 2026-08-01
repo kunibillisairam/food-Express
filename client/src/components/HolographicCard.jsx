@@ -151,4 +151,4 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
     );
 };
 
-export default HolographicCard;
+export default React.memo(HolographicCard);

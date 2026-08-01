@@ -2,22 +2,22 @@ import React, { useState, useContext, useEffect } from 'react';
 import { AuthProvider, AuthContext } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import Navbar from './components/Navbar';
-import Home from './pages/Home';
-import Cart from './pages/Cart';
-import Payment from './pages/Payment';
-import Success from './pages/Success';
-import Login from './pages/Login';
-import Signup from './pages/Signup';
-import AdminOrders from './pages/AdminOrders';
-import AdminDashboard from './pages/AdminDashboard';
-import MyOrders from './pages/MyOrders';
-import Profile from './pages/Profile';
-import DeliveryTracker from './pages/DeliveryTracker';
-import Fabricator from './pages/Fabricator';
-import DeliveryDashboard from './pages/DeliveryDashboard';
-import CampaignManager from './pages/CampaignManager';
-import AdminMenuManager from './pages/AdminMenuManager';
-import Company from './pages/Company';
+const Home = React.lazy(() => import('./pages/Home'));
+const Cart = React.lazy(() => import('./pages/Cart'));
+const Payment = React.lazy(() => import('./pages/Payment'));
+const Success = React.lazy(() => import('./pages/Success'));
+const Login = React.lazy(() => import('./pages/Login'));
+const Signup = React.lazy(() => import('./pages/Signup'));
+const AdminOrders = React.lazy(() => import('./pages/AdminOrders'));
+const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard'));
+const MyOrders = React.lazy(() => import('./pages/MyOrders'));
+const Profile = React.lazy(() => import('./pages/Profile'));
+const DeliveryTracker = React.lazy(() => import('./pages/DeliveryTracker'));
+const Fabricator = React.lazy(() => import('./pages/Fabricator'));
+const DeliveryDashboard = React.lazy(() => import('./pages/DeliveryDashboard'));
+const CampaignManager = React.lazy(() => import('./pages/CampaignManager'));
+const AdminMenuManager = React.lazy(() => import('./pages/AdminMenuManager'));
+const Company = React.lazy(() => import('./pages/Company'));
 
 import Footer from './components/Footer';
 import StarfieldBackground from './components/StarfieldBackground';
@@ -127,32 +127,43 @@ const Main = () => {
   };
 
   const renderView = () => {
-    switch (view) {
-      case 'home': return (
-        <Home
-          activeCategory={category}
-          setCategory={setCategory}
-          setView={handleViewChange}
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
-        />
-      );
-      case 'cart': return <Cart setView={handleViewChange} />;
-      case 'payment': return <Payment setView={handleViewChange} />;
-      case 'success': return <Success setView={handleViewChange} />;
-      case 'admin-orders': return <AdminOrders setView={handleViewChange} />;
-      case 'my-orders': return <MyOrders setView={handleViewChange} />;
-      case 'profile': return <Profile setView={handleViewChange} />;
-      case 'login': return <Login setView={handleViewChange} />;
-      case 'signup': return <Signup setView={handleViewChange} />;
-      case 'quantum-tracker': return <DeliveryTracker setView={handleViewChange} orderId={selectedOrderId} />;
-      case 'fabricator': return <Fabricator setView={handleViewChange} />;
-      case 'delivery-partner': return <DeliveryDashboard setView={handleViewChange} />;
-      case 'campaign-manager': return <CampaignManager setView={handleViewChange} />;
-      case 'admin-menu': return <AdminMenuManager setView={handleViewChange} />;
-      case 'company': return <Company />;
-      default: return <Home activeCategory={category} setCategory={setCategory} setView={handleViewChange} />;
-    }
+    return (
+      <React.Suspense fallback={
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh', flexDirection: 'column', gap: '15px' }}>
+          <div className="spinner-mini" style={{ width: '40px', height: '40px', border: '3px solid rgba(255, 71, 87, 0.1)', borderTopColor: '#ff4757', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+          <div style={{ color: '#ff4757', fontWeight: 'bold', fontSize: '0.9rem', letterSpacing: '1px' }}>LOADING NEURAL GRID...</div>
+        </div>
+      }>
+        {(() => {
+          switch (view) {
+            case 'home': return (
+              <Home
+                activeCategory={category}
+                setCategory={setCategory}
+                setView={handleViewChange}
+                searchTerm={searchTerm}
+                setSearchTerm={setSearchTerm}
+              />
+            );
+            case 'cart': return <Cart setView={handleViewChange} />;
+            case 'payment': return <Payment setView={handleViewChange} />;
+            case 'success': return <Success setView={handleViewChange} />;
+            case 'admin-orders': return <AdminOrders setView={handleViewChange} />;
+            case 'my-orders': return <MyOrders setView={handleViewChange} />;
+            case 'profile': return <Profile setView={handleViewChange} />;
+            case 'login': return <Login setView={handleViewChange} />;
+            case 'signup': return <Signup setView={handleViewChange} />;
+            case 'quantum-tracker': return <DeliveryTracker setView={handleViewChange} orderId={selectedOrderId} />;
+            case 'fabricator': return <Fabricator setView={handleViewChange} />;
+            case 'delivery-partner': return <DeliveryDashboard setView={handleViewChange} />;
+            case 'campaign-manager': return <CampaignManager setView={handleViewChange} />;
+            case 'admin-menu': return <AdminMenuManager setView={handleViewChange} />;
+            case 'company': return <Company />;
+            default: return <Home activeCategory={category} setCategory={setCategory} setView={handleViewChange} />;
+          }
+        })()}
+      </React.Suspense>
+    );
   };
 
   const showNavbar = view !== 'login' && view !== 'signup';

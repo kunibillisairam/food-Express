@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState, useEffect, useCallback } from 'react';
 // Favorites Feature Implemented
 import { AuthContext } from '../context/AuthContext';
 import { CartContext } from '../context/CartContext';
@@ -13,6 +13,12 @@ import HolographicCard from '../components/HolographicCard';
 const Profile = ({ setView }) => {
     const { user, logout, updateUser } = useContext(AuthContext);
     const { addToCart } = useContext(CartContext);
+
+    const handleAdd = useCallback((item) => {
+        addToCart(item);
+    }, [addToCart]);
+
+    const handleSetCategory = useCallback(() => {}, []);
     const [address, setAddress] = useState(user?.address || '');
     const [isEditingAddress, setIsEditingAddress] = useState(false);
     const [orders, setOrders] = useState([]);
@@ -1059,8 +1065,8 @@ const Profile = ({ setView }) => {
                                             <HolographicCard
                                                 key={item.id}
                                                 item={item}
-                                                handleAdd={(item) => addToCart(item)}
-                                                setCategory={() => { }}
+                                                handleAdd={handleAdd}
+                                                setCategory={handleSetCategory}
                                                 rating={0}
                                             />
                                         ))}
