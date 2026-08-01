@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './WarpTransition.css';
 
 const WarpTransition = ({ isActive, onTransitionPeak }) => {
@@ -6,8 +6,25 @@ const WarpTransition = ({ isActive, onTransitionPeak }) => {
     const animationRef = useRef(null);
     const starsRef = useRef([]);
     const speedRef = useRef(2);
+    const [shouldRender, setShouldRender] = useState(false);
+
+    // Handle render state with a delay for exit animation
+    useEffect(() => {
+        let timer;
+        if (isActive) {
+            setShouldRender(true);
+        } else {
+            // Keep rendering for 500ms to allow CSS opacity transition to complete
+            timer = setTimeout(() => {
+                setShouldRender(false);
+            }, 500);
+        }
+        return () => clearTimeout(timer);
+    }, [isActive]);
 
     useEffect(() => {
+        if (!shouldRender) return;
+
         const canvas = canvasRef.current;
         if (!canvas) return;
 
@@ -19,7 +36,6 @@ const WarpTransition = ({ isActive, onTransitionPeak }) => {
         const centerX = width / 2;
         const centerY = height / 2;
 
-        // Initialize stars
         const initStars = () => {
             const stars = [];
             for (let i = 0; i < 1000; i++) {
@@ -35,45 +51,35 @@ const WarpTransition = ({ isActive, onTransitionPeak }) => {
         initStars();
 
         const draw = () => {
-            // Trail effect
             ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
             ctx.fillRect(0, 0, width, height);
 
             if (isActive) {
-                // Accelerate
                 speedRef.current = speedRef.current < 50 ? speedRef.current * 1.1 : 50;
             } else {
-                // Decelerate or idle
                 speedRef.current = 2;
             }
 
             const stars = starsRef.current;
-
             ctx.fillStyle = '#fff';
 
             for (let i = 0; i < stars.length; i++) {
                 const star = stars[i];
-
-                // Move star closer
                 star.z -= speedRef.current;
 
-                // Reset star if it passes screen
                 if (star.z <= 0) {
                     star.z = width;
                     star.x = Math.random() * width - centerX;
                     star.y = Math.random() * height - centerY;
                 }
 
-                // Project star
                 const k = 128.0 / star.z;
                 const px = star.x * k + centerX;
                 const py = star.y * k + centerY;
 
-                // Draw
                 if (px >= 0 && px <= width && py >= 0 && py <= height) {
                     const size = (1 - star.z / width) * 4;
 
-                    // Create streak if speed is high
                     if (speedRef.current > 10) {
                         const prevK = 128.0 / (star.z + speedRef.current * 2);
                         const prevPx = star.x * prevK + centerX;
@@ -109,14 +115,11 @@ const WarpTransition = ({ isActive, onTransitionPeak }) => {
             cancelAnimationFrame(animationRef.current);
             window.removeEventListener('resize', handleResize);
         };
-    }, [isActive]);
+    }, [shouldRender, isActive]);
 
-    // Handle the timing of the transition peak (when to actually swap the page)
     useEffect(() => {
         let timer;
         if (isActive) {
-            // Trigger the "page swap" halfway through the high speed phase
-            // Let's say we give it 300ms to speed up
             timer = setTimeout(() => {
                 if (onTransitionPeak) onTransitionPeak();
             }, 500);
@@ -124,12 +127,7 @@ const WarpTransition = ({ isActive, onTransitionPeak }) => {
         return () => clearTimeout(timer);
     }, [isActive, onTransitionPeak]);
 
-    if (!isActive && speedRef.current <= 2) return null; // Or keep it rendered constantly if we want persistent background? 
-    // Creating "Exit" transition:
-    // User wants "stars in background stretch". 
-    // If we return null, it vanishes. Let's keep it mounted but hidden via CSS opacity if needed, 
-    // or just let it unmount. 
-    // The request implies it appears during transition.
+    if (!shouldRender) return null;
 
     return (
         <div className={`warp-container ${isActive ? 'active' : ''}`} style={{ opacity: isActive ? 1 : 0, transition: 'opacity 0.2s' }}>

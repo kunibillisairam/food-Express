@@ -10,7 +10,6 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
     const imgRef = useRef(null);
     const { triggerFly } = useCartAnimation();
     const { user, toggleFavorite } = useContext(AuthContext);
-    const [rotation, setRotation] = useState({ x: 0, y: 0 });
     const [isHovered, setIsHovered] = useState(false);
 
     const isFavorite = user?.favorites?.includes(item.id);
@@ -48,21 +47,16 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
         const card = cardRef.current;
         const rect = card.getBoundingClientRect();
 
-        // Calculate mouse position relative to card center
-        const x = e.clientX - rect.left; // x position within the element.
-        const y = e.clientY - rect.top;  // y position within the element.
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
 
         const centerX = rect.width / 2;
         const centerY = rect.height / 2;
 
-        // Calculate rotation values (max +/- 10 degrees is usually subtle and nice)
-        // RotateY corresponds to X movement (left/right)
-        // RotateX corresponds to Y movement (up/down) - inverted
-
         const rotateX = ((y - centerY) / centerY) * -10;
         const rotateY = ((x - centerX) / centerX) * 10;
 
-        setRotation({ x: rotateX, y: rotateY });
+        card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
     };
 
     const handleMouseEnter = () => {
@@ -71,7 +65,9 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
 
     const handleMouseLeave = () => {
         setIsHovered(false);
-        setRotation({ x: 0, y: 0 });
+        if (cardRef.current) {
+            cardRef.current.style.transform = '';
+        }
     };
 
     return (
@@ -82,11 +78,6 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
                 onMouseMove={handleMouseMove}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
-                style={{
-                    transform: isHovered
-                        ? `perspective(1000px) rotateX(${rotation.x}deg) rotateY(${rotation.y}deg) scale3d(1.02, 1.02, 1.02)`
-                        : `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`
-                }}
             >
                 <div className="food-img-container" onClick={() => setCategory(item.category)}>
                     <img
@@ -95,9 +86,6 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
                         alt={item.name}
                         className="food-img"
                         loading="lazy"
-                        style={{
-                            transform: isHovered ? 'translateZ(30px) scale(1.1)' : 'translateZ(0) scale(1)'
-                        }}
                     />
 
                     {/* Favorite Button */}
@@ -124,7 +112,6 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
                         <span
                             className="offer-badge"
                             style={{
-                                transform: isHovered ? 'translateZ(50px)' : 'translateZ(0)',
                                 backgroundColor: item.offerTag?.color || '#ff4757'
                             }}
                         >
@@ -132,12 +119,7 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
                         </span>
                     )}
                 </div>
-                <div
-                    className="food-info"
-                    style={{
-                        transform: isHovered ? 'translateZ(20px)' : 'translateZ(0)',
-                    }}
-                >
+                <div className="food-info">
                     <h3 className="food-title" onClick={() => setCategory(item.category)}>{item.name}</h3>
                     <div className="food-meta">
                         <span className="food-category">{item.category}</span>
