@@ -40,7 +40,7 @@ Food Express operates to serve both customers and administrators, solving key op
 
 ## 📸 Screenshots
 
-*(Ensure your screenshots are uploaded to a `screenshots` folder in this repository for them to display below)*
+*(Screenshots directly from the app's interface)*
 
 ### 1. Home / Menu Screen
 ![Home Screen](screensorts/home.png.png)
