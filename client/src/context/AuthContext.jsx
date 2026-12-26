@@ -95,10 +95,17 @@ export const AuthProvider = ({ children }) => {
     const forgotPassword = async (email) => {
         try {
             const cleanEmail = (email || '').trim().toLowerCase();
-            const res = await axios.post(`${API_BASE_URL}/api/auth/forgot-password`, { email: cleanEmail });
+            const res = await axios.post(
+                `${API_BASE_URL}/api/auth/forgot-password`,
+                { email: cleanEmail },
+                { timeout: 15000 }
+            );
             return { success: true, message: res.data.message };
         } catch (err) {
-            const msg = err.response?.data?.message || 'Failed to send OTP';
+            const isTimeout = err.code === 'ECONNABORTED';
+            const msg = isTimeout
+                ? 'Request timed out. The email server took too long to respond.'
+                : (err.response?.data?.message || 'Failed to send OTP');
             return { success: false, message: msg };
         }
     };

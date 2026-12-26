@@ -216,7 +216,7 @@
     margin-bottom: 1.5rem;
 }
 
-.form-input {
+.auth-glass-card .form-group .form-input {
     width: 100%;
     background: rgba(0, 0, 0, 0.2);
     border: 1px solid rgba(255, 255, 255, 0.1);
@@ -226,6 +226,7 @@
     font-size: 1rem;
     font-family: inherit;
     transition: all 0.3s ease;
+    box-sizing: border-box;
 }
 
 .form-input:focus {
@@ -242,6 +243,8 @@
     transform: translateY(-50%);
     color: #64748b;
     transition: color 0.3s;
+    pointer-events: none;
+    z-index: 2;
 }
 
 .form-input:focus~.input-icon {

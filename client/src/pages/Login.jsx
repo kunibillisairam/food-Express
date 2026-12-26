@@ -63,8 +63,10 @@ const Login = ({ setView }) => {
 
     const handleForgotPassword = async (e) => {
         e.preventDefault();
+        setError('');
         const cleanEmail = email.trim().toLowerCase();
         if (!cleanEmail) {
+            setError("Please enter your registered email address");
             toast.error("Please enter your registered email address");
             return;
         }
@@ -73,9 +75,11 @@ const Login = ({ setView }) => {
         setLoading(false);
         if (res.success) {
             setEmail(cleanEmail);
+            setError('');
             toast.success(res.message);
             setAuthMode('otp');
         } else {
+            setError(res.message);
             toast.error(res.message);
         }
     };
@@ -149,6 +153,20 @@ const Login = ({ setView }) => {
                             />
                             <div className="input-icon">📧</div>
                         </div>
+                        {error && (
+                            <div className="error-message" style={{
+                                color: '#ff4757',
+                                background: 'rgba(255, 71, 87, 0.1)',
+                                padding: '10px',
+                                borderRadius: '8px',
+                                marginBottom: '15px',
+                                textAlign: 'center',
+                                fontSize: '0.85rem',
+                                border: '1px solid rgba(255, 71, 87, 0.2)'
+                            }}>
+                                {error}
+                            </div>
+                        )}
                         <button className="auth-btn-primary" disabled={loading}>
                             {loading ? <div className="spinner-mini"></div> : 'Send OTP'}
                         </button>

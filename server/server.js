@@ -105,14 +105,98 @@ const seedMenuData = async () => {
 };
 
 
-// Email Transporter for Forgot Password OTP
+// Email Transporter for Forgot Password OTP (explicit timeouts so Render SMTP blocks fail fast instead of hanging)
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
         user: process.env.EMAIL_USER,
         pass: process.env.EMAIL_PASS
-    }
+    },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000
 });
+
+// Send OTP email via HTTPS API (recommended on Render Free Tier where SMTP ports are blocked) or Gmail SMTP fallback
+const sendOtpEmail = async ({ to, username, otp }) => {
+    const subject = 'FoodExpress Password Reset OTP';
+    const html = `
+        <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+            <h2 style="color: #ff4757;">FoodExpress Password Reset</h2>
+            <p>Hello ${username},</p>
+            <p>Your OTP for resetting your password is:</p>
+            <div style="font-size: 24px; font-weight: bold; padding: 10px; background: #f8f9fa; text-align: center; border-radius: 5px; letter-spacing: 4px;">
+                ${otp}
+            </div>
+            <p>This OTP is valid for 10 minutes.</p>
+            <p>If you didn't request this, please ignore this email.</p>
+        </div>
+    `;
+
+    // 1. Resend HTTPS API (Port 443 - works on Render Free Tier)
+    if (process.env.RESEND_API_KEY) {
+        const res = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                from: process.env.RESEND_FROM || 'FoodExpress <onboarding@resend.dev>',
+                to: [to],
+                subject,
+                html
+            }),
+            signal: AbortSignal.timeout(10000)
+        });
+        if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`Resend API error (${res.status}): ${errText}`);
+        }
+        return 'resend';
+    }
+
+    // 2. Brevo HTTPS API (Port 443 - works on Render Free Tier, sends to any email on free tier)
+    if (process.env.BREVO_API_KEY) {
+        const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: {
+                'api-key': process.env.BREVO_API_KEY,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                sender: {
+                    name: 'FoodExpress',
+                    email: process.env.EMAIL_USER || 'noreply@foodexpress.app'
+                },
+                to: [{ email: to, name: username }],
+                subject,
+                htmlContent: html
+            }),
+            signal: AbortSignal.timeout(10000)
+        });
+        if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`Brevo API error (${res.status}): ${errText}`);
+        }
+        return 'brevo';
+    }
+
+    // 3. Gmail SMTP Fallback (works locally & on paid hosts that allow ports 465/587)
+    if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+        await transporter.sendMail({
+            from: process.env.EMAIL_USER,
+            to,
+            subject,
+            html
+        });
+        return 'smtp';
+    }
+
+    // 4. Simulation fallback when no provider credentials are configured
+    console.log("SIMULATING EMAIL (No email credentials configured): OTP is", otp);
+    return 'simulated';
+};
 
 const http = require('http');
 const { Server } = require('socket.io');
@@ -2007,39 +2091,30 @@ app.post('/api/auth/forgot-password', async (req, res) => {
         user.resetPasswordExpires = Date.now() + 600000; // 10 minutes
         await user.save();
 
-        // Send Email
-        const mailOptions = {
-            from: process.env.EMAIL_USER,
+        const method = await sendOtpEmail({
             to: user.email,
-            subject: 'FoodExpress Password Reset OTP',
-            html: `
-                <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
-                    <h2 style="color: #ff4757;">FoodExpress Password Reset</h2>
-                    <p>Hello ${user.username},</p>
-                    <p>Your OTP for resetting password is:</p>
-                    <div style="font-size: 24px; font-weight: bold; padding: 10px; background: #f8f9fa; text-align: center; border-radius: 5px;">
-                        ${otp}
-                    </div>
-                    <p>This OTP is valid for 10 minutes.</p>
-                    <p>If you didn't request this, please ignore this email.</p>
-                </div>
-            `
-        };
+            username: user.username,
+            otp
+        });
 
-        if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-            await transporter.sendMail(mailOptions);
-            res.json({ success: true, message: 'OTP sent to your registered email' });
-        } else {
-            console.log("SIMULATING EMAIL (No EMAIL_USER/EMAIL_PASS in .env): OTP is", otp);
-            res.json({
+        if (method === 'simulated') {
+            return res.json({
                 success: true,
-                message: 'OTP generated (Simulation Mode: configure EMAIL_USER & EMAIL_PASS to send real emails)'
+                message: 'OTP generated (Simulation Mode: configure BREVO_API_KEY, RESEND_API_KEY, or EMAIL_USER/EMAIL_PASS)'
             });
         }
 
+        res.json({ success: true, message: 'OTP sent to your registered email' });
+
     } catch (err) {
         console.error('Forgot Password Error:', err.message);
-        res.status(500).json({ message: 'Failed to send OTP email. Check server email configuration.', error: err.message });
+        const isTimeout = /timeout|ETIMEDOUT|ECONNREFUSED|ENETUNREACH/i.test(err.message);
+        res.status(500).json({
+            message: isTimeout
+                ? 'Email server timed out. Render Free Tier blocks SMTP ports — set BREVO_API_KEY or RESEND_API_KEY on Render to send OTP over HTTPS.'
+                : 'Failed to send OTP email. Check server email configuration.',
+            error: err.message
+        });
     }
 });
 
