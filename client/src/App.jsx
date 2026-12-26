@@ -21,12 +21,12 @@ const Company = React.lazy(() => import('./pages/Company'));
 
 import Footer from './components/Footer';
 import StarfieldBackground from './components/StarfieldBackground';
-import VoiceCommander from './components/VoiceCommander';
+const VoiceCommander = React.lazy(() => import('./components/VoiceCommander'));
 import { initGlobalSound } from './utils/soundEffects';
 import { CartAnimationProvider } from './context/CartAnimationContext';
 import { Toaster } from 'react-hot-toast';
-import InstallPWA from './components/InstallPWA';
-import NotificationPrompt from './components/NotificationPrompt';
+const InstallPWA = React.lazy(() => import('./components/InstallPWA'));
+const NotificationPrompt = React.lazy(() => import('./components/NotificationPrompt'));
 import { onMessageListener } from './firebase';
 
 // FCM Notification System - Foreground message handler
@@ -169,13 +169,12 @@ const Main = () => {
   const showNavbar = view !== 'login' && view !== 'signup';
   const isYellowBg = ['home', 'admin-orders', 'my-orders', 'profile'].includes(view);
 
-  // For sci-fi feel, we use a semi-transparent overlay if yellow is needed, 
-  // otherwise we let the Starfield shine through.
-  const mainBg = isYellowBg ? 'rgba(255, 249, 196, 0.5)' : 'transparent';
+  // Use opaque background on light views to avoid full-screen alpha compositing lag
+  const mainBg = isYellowBg ? '#fffdf2' : '#05050a';
 
   return (
-    <div className={`app-container view-${view}`} style={{ minHeight: '100vh', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', background: mainBg, transition: 'background 0.3s' }}>
-      <StarfieldBackground />
+    <div className={`app-container view-${view}`} style={{ minHeight: '100vh', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', background: mainBg }}>
+      {!isYellowBg && <StarfieldBackground />}
       {showNavbar && (
         <Navbar
           setView={handleViewChange}
@@ -191,16 +190,18 @@ const Main = () => {
       {/* Footer - Only show on Home page */}
       {view === 'home' && <Footer />}
 
-      {/* Voice Commander */}
-      {showNavbar && (
-        <VoiceCommander
-          setView={handleViewChange}
-          setSearchTerm={setSearchTerm}
-          setCategory={setCategory}
-        />
-      )}
-      <InstallPWA />
-      <NotificationPrompt />
+      {/* Lazy-loaded auxiliary widgets */}
+      <React.Suspense fallback={null}>
+        {showNavbar && (
+          <VoiceCommander
+            setView={handleViewChange}
+            setSearchTerm={setSearchTerm}
+            setCategory={setCategory}
+          />
+        )}
+        <InstallPWA />
+        <NotificationPrompt />
+      </React.Suspense>
 
     </div>
   );

@@ -1,10 +1,16 @@
 .starfield-canvas {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
+    inset: 0;
     z-index: -10;
     pointer-events: none;
-    background: radial-gradient(circle at center, #0a0a12 0%, #000000 100%);
+    background-color: #05050a;
+    background-image:
+        radial-gradient(1.5px 1.5px at 20px 30px, rgba(255, 255, 255, 0.75), transparent),
+        radial-gradient(1px 1px at 90px 140px, rgba(255, 255, 255, 0.55), transparent),
+        radial-gradient(1.5px 1.5px at 180px 70px, rgba(255, 255, 255, 0.65), transparent),
+        radial-gradient(1px 1px at 240px 210px, rgba(255, 255, 255, 0.45), transparent),
+        radial-gradient(1.5px 1.5px at 310px 120px, rgba(255, 255, 255, 0.7), transparent),
+        radial-gradient(circle at center, #0a0a12 0%, #000000 100%);
+    background-size: 360px 280px, 360px 280px, 360px 280px, 360px 280px, 360px 280px, 100% 100%;
+    contain: strict;
 }

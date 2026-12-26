@@ -8,6 +8,8 @@ import './HolographicCard.css';
 const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
     const cardRef = useRef(null);
     const imgRef = useRef(null);
+    const rafRef = useRef(null);
+    const rectRef = useRef(null);
     const { triggerFly } = useCartAnimation();
     const { user, toggleFavorite } = useContext(AuthContext);
     const [isHovered, setIsHovered] = useState(false);
@@ -42,29 +44,41 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
     };
 
     const handleMouseMove = (e) => {
-        if (!cardRef.current) return;
+        if (!cardRef.current || !rectRef.current) return;
+        const clientX = e.clientX;
+        const clientY = e.clientY;
 
-        const card = cardRef.current;
-        const rect = card.getBoundingClientRect();
-
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-
-        const centerX = rect.width / 2;
-        const centerY = rect.height / 2;
-
-        const rotateX = ((y - centerY) / centerY) * -10;
-        const rotateY = ((x - centerX) / centerX) * 10;
-
-        card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+        if (rafRef.current) return;
+        rafRef.current = window.requestAnimationFrame(() => {
+            const card = cardRef.current;
+            const rect = rectRef.current;
+            if (card && rect) {
+                const x = clientX - rect.left;
+                const y = clientY - rect.top;
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                const rotateX = ((y - centerY) / centerY) * -8;
+                const rotateY = ((x - centerX) / centerX) * 8;
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+            }
+            rafRef.current = null;
+        });
     };
 
     const handleMouseEnter = () => {
         setIsHovered(true);
+        if (cardRef.current) {
+            rectRef.current = cardRef.current.getBoundingClientRect();
+        }
     };
 
     const handleMouseLeave = () => {
         setIsHovered(false);
+        rectRef.current = null;
+        if (rafRef.current) {
+            cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+        }
         if (cardRef.current) {
             cardRef.current.style.transform = '';
         }
@@ -86,6 +100,7 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
                         alt={item.name}
                         className="food-img"
                         loading="lazy"
+                        decoding="async"
                     />
 
                     {/* Favorite Button */}
