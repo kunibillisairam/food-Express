@@ -268,19 +268,19 @@ const AdminDashboard = ({ setView }) => {
             {/* Top Request: KPI Grid (Desktop) / Scroller (Mobile) */}
             <div className="kpi-scroller">
                 <div className="glass-card kpi-card">
-                    <span className="kpi-label">Total Revenue</span>
+                    <span className="kpi-label">Daily Revenue</span>
                     <span className="kpi-value" style={{ color: '#55efc4' }}>₹{analytics?.dailyRevenue || 0}</span>
-                    <div style={{ fontSize: '0.7rem', color: '#aaa' }}>+12% from yesterday</div>
+                    <div style={{ fontSize: '0.7rem', color: '#aaa' }}>₹{analytics?.totalRevenue || 0} all-time</div>
                 </div>
                 <div className="glass-card kpi-card">
                     <span className="kpi-label">Orders Today</span>
                     <span className="kpi-value">{analytics?.dailyOrders || 0}</span>
-                    <div style={{ fontSize: '0.7rem', color: '#aaa' }}>New orders</div>
+                    <div style={{ fontSize: '0.7rem', color: '#aaa' }}>{analytics?.totalOrders || 0} total orders</div>
                 </div>
                 <div className="glass-card kpi-card">
-                    <span className="kpi-label">Active Users</span>
-                    <span className="kpi-value">{analytics?.monthlyUniqueUsers || 0}</span>
-                    <div style={{ fontSize: '0.7rem', color: '#aaa' }}>Currently online</div>
+                    <span className="kpi-label">Registered Users</span>
+                    <span className="kpi-value">{analytics?.totalUsers || 0}</span>
+                    <div style={{ fontSize: '0.7rem', color: '#aaa' }}>+{analytics?.newUsersThisMonth || 0} this month</div>
                 </div>
                 <div className="glass-card kpi-card">
                     <span className="kpi-label">Pending</span>
@@ -293,9 +293,9 @@ const AdminDashboard = ({ setView }) => {
             <div className="desktop-grid" style={{ marginTop: '25px' }}>
                 {/* Left Col: Charts */}
                 <div className="chart-big-container hide-on-mobile" style={{ display: 'block', minWidth: 0 }}>
-                    <h3 style={{ marginTop: 0, marginBottom: '20px' }}>Revenue Statistics</h3>
+                    <h3 style={{ marginTop: 0, marginBottom: '20px' }}>Revenue (Last 7 Days)</h3>
                     <ResponsiveContainer width="100%" height={300}>
-                        <AreaChart data={analytics?.popularItems || []}> {/* Using popular items as dummy data if revenue timeline missing */}
+                        <AreaChart data={analytics?.revenueTrend || []}>
                             <defs>
                                 <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="5%" stopColor="#55efc4" stopOpacity={0.8} />
@@ -303,26 +303,24 @@ const AdminDashboard = ({ setView }) => {
                                 </linearGradient>
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-                            <XAxis dataKey="_id" stroke="#aaa" />
+                            <XAxis dataKey="date" stroke="#aaa" />
                             <YAxis stroke="#aaa" />
-                            <Tooltip contentStyle={{ backgroundColor: '#1e232d', border: 'none', borderRadius: '10px' }} />
-                            <Area type="monotone" dataKey="count" stroke="#55efc4" fillOpacity={1} fill="url(#colorRev)" />
+                            <Tooltip
+                                formatter={(value, name) => [name === 'revenue' ? `₹${value}` : value, name === 'revenue' ? 'Revenue' : 'Orders']}
+                                contentStyle={{ backgroundColor: '#1e232d', border: 'none', borderRadius: '10px' }}
+                            />
+                            <Area type="monotone" dataKey="revenue" stroke="#55efc4" fillOpacity={1} fill="url(#colorRev)" />
                         </AreaChart>
                     </ResponsiveContainer>
                 </div>
 
-                {/* Right Col: Traffic / Pie */}
+                {/* Right Col: Order Status Breakdown */}
                 <div className="chart-small-container hide-on-mobile" style={{ display: 'block', minWidth: 0 }}>
-                    <h3 style={{ marginTop: 0 }}>Traffic Source</h3>
+                    <h3 style={{ marginTop: 0 }}>Orders by Status</h3>
                     <ResponsiveContainer width="100%" height={250}>
                         <PieChart>
                             <Pie
-                                data={[
-                                    { name: 'Direct', value: 400 },
-                                    { name: 'Social', value: 300 },
-                                    { name: 'Referral', value: 300 },
-                                    { name: 'Organic', value: 200 }
-                                ]}
+                                data={analytics?.orderStatusBreakdown || []}
                                 cx="50%"
                                 cy="50%"
                                 innerRadius={60}

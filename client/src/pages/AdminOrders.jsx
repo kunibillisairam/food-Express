@@ -346,7 +346,7 @@ const AdminOrders = ({ setView }) => {
                                 </div>
                                 <div className="modern-stat-card">
                                     <div>
-                                        <div style={{ color: '#888', fontSize: '0.9rem' }}>Monthly Reven..</div>
+                                        <div style={{ color: '#888', fontSize: '0.9rem' }}>Monthly Revenue</div>
                                         <div style={{ fontSize: '1.8rem', fontWeight: 'bold', marginTop: '5px' }}>
                                             ₹{analytics?.monthlyRevenue || 0}
                                         </div>
@@ -359,11 +359,11 @@ const AdminOrders = ({ setView }) => {
                             <div className="charts-row">
                                 <div className="chart-card" style={{ height: '300px' }}>
                                     <div className="card-header">
-                                        <div className="card-title">Revenue & Traffic</div>
-                                        <button className="table-btn btn-purple">Last Month Summary</button>
+                                        <div className="card-title">Revenue (Last 7 Days)</div>
+                                        <button className="table-btn btn-purple">Live DB Data</button>
                                     </div>
                                     <ResponsiveContainer width="100%" height="100%">
-                                        <AreaChart data={analytics?.popularItems || []}>
+                                        <AreaChart data={analytics?.revenueTrend || []}>
                                             <defs>
                                                 <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
                                                     <stop offset="5%" stopColor="#8884d8" stopOpacity={0.8} />
@@ -371,16 +371,19 @@ const AdminOrders = ({ setView }) => {
                                                 </linearGradient>
                                             </defs>
                                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
-                                            <XAxis dataKey="_id" axisLine={false} tickLine={false} tick={{ fill: '#999', fontSize: 12 }} />
+                                            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: '#999', fontSize: 12 }} />
                                             <YAxis axisLine={false} tickLine={false} tick={{ fill: '#999', fontSize: 12 }} />
-                                            <Tooltip contentStyle={{ borderRadius: '10px', border: 'none', boxShadow: '0 5px 15px rgba(0,0,0,0.1)' }} />
-                                            <Area type="monotone" dataKey="count" stroke="#8884d8" fillOpacity={1} fill="url(#colorCount)" />
+                                            <Tooltip
+                                                formatter={(value, name) => [name === 'revenue' ? `₹${value}` : value, name === 'revenue' ? 'Revenue' : 'Orders']}
+                                                contentStyle={{ borderRadius: '10px', border: 'none', boxShadow: '0 5px 15px rgba(0,0,0,0.1)' }}
+                                            />
+                                            <Area type="monotone" dataKey="revenue" stroke="#8884d8" fillOpacity={1} fill="url(#colorCount)" />
                                         </AreaChart>
                                     </ResponsiveContainer>
                                 </div>
                                 <div className="chart-card" style={{ height: '300px' }}>
                                     <div className="card-header">
-                                        <div className="card-title">Traffic Source</div>
+                                        <div className="card-title">Top Ordered Items</div>
                                     </div>
                                     <ResponsiveContainer width="100%" height="100%">
                                         <PieChart>
@@ -393,6 +396,7 @@ const AdminOrders = ({ setView }) => {
                                                 fill="#8884d8"
                                                 paddingAngle={5}
                                                 dataKey="count"
+                                                nameKey="name"
                                             >
                                                 {(analytics?.popularItems || []).map((entry, index) => (
                                                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -405,34 +409,34 @@ const AdminOrders = ({ setView }) => {
                                 </div>
                             </div>
 
-                            {/* Colored Widgets */}
+                            {/* Colored Widgets (Real Data) */}
                             <div className="widget-row">
                                 <div className="colored-widget pink">
-                                    <div>Revenue Status</div>
+                                    <div>Total Revenue</div>
                                     <FaChartLine style={{ fontSize: '2rem', opacity: 0.8 }} />
                                     <div>
-                                        <div style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>$500</div>
-                                        <div style={{ fontSize: '0.8rem', opacity: 0.8 }}>Jan 05 - Jan 10</div>
+                                        <div style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>₹{analytics?.totalRevenue || 0}</div>
+                                        <div style={{ fontSize: '0.8rem', opacity: 0.8 }}>All-time completed & active</div>
                                     </div>
                                 </div>
                                 <div className="colored-widget purple">
-                                    <div>Page View</div>
-                                    <div style={{ fontSize: '2.5rem', fontWeight: 'bold' }}>60K</div>
-                                    <AreaChart width={100} height={40} data={[{ uv: 10 }, { uv: 30 }, { uv: 20 }, { uv: 40 }, { uv: 30 }]} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-                                        <Area type="monotone" dataKey="uv" stroke="#fff" fill="rgba(255,255,255,0.3)" />
+                                    <div>Total Orders</div>
+                                    <div style={{ fontSize: '2.5rem', fontWeight: 'bold' }}>{analytics?.totalOrders || 0}</div>
+                                    <AreaChart width={100} height={40} data={analytics?.revenueTrend || []} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+                                        <Area type="monotone" dataKey="orders" stroke="#fff" fill="rgba(255,255,255,0.3)" />
                                     </AreaChart>
                                 </div>
                                 <div className="colored-widget blue">
-                                    <div>Bounce Rate</div>
-                                    <div style={{ fontSize: '2.5rem', fontWeight: 'bold' }}>432</div>
-                                    <div>Monthly ▼</div>
+                                    <div>Delivered Orders</div>
+                                    <div style={{ fontSize: '2.5rem', fontWeight: 'bold' }}>{analytics?.deliveredOrders || 0}</div>
+                                    <div>{analytics?.pendingOrders || 0} Pending</div>
                                 </div>
                                 <div className="colored-widget orange">
-                                    <div>New Visitors</div>
+                                    <div>Registered Users</div>
                                     <FaUsers style={{ fontSize: '2rem', opacity: 0.8 }} />
                                     <div>
-                                        <div style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>800</div>
-                                        <div style={{ fontSize: '0.8rem', opacity: 0.8 }}>Jan 07 - Jan 10</div>
+                                        <div style={{ fontSize: '1.5rem', fontWeight: 'bold' }}>{analytics?.totalUsers || 0}</div>
+                                        <div style={{ fontSize: '0.8rem', opacity: 0.8 }}>+{analytics?.newUsersThisMonth || 0} this month</div>
                                     </div>
                                 </div>
                             </div>

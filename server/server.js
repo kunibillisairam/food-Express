@@ -1970,11 +1970,12 @@ app.put('/api/users/:id/block', async (req, res) => {
     }
 });
 
-// GET /api/analytics/dashboard -> Admin Analytics
+// GET /api/analytics/dashboard -> Real Admin Analytics from MongoDB
 app.get('/api/analytics/dashboard', async (req, res) => {
     try {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0); // Start of today
+        const now = new Date();
+        const today = new Date(now);
+        today.setHours(0, 0, 0, 0);
 
         const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
@@ -1994,20 +1995,94 @@ app.get('/api/analytics/dashboard', async (req, res) => {
         ]);
         const monthlyRevenue = monthlyRevenueAgg.length > 0 ? monthlyRevenueAgg[0].total : 0;
 
-        // Popular Items
-        const popularItems = await Order.aggregate([
+        // All-time Totals & Status Counts
+        const totalOrders = await Order.countDocuments();
+        const pendingOrders = await Order.countDocuments({ status: 'Pending' });
+        const deliveredOrders = await Order.countDocuments({ status: 'Delivered' });
+        const cancelledOrders = await Order.countDocuments({ status: 'Cancelled' });
+        const totalRevenueAgg = await Order.aggregate([
+            { $match: { status: { $ne: 'Cancelled' } } },
+            { $group: { _id: null, total: { $sum: '$totalAmount' } } }
+        ]);
+        const totalRevenue = totalRevenueAgg.length > 0 ? totalRevenueAgg[0].total : 0;
+
+        // User Metrics
+        const totalUsers = await User.countDocuments();
+        const newUsersThisMonth = await User.countDocuments({ createdAt: { $gte: startOfMonth } });
+        const monthlyUniqueOrderUsers = await Order.distinct('customerName', { createdAt: { $gte: startOfMonth } });
+        const monthlyUniqueUsers = monthlyUniqueOrderUsers.length;
+
+        // Popular Items (include both _id and name for Recharts labels/legend)
+        const popularItemsRaw = await Order.aggregate([
             { $unwind: '$items' },
             { $group: { _id: '$items.name', count: { $sum: '$items.quantity' } } },
             { $sort: { count: -1 } },
             { $limit: 5 }
         ]);
+        const popularItems = popularItemsRaw.map(item => ({
+            _id: item._id,
+            name: item._id,
+            count: item.count
+        }));
+
+        // Order Status Breakdown for Pie Chart
+        const statusAgg = await Order.aggregate([
+            { $group: { _id: '$status', value: { $sum: 1 } } },
+            { $sort: { value: -1 } }
+        ]);
+        const orderStatusBreakdown = statusAgg.map(s => ({
+            name: s._id || 'Unknown',
+            value: s.value
+        }));
+
+        // Last 7 Days Revenue & Orders Trend
+        const sevenDaysAgo = new Date(today);
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+        const dailyTrendAgg = await Order.aggregate([
+            { $match: { createdAt: { $gte: sevenDaysAgo } } },
+            {
+                $group: {
+                    _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+                    orders: { $sum: 1 },
+                    revenue: {
+                        $sum: {
+                            $cond: [{ $ne: ['$status', 'Cancelled'] }, '$totalAmount', 0]
+                        }
+                    }
+                }
+            }
+        ]);
+        const trendMap = new Map(dailyTrendAgg.map(d => [d._id, d]));
+        const revenueTrend = [];
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date(today);
+            d.setDate(d.getDate() - i);
+            const key = d.toISOString().split('T')[0];
+            const label = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+            const entry = trendMap.get(key);
+            revenueTrend.push({
+                date: label,
+                orders: entry ? entry.orders : 0,
+                revenue: entry ? Math.round(entry.revenue) : 0
+            });
+        }
 
         res.json({
             dailyOrders,
-            dailyRevenue,
+            dailyRevenue: Math.round(dailyRevenue),
             monthlyOrders,
-            monthlyRevenue,
-            popularItems
+            monthlyRevenue: Math.round(monthlyRevenue),
+            totalOrders,
+            totalRevenue: Math.round(totalRevenue),
+            pendingOrders,
+            deliveredOrders,
+            cancelledOrders,
+            totalUsers,
+            newUsersThisMonth,
+            monthlyUniqueUsers,
+            popularItems,
+            orderStatusBreakdown,
+            revenueTrend
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
