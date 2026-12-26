@@ -33,7 +33,9 @@ const AdminDashboard = ({ setView }) => {
     const [orderStatusFilter, setOrderStatusFilter] = useState('Pending');
     const [selectedUser, setSelectedUser] = useState(null); // For bottom sheet
     const [selectedOrder, setSelectedOrder] = useState(null); // For order detail
-    const [notificationForm, setNotificationForm] = useState({ title: '', message: '', target: 'All' });
+    const [notificationForm, setNotificationForm] = useState({ title: '', message: '', target: 'all', couponCode: '', discountPercentage: '' });
+    const [sendingEmail, setSendingEmail] = useState(false);
+    const [emailBroadcastHistory, setEmailBroadcastHistory] = useState([]);
 
     // Wallet State
     const [walletSearch, setWalletSearch] = useState('');
@@ -120,6 +122,40 @@ const AdminDashboard = ({ setView }) => {
         // Placeholder for notification logic
         toast.success("Notification Sent (Simulation)");
         setNotificationForm({ ...notificationForm, title: '', message: '' });
+    };
+
+    const sendEmailBroadcast = async () => {
+        if (!notificationForm.title.trim() || !notificationForm.message.trim()) {
+            toast.error("Please enter both a title and message");
+            return;
+        }
+        setSendingEmail(true);
+        try {
+            const res = await axios.post(`${API_BASE_URL}/api/admin/send-email-broadcast`, {
+                title: notificationForm.title.trim(),
+                message: notificationForm.message.trim(),
+                couponCode: notificationForm.couponCode.trim(),
+                discountPercentage: Number(notificationForm.discountPercentage) || 0,
+                target: notificationForm.target
+            }, { timeout: 60000 });
+
+            toast.success(res.data?.message || 'Email broadcast sent!');
+            setEmailBroadcastHistory(prev => [
+                {
+                    title: notificationForm.title.trim(),
+                    message: notificationForm.message.trim(),
+                    sent: res.data?.sent || 0,
+                    total: res.data?.total || 0,
+                    date: new Date().toLocaleString()
+                },
+                ...prev
+            ]);
+            setNotificationForm({ title: '', message: '', target: 'all', couponCode: '', discountPercentage: '' });
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to send email broadcast');
+        } finally {
+            setSendingEmail(false);
+        }
     };
 
     // --- Sub-Components ---
@@ -534,32 +570,88 @@ const AdminDashboard = ({ setView }) => {
 
     const BroadcastView = () => (
         <div className="animate-fade-in">
-            <h2 style={{ marginTop: 0 }}>Create Notification</h2>
+            <h2 style={{ marginTop: 0 }}>Broadcast & Email Campaign</h2>
             <div className="glass-card" style={{ padding: '20px', marginBottom: '20px' }}>
-                <input className="modern-input" placeholder="Title" style={{ marginBottom: '10px' }} value={notificationForm.title} onChange={e => setNotificationForm({ ...notificationForm, title: e.target.value })} />
-                <textarea className="modern-input" placeholder="Message" rows={3} style={{ marginBottom: '10px' }} value={notificationForm.message} onChange={e => setNotificationForm({ ...notificationForm, message: e.target.value })} />
-                <div style={{ marginBottom: '10px' }}>
+                <input
+                    className="modern-input"
+                    placeholder="Title (e.g. Weekend Pizza Deal!)"
+                    style={{ marginBottom: '10px' }}
+                    value={notificationForm.title}
+                    onChange={e => setNotificationForm({ ...notificationForm, title: e.target.value })}
+                />
+                <textarea
+                    className="modern-input"
+                    placeholder="Message (describe your products & discount)"
+                    rows={3}
+                    style={{ marginBottom: '10px' }}
+                    value={notificationForm.message}
+                    onChange={e => setNotificationForm({ ...notificationForm, message: e.target.value })}
+                />
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
+                    <input
+                        className="modern-input"
+                        placeholder="Coupon Code (optional)"
+                        style={{ flex: 1 }}
+                        value={notificationForm.couponCode}
+                        onChange={e => setNotificationForm({ ...notificationForm, couponCode: e.target.value.toUpperCase() })}
+                    />
+                    <input
+                        className="modern-input"
+                        type="number"
+                        min="0"
+                        max="100"
+                        placeholder="Discount % (optional)"
+                        style={{ flex: 1 }}
+                        value={notificationForm.discountPercentage}
+                        onChange={e => setNotificationForm({ ...notificationForm, discountPercentage: e.target.value })}
+                    />
+                </div>
+                <div style={{ marginBottom: '12px' }}>
                     <label style={{ color: '#aaa', fontSize: '0.8rem' }}>Target</label>
-                    <select className="modern-input" style={{ marginTop: '5px' }}>
-                        <option>All Users</option>
-                        <option>Active Users</option>
+                    <select
+                        className="modern-input"
+                        style={{ marginTop: '5px' }}
+                        value={notificationForm.target}
+                        onChange={e => setNotificationForm({ ...notificationForm, target: e.target.value })}
+                    >
+                        <option value="all">All Users</option>
+                        <option value="active">Active Users</option>
                     </select>
                 </div>
-                <div style={{ display: 'flex', gap: '10px' }}>
-                    <button className="action-btn secondary" style={{ flex: 1 }}>Preview</button>
-                    <button className="action-btn" style={{ flex: 1 }} onClick={sendNotification}>Send Now</button>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                    <button
+                        className="action-btn"
+                        style={{ flex: 1, background: 'linear-gradient(135deg, #0984e3, #74b9ff)' }}
+                        disabled={sendingEmail}
+                        onClick={sendEmailBroadcast}
+                    >
+                        {sendingEmail ? 'Sending Emails...' : '📧 Send via Email (Gmail)'}
+                    </button>
+                    <button className="action-btn secondary" style={{ flex: 1 }} onClick={sendNotification}>
+                        🔔 Send Push Notification
+                    </button>
                 </div>
             </div>
 
-            <h3>History</h3>
-            <div className="glass-card" style={{ padding: '15px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                    <span style={{ fontWeight: 'bold' }}>Weekend Sale</span>
-                    <span style={{ fontSize: '0.8rem', color: '#aaa' }}>Yesterday</span>
+            <h3>Recent Email Broadcasts</h3>
+            {emailBroadcastHistory.length === 0 ? (
+                <div className="glass-card" style={{ padding: '15px', color: '#aaa', fontSize: '0.9rem' }}>
+                    No email broadcasts sent in this session yet.
                 </div>
-                <div style={{ fontSize: '0.9rem', color: '#ddd' }}>Get 50% off on all biryanis...</div>
-                <div style={{ fontSize: '0.8rem', marginTop: '5px', color: '#55efc4' }}>Sent to 1,204 users</div>
-            </div>
+            ) : (
+                emailBroadcastHistory.map((item, idx) => (
+                    <div key={idx} className="glass-card" style={{ padding: '15px', marginBottom: '10px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                            <span style={{ fontWeight: 'bold' }}>{item.title}</span>
+                            <span style={{ fontSize: '0.8rem', color: '#aaa' }}>{item.date}</span>
+                        </div>
+                        <div style={{ fontSize: '0.9rem', color: '#ddd' }}>{item.message}</div>
+                        <div style={{ fontSize: '0.8rem', marginTop: '5px', color: '#55efc4' }}>
+                            Sent to {item.sent} of {item.total} users via email
+                        </div>
+                    </div>
+                ))
+            )}
         </div>
     );
 

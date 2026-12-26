@@ -117,22 +117,8 @@ const transporter = nodemailer.createTransport({
     socketTimeout: 15000
 });
 
-// Send OTP email via HTTPS API (recommended on Render Free Tier where SMTP ports are blocked) or Gmail SMTP fallback
-const sendOtpEmail = async ({ to, username, otp }) => {
-    const subject = 'FoodExpress Password Reset OTP';
-    const html = `
-        <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
-            <h2 style="color: #ff4757;">FoodExpress Password Reset</h2>
-            <p>Hello ${username},</p>
-            <p>Your OTP for resetting your password is:</p>
-            <div style="font-size: 24px; font-weight: bold; padding: 10px; background: #f8f9fa; text-align: center; border-radius: 5px; letter-spacing: 4px;">
-                ${otp}
-            </div>
-            <p>This OTP is valid for 10 minutes.</p>
-            <p>If you didn't request this, please ignore this email.</p>
-        </div>
-    `;
-
+// Generic email sender via HTTPS API (recommended on Render Free Tier where SMTP ports are blocked) or Gmail SMTP fallback
+const sendEmailMessage = async ({ to, name = 'Customer', subject, html }) => {
     // 1. Resend HTTPS API (Port 443 - works on Render Free Tier)
     if (process.env.RESEND_API_KEY) {
         const res = await fetch('https://api.resend.com/emails', {
@@ -169,7 +155,7 @@ const sendOtpEmail = async ({ to, username, otp }) => {
                     name: 'FoodExpress',
                     email: process.env.EMAIL_USER || 'noreply@foodexpress.app'
                 },
-                to: [{ email: to, name: username }],
+                to: [{ email: to, name }],
                 subject,
                 htmlContent: html
             }),
@@ -194,8 +180,63 @@ const sendOtpEmail = async ({ to, username, otp }) => {
     }
 
     // 4. Simulation fallback when no provider credentials are configured
-    console.log("SIMULATING EMAIL (No email credentials configured): OTP is", otp);
+    console.log(`SIMULATING EMAIL to ${to} (No email credentials configured): ${subject}`);
     return 'simulated';
+};
+
+// Send OTP email
+const sendOtpEmail = async ({ to, username, otp }) => {
+    const subject = 'FoodExpress Password Reset OTP';
+    const html = `
+        <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+            <h2 style="color: #ff4757;">FoodExpress Password Reset</h2>
+            <p>Hello ${username},</p>
+            <p>Your OTP for resetting your password is:</p>
+            <div style="font-size: 24px; font-weight: bold; padding: 10px; background: #f8f9fa; text-align: center; border-radius: 5px; letter-spacing: 4px;">
+                ${otp}
+            </div>
+            <p>This OTP is valid for 10 minutes.</p>
+            <p>If you didn't request this, please ignore this email.</p>
+        </div>
+    `;
+    return sendEmailMessage({ to, name: username, subject, html });
+};
+
+// Build promotional HTML email template for campaigns & broadcasts
+const buildPromoEmailHtml = ({ emoji = '🎉', title, message, discountPercentage = 0, categories = [], couponCode = '' }) => {
+    const categoryHtml = categories.length > 0
+        ? `<p style="color: #555; font-size: 14px; margin: 12px 0;"><strong>Valid on:</strong> ${categories.join(', ')}</p>`
+        : '';
+    const discountHtml = Number(discountPercentage) > 0
+        ? `<div style="display: inline-block; background: #ff4757; color: #fff; font-size: 22px; font-weight: bold; padding: 10px 22px; border-radius: 8px; margin: 12px 0;">${discountPercentage}% OFF</div>`
+        : '';
+    const couponHtml = couponCode
+        ? `<div style="margin: 16px 0; padding: 12px; background: #fff5f5; border: 2px dashed #ff4757; border-radius: 8px;">
+                <span style="color: #555; font-size: 13px;">USE COUPON CODE</span><br/>
+                <strong style="color: #ff4757; font-size: 22px; letter-spacing: 3px;">${couponCode.toUpperCase()}</strong>
+           </div>`
+        : '';
+
+    return `
+        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #eee; border-radius: 14px; overflow: hidden; background: #ffffff;">
+            <div style="background: linear-gradient(135deg, #ff4757, #ff6b81); padding: 28px 24px; text-align: center; color: #fff;">
+                <div style="font-size: 40px; margin-bottom: 8px;">${emoji}</div>
+                <h1 style="margin: 0; font-size: 24px;">${title}</h1>
+            </div>
+            <div style="padding: 26px 24px; text-align: center; color: #333;">
+                ${discountHtml}
+                <p style="font-size: 15px; line-height: 1.6; color: #444; margin: 14px 0;">${message}</p>
+                ${categoryHtml}
+                ${couponHtml}
+                <div style="margin-top: 24px;">
+                    <a href="https://food-express-sandy.vercel.app" style="display: inline-block; background: #ff4757; color: #fff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: bold; font-size: 15px;">Order Now</a>
+                </div>
+            </div>
+            <div style="background: #f8f9fa; padding: 14px 20px; text-align: center; font-size: 12px; color: #888;">
+                Sent by FoodExpress • Fast. Fresh. Delivered.
+            </div>
+        </div>
+    `;
 };
 
 const http = require('http');
@@ -1287,6 +1328,121 @@ app.post('/api/campaigns/:id/send', async (req, res) => {
         res.json({ message: 'Campaign notification sent successfully', campaign });
     } catch (err) {
         res.status(500).json({ error: err.message });
+    }
+});
+
+// POST /api/campaigns/:id/send-email - Send campaign discount email to all registered users via Brevo/Gmail
+app.post('/api/campaigns/:id/send-email', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const campaign = await Campaign.findById(id);
+        if (!campaign) {
+            return res.status(404).json({ message: 'Campaign not found' });
+        }
+
+        const users = await User.find({
+            isBlocked: { $ne: true },
+            email: { $exists: true, $ne: '' }
+        }).select('username email');
+
+        if (users.length === 0) {
+            return res.status(400).json({ message: 'No registered users with email addresses found' });
+        }
+
+        const subject = `${campaign.emoji || '🎉'} ${campaign.title}${campaign.discountPercentage > 0 ? ` — ${campaign.discountPercentage}% OFF!` : ''}`;
+        const html = buildPromoEmailHtml({
+            emoji: campaign.emoji || '🎉',
+            title: campaign.title,
+            message: campaign.description,
+            discountPercentage: campaign.discountPercentage,
+            categories: campaign.foodCategories || []
+        });
+
+        let sent = 0;
+        let failed = 0;
+        let method = 'simulated';
+
+        for (const u of users) {
+            try {
+                method = await sendEmailMessage({ to: u.email, name: u.username, subject, html });
+                sent++;
+            } catch (err) {
+                console.warn(`[Campaign Email] Failed for ${u.email}:`, err.message);
+                failed++;
+            }
+        }
+
+        campaign.lastTriggered = new Date();
+        await campaign.save();
+
+        res.json({
+            success: true,
+            message: method === 'simulated'
+                ? `Simulated email campaign for ${sent} users (configure BREVO_API_KEY to send real emails)`
+                : `Campaign email sent to ${sent} of ${users.length} users`,
+            sent,
+            failed,
+            total: users.length,
+            method
+        });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+});
+
+// POST /api/admin/send-email-broadcast - Send custom promotional email broadcast from Admin Dashboard
+app.post('/api/admin/send-email-broadcast', async (req, res) => {
+    try {
+        const { title, message, couponCode = '', discountPercentage = 0, target = 'all' } = req.body;
+        if (!title || !message) {
+            return res.status(400).json({ message: 'Title and message are required' });
+        }
+
+        const query = {
+            email: { $exists: true, $ne: '' },
+            ...(target === 'active' ? { isBlocked: { $ne: true } } : {})
+        };
+
+        const users = await User.find(query).select('username email');
+        if (users.length === 0) {
+            return res.status(400).json({ message: 'No registered users with email addresses found' });
+        }
+
+        const subject = `FoodExpress: ${title.trim()}`;
+        const html = buildPromoEmailHtml({
+            emoji: '🎉',
+            title: title.trim(),
+            message: message.trim(),
+            discountPercentage: Number(discountPercentage) || 0,
+            couponCode: couponCode.trim()
+        });
+
+        let sent = 0;
+        let failed = 0;
+        let method = 'simulated';
+
+        for (const u of users) {
+            try {
+                method = await sendEmailMessage({ to: u.email, name: u.username, subject, html });
+                sent++;
+            } catch (err) {
+                console.warn(`[Email Broadcast] Failed for ${u.email}:`, err.message);
+                failed++;
+            }
+        }
+
+        res.json({
+            success: true,
+            message: method === 'simulated'
+                ? `Simulated email broadcast for ${sent} users (configure BREVO_API_KEY to send real emails)`
+                : `Email broadcast sent to ${sent} of ${users.length} users`,
+            sent,
+            failed,
+            total: users.length,
+            method
+        });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
 });
 

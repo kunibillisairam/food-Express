@@ -9,6 +9,7 @@ export default function CampaignManager() {
     const [loading, setLoading] = useState(true);
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [editingCampaign, setEditingCampaign] = useState(null);
+    const [sendingEmailId, setSendingEmailId] = useState(null);
 
     const [formData, setFormData] = useState({
         type: 'custom',
@@ -88,6 +89,21 @@ export default function CampaignManager() {
                 console.error('Error sending notification:', error);
                 alert('Failed to send notification');
             }
+        }
+    };
+
+    const handleSendEmail = async (campaign) => {
+        if (!confirm(`Send "${campaign.title}" discount email to all registered users?`)) return;
+        setSendingEmailId(campaign._id);
+        try {
+            const res = await axios.post(`${config}/api/campaigns/${campaign._id}/send-email`, {}, { timeout: 60000 });
+            alert(res.data?.message || 'Campaign emails sent!');
+            fetchCampaigns();
+        } catch (error) {
+            console.error('Error sending email campaign:', error);
+            alert(error.response?.data?.message || 'Failed to send email campaign');
+        } finally {
+            setSendingEmailId(null);
         }
     };
 
@@ -431,7 +447,15 @@ export default function CampaignManager() {
                                         className="btn-send"
                                         onClick={() => handleSendNotification(campaign._id)}
                                     >
-                                        📢 Send
+                                        📢 Push
+                                    </button>
+                                    <button
+                                        className="btn-send"
+                                        style={{ background: 'linear-gradient(135deg, #0984e3, #74b9ff)' }}
+                                        disabled={sendingEmailId === campaign._id}
+                                        onClick={() => handleSendEmail(campaign)}
+                                    >
+                                        {sendingEmailId === campaign._id ? '⏳ Sending...' : '📧 Email'}
                                     </button>
                                     <button
                                         className="btn-delete"
