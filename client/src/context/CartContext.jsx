@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef, useCallback, useMemo } from 'react';
 import { io } from 'socket.io-client';
 import API_BASE_URL from '../config';
 import { AuthContext } from './AuthContext';
@@ -8,73 +8,48 @@ export const CartContext = createContext();
 
 export const CartProvider = ({ children }) => {
     const { user } = useContext(AuthContext);
-    const [socket, setSocket] = useState(null);
-    const [cart, setCart] = useState([]);
-    const [fleetCode, setFleetCode] = useState(localStorage.getItem('fleetCode') || null);
-    const [isInternalUpdate, setIsInternalUpdate] = useState(false);
+    const socketRef = useRef(null);
+    const isInternalUpdateRef = useRef(false);
+    const [cart, setCart] = useState(() => {
+        try {
+            const storedCart = localStorage.getItem('cart');
+            return storedCart ? JSON.parse(storedCart) : [];
+        } catch {
+            return [];
+        }
+    });
+    const [fleetCode, setFleetCode] = useState(() => localStorage.getItem('fleetCode') || null);
     const [isConnected, setIsConnected] = useState(false);
+    const [lastOrder, setLastOrder] = useState(null);
 
-    // Initialize Socket
+    // Only open a WebSocket connection when a user actively joins a Fleet/Group Cart
     useEffect(() => {
+        if (!fleetCode) {
+            if (socketRef.current) {
+                socketRef.current.close();
+                socketRef.current = null;
+                setIsConnected(false);
+            }
+            return;
+        }
+
         const newSocket = io(API_BASE_URL, {
-            transports: ['websocket'],
+            transports: ['websocket', 'polling'],
             reconnection: true,
-            reconnectionAttempts: 10
+            reconnectionAttempts: 5
         });
 
         newSocket.on('connect', () => {
-            console.log(`[Socket] Connected to Fleet Command: ${newSocket.id}`);
             setIsConnected(true);
-            // Re-join fleet if code exists
-            const savedCode = localStorage.getItem('fleetCode');
-            if (savedCode) {
-                newSocket.emit('join-fleet', savedCode);
-            }
+            newSocket.emit('join-fleet', fleetCode);
         });
 
         newSocket.on('disconnect', () => {
-            console.log('[Socket] Disconnected from Fleet Command');
             setIsConnected(false);
         });
 
-        newSocket.on('connect_error', (err) => {
-            console.error('[Socket] Connection Error:', err.message);
-        });
-
-        setSocket(newSocket);
-
-        return () => newSocket.close();
-    }, []);
-
-    // Initial Load Cart
-    useEffect(() => {
-        const storedCart = localStorage.getItem('cart');
-        if (storedCart) {
-            setCart(JSON.parse(storedCart));
-        }
-    }, []);
-
-    // Persist and Sync Cart
-    useEffect(() => {
-        localStorage.setItem('cart', JSON.stringify(cart));
-
-        // Sync to Fleet if code exists AND this wasn't an external update
-        if (socket && fleetCode && !isInternalUpdate && isConnected) {
-            socket.emit('sync-cart', {
-                fleetCode,
-                cartItems: cart,
-                senderName: user?.username || 'Guest'
-            });
-        }
-        setIsInternalUpdate(false);
-    }, [cart, fleetCode, user, socket, isConnected]);
-
-    // Socket Event Listeners
-    useEffect(() => {
-        if (!socket) return;
-
-        socket.on('cart-updated', ({ cartItems, updatedBy }) => {
-            setIsInternalUpdate(true);
+        newSocket.on('cart-updated', ({ cartItems, updatedBy }) => {
+            isInternalUpdateRef.current = true;
             setCart(cartItems);
             toast.success(`${updatedBy} updated the Fleet Cargo!`, {
                 icon: '🚀',
@@ -86,7 +61,7 @@ export const CartProvider = ({ children }) => {
             });
         });
 
-        socket.on('fleet-announcement', ({ message }) => {
+        newSocket.on('fleet-announcement', ({ message }) => {
             toast(message, {
                 icon: '📡',
                 style: {
@@ -96,36 +71,47 @@ export const CartProvider = ({ children }) => {
             });
         });
 
+        socketRef.current = newSocket;
+
         return () => {
-            socket.off('cart-updated');
-            socket.off('fleet-announcement');
+            newSocket.close();
+            socketRef.current = null;
+            setIsConnected(false);
         };
-    }, [socket]);
+    }, [fleetCode]);
 
-    // Join fleet whenever code changes
+    // Persist and sync cart (no extra re-render via ref flag)
     useEffect(() => {
-        if (socket && fleetCode && isConnected) {
-            socket.emit('join-fleet', fleetCode);
-        }
-    }, [fleetCode, socket, isConnected]);
+        localStorage.setItem('cart', JSON.stringify(cart));
 
-    const joinFleet = (code) => {
+        if (isInternalUpdateRef.current) {
+            isInternalUpdateRef.current = false;
+            return;
+        }
+
+        if (socketRef.current && fleetCode && isConnected) {
+            socketRef.current.emit('sync-cart', {
+                fleetCode,
+                cartItems: cart,
+                senderName: user?.username || 'Guest'
+            });
+        }
+    }, [cart, fleetCode, user, isConnected]);
+
+    const joinFleet = useCallback((code) => {
         const cleanCode = code.toUpperCase().trim();
         setFleetCode(cleanCode);
         localStorage.setItem('fleetCode', cleanCode);
-        if (socket && isConnected) {
-            socket.emit('join-fleet', cleanCode);
-        }
         toast.success(`JOINED FLEET: ${cleanCode}`);
-    };
+    }, []);
 
-    const leaveFleet = () => {
+    const leaveFleet = useCallback(() => {
         setFleetCode(null);
         localStorage.removeItem('fleetCode');
         toast.error('EXITED FLEET CHANNEL');
-    };
+    }, []);
 
-    const addToCart = (item) => {
+    const addToCart = useCallback((item) => {
         setCart((prevCart) => {
             const itemId = item._id || item.id;
             const existing = prevCart.find((i) => (i._id || i.id) === itemId);
@@ -136,9 +122,9 @@ export const CartProvider = ({ children }) => {
             }
             return [...prevCart, { ...item, qty: 1 }];
         });
-    };
+    }, []);
 
-    const removeFromCart = (id) => {
+    const removeFromCart = useCallback((id) => {
         setCart((prevCart) => {
             const existing = prevCart.find((i) => (i._id || i.id) === id);
             if (!existing) return prevCart;
@@ -149,22 +135,32 @@ export const CartProvider = ({ children }) => {
                 (i._id || i.id) === id ? { ...i, qty: i.qty - 1 } : i
             );
         });
-    };
+    }, []);
 
-    const [lastOrder, setLastOrder] = useState(null);
-
-    const clearCart = () => {
+    const clearCart = useCallback(() => {
         setCart([]);
-    };
+    }, []);
 
-    const totalAmount = cart.reduce((total, item) => total + item.price * item.qty, 0);
+    const totalAmount = useMemo(
+        () => cart.reduce((total, item) => total + item.price * item.qty, 0),
+        [cart]
+    );
+
+    const contextValue = useMemo(() => ({
+        cart,
+        addToCart,
+        removeFromCart,
+        clearCart,
+        totalAmount,
+        lastOrder,
+        setLastOrder,
+        fleetCode,
+        joinFleet,
+        leaveFleet
+    }), [cart, addToCart, removeFromCart, clearCart, totalAmount, lastOrder, fleetCode, joinFleet, leaveFleet]);
 
     return (
-        <CartContext.Provider value={{
-            cart, addToCart, removeFromCart, clearCart,
-            totalAmount, lastOrder, setLastOrder,
-            fleetCode, joinFleet, leaveFleet
-        }}>
+        <CartContext.Provider value={contextValue}>
             {children}
         </CartContext.Provider>
     );

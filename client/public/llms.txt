@@ -1,0 +1,13 @@
+# Food Express
+
+> Full-stack food delivery web application with real-time order tracking, group cart ("Squad Sustenance"), gamified XP/rewards, and admin campaign management.
+
+## Key Pages & Features
+- Home & Menu: Browse categories, search dishes, view ratings, and add items to cart.
+- Group Cart (Squad Sustenance): Collaborate on a shared order using a fleet code.
+- Order Tracking: Real-time delivery status updates.
+- Rewards & Wallet: Earn XP on orders and redeem credits at checkout.
+- Account: Email/password authentication with OTP password recovery.
+
+## Links
+- Website: https://food-express-sandy.vercel.app/

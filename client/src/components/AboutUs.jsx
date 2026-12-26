@@ -24,6 +24,10 @@ const AboutUs = () => {
                         src="/images/about_us.png"
                         alt="Our Restaurant Interior"
                         className="about-image"
+                        width="320"
+                        height="320"
+                        loading="lazy"
+                        decoding="async"
                     />
                     <div className="experience-badge">
                         <span className="years">10+</span>
@@ -35,4 +39,4 @@ const AboutUs = () => {
     );
 };
 
-export default AboutUs;
+export default React.memo(AboutUs);

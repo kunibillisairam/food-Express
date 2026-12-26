@@ -6,10 +6,12 @@ const AppDownloadSection = () => {
     const [deferredPrompt, setDeferredPrompt] = useState(null);
 
     useEffect(() => {
-        window.addEventListener('beforeinstallprompt', (e) => {
+        const handleBeforeInstall = (e) => {
             e.preventDefault();
             setDeferredPrompt(e);
-        });
+        };
+        window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+        return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
     }, []);
 
     const handleInstall = () => {
@@ -73,7 +75,15 @@ const AppDownloadSection = () => {
                             <div className="phone-bezel">
                                 <div className="phone-screen-v2">
                                     <div className="app-splash">
-                                        <img src="/logo.png" alt="App Content" className="floating-logo" />
+                                        <img
+                                            src="/logo.png"
+                                            alt="App Content"
+                                            className="floating-logo"
+                                            width="70"
+                                            height="70"
+                                            loading="lazy"
+                                            decoding="async"
+                                        />
                                         <div className="loading-bar-mini"></div>
                                         <p className="app-tagline">Optimized for mobile</p>
                                     </div>
@@ -87,4 +97,4 @@ const AppDownloadSection = () => {
     );
 };
 
-export default AppDownloadSection;
+export default React.memo(AppDownloadSection);

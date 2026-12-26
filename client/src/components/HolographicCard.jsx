@@ -137,7 +137,7 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
                     )}
                 </div>
                 <div className="food-info">
-                    <h3 className="food-title" onClick={() => setCategory(item.category)}>{item.name}</h3>
+                    <h2 className="food-title" onClick={() => setCategory(item.category)}>{item.name}</h2>
                     <div className="food-meta">
                         <span className="food-category">{item.category}</span>
                         <span className="food-price">₹{item.price}</span>

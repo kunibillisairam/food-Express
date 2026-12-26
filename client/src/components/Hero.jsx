@@ -1,17 +1,11 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { FiArrowRight, FiZap, FiTarget, FiStar } from 'react-icons/fi';
 
-const Hero = ({ setView }) => {
+const Hero = () => {
     return (
         <section className="hero-section">
             <div className="hero-content">
-                <motion.div
-                    initial={{ opacity: 0, x: -50 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.8 }}
-                    className="hero-text-container"
-                >
+                <div className="hero-text-container">
                     <div className="hero-badge">
                         <FiZap className="zap-icon" />
                         <span>Fastest Delivery in Town</span>
@@ -43,16 +37,19 @@ const Hero = ({ setView }) => {
                             </div>
                         </div>
                     </div>
-                </motion.div>
+                </div>
 
-                <motion.div
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 1 }}
-                    className="hero-image-wrapper"
-                >
+                <div className="hero-image-wrapper">
                     <div className="hero-image-glow"></div>
-                    <img src="/hero_food.png" alt="Delicious Food" className="hero-main-img" />
+                    <img
+                        src="/hero_food.png"
+                        alt="Delicious Food"
+                        className="hero-main-img"
+                        width="420"
+                        height="420"
+                        fetchPriority="high"
+                        decoding="async"
+                    />
                     <div className="floating-card card-1">
                         <FiTarget className="card-icon" />
                         <div>
@@ -67,10 +64,10 @@ const Hero = ({ setView }) => {
                             <p className="card-bottom">Quality</p>
                         </div>
                     </div>
-                </motion.div>
+                </div>
             </div>
         </section>
     );
 };
 
-export default Hero;
+export default React.memo(Hero);

@@ -1,13 +1,12 @@
 import React, { useState, useContext, useEffect, useMemo, useCallback, useRef } from 'react';
-import { foodData, categories } from '../data/foodData';
 import { CartContext } from '../context/CartContext';
 import axios from 'axios';
 import API_BASE_URL from '../config';
 
-import AboutUs from '../components/AboutUs';
+const AboutUs = React.lazy(() => import('../components/AboutUs'));
 import HolographicCard from '../components/HolographicCard';
 import Hero from '../components/Hero';
-import AppDownloadSection from '../components/AppDownloadSection';
+const AppDownloadSection = React.lazy(() => import('../components/AppDownloadSection'));
 import { AuthContext } from '../context/AuthContext';
 import CampaignBanner from '../components/CampaignBanner';
 import SkeletonCard from '../components/SkeletonCard';
@@ -216,7 +215,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     </div>
                 ) : (
                     <>
-                        <div className="food-grid">
+                        <div className="food-grid" style={{ minHeight: '620px' }}>
                             {loading ? (
                                 [...Array(8)].map((_, i) => <SkeletonCard key={i} />)
                             ) : (
@@ -246,9 +245,10 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     </>
                 )}
 
-                {showAppSection && <AppDownloadSection />}
-
-                <AboutUs />
+                <React.Suspense fallback={null}>
+                    {showAppSection && <AppDownloadSection />}
+                    <AboutUs />
+                </React.Suspense>
 
 
             </div>
