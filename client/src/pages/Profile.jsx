@@ -297,7 +297,11 @@ const Profile = ({ setView }) => {
 
         return (
             <div className="modal-overlay" onClick={() => setActiveModal(null)}>
-                <div className="modal-content fade-in" onClick={e => e.stopPropagation()}>
+                <div
+                    className="modal-content fade-in"
+                    onClick={e => e.stopPropagation()}
+                    style={activeModal === 'wallet' ? { maxWidth: '420px', width: '92%', padding: '1.25rem 1.4rem', maxHeight: '86vh', overflowY: 'auto', borderRadius: '20px' } : undefined}
+                >
                     <button className="modal-close-btn" onClick={() => setActiveModal(null)}>&times;</button>
 
                     {activeModal === 'refer' && (
@@ -316,33 +320,39 @@ const Profile = ({ setView }) => {
                         <div className="modal-body" style={{ padding: '0 5px' }}>
                             {walletStep === 'view' && (
                                 <div className="fade-in">
-                                    <div className="modal-header-flex" style={{ marginBottom: '20px' }}>
-                                        <h2>My Wallet</h2>
-                                        <FaWallet style={{ color: '#6c5ce7', fontSize: '1.5rem' }} />
+                                    <div className="modal-header-flex" style={{ marginBottom: '12px' }}>
+                                        <h2 style={{ margin: 0, fontSize: '1.25rem' }}>My Wallet</h2>
+                                        <FaWallet style={{ color: '#6c5ce7', fontSize: '1.25rem' }} />
                                     </div>
-                                    <div className="wallet-gradient-card" style={{ textAlign: 'left', padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '180px', background: 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                                    <div className="wallet-gradient-card" style={{ textAlign: 'left', padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '132px', marginBottom: '0.9rem', borderRadius: '16px', background: 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 8px 20px rgba(108, 92, 231, 0.22)' }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                             <div>
-                                                <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '2px', opacity: 0.7 }}>Wallet Balance</div>
-                                                <div style={{ fontSize: '2.2rem', fontWeight: '800', marginTop: '5px' }}>₹{user.walletBalance || 0}</div>
+                                                <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '1.8px', opacity: 0.7 }}>Wallet Balance</div>
+                                                <div style={{ fontSize: '1.75rem', fontWeight: '800', marginTop: '2px', lineHeight: 1.1 }}>₹{user.walletBalance || 0}</div>
                                             </div>
-                                            <FaWallet style={{ fontSize: '1.8rem', opacity: 0.5 }} />
+                                            <FaWallet style={{ fontSize: '1.4rem', opacity: 0.5 }} />
                                         </div>
                                         <div style={{ marginTop: 'auto' }}>
-                                            <div style={{ fontSize: '0.8rem', letterSpacing: '1px', opacity: 0.8 }}>**** **** **** {user.phone.slice(-4)}</div>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '5px' }}>
-                                                <div style={{ fontSize: '0.9rem', fontWeight: '600', textTransform: 'uppercase' }}>{user.username}</div>
-                                                <div style={{ fontSize: '0.6rem', background: 'rgba(255,255,255,0.2)', padding: '2px 8px', borderRadius: '4px' }}>PLATINUM</div>
+                                            <div style={{ fontSize: '0.75rem', letterSpacing: '1px', opacity: 0.8 }}>**** **** **** {user.phone ? user.phone.slice(-4) : '0000'}</div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '3px' }}>
+                                                <div style={{ fontSize: '0.82rem', fontWeight: '600', textTransform: 'uppercase' }}>{user.username}</div>
+                                                <div style={{ fontSize: '0.58rem', background: 'rgba(255,255,255,0.2)', padding: '2px 7px', borderRadius: '4px' }}>PLATINUM</div>
                                             </div>
                                         </div>
                                     </div>
-                                    <button className="action-btn w-full mb-8" onClick={() => setWalletStep('amount')} style={{ background: '#6c5ce7', marginTop: '1.5rem', boxShadow: '0 10px 20px rgba(108, 92, 231, 0.2)' }}>+ Add Money</button>
+                                    <button
+                                        className="action-btn w-full"
+                                        onClick={() => setWalletStep('amount')}
+                                        style={{ background: '#6c5ce7', padding: '0.7rem 1rem', fontSize: '0.95rem', marginTop: 0, marginBottom: '1rem', borderRadius: '12px', boxShadow: '0 6px 14px rgba(108, 92, 231, 0.2)' }}
+                                    >
+                                        + Add Money
+                                    </button>
 
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                                        <h3 style={{ margin: 0 }}>Transaction History</h3>
-                                        <div className="txn-badge-credit" style={{ fontSize: '0.7rem' }}>LATEST LOGS</div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                                        <h3 style={{ margin: 0, fontSize: '1rem' }}>Transaction History</h3>
+                                        <div className="txn-badge-credit" style={{ fontSize: '0.65rem' }}>LATEST LOGS</div>
                                     </div>
-                                    <div className="transaction-history-list">
+                                    <div className="transaction-history-list" style={{ maxHeight: '190px' }}>
                                         {(user.transactions && user.transactions.length > 0) ? (
                                             user.transactions.map((txn, idx) => (
                                                 <div key={idx} className="transaction-item" style={{ borderLeft: `4px solid ${txn.type === 'Debit' ? '#ff4757' : '#2ed573'}`, paddingLeft: '15px' }}>
