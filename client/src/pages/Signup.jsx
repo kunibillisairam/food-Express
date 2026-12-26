@@ -2,6 +2,7 @@ import React, { useState, useContext } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { FaEye, FaEyeSlash, FaMobileAlt, FaHamburger, FaPizzaSlice, FaUtensils, FaIceCream, FaUser, FaPhone } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
+import { registerForPush } from '../utils/notifications';
 import toast from 'react-hot-toast';
 import './Auth.css';
 
@@ -9,9 +10,10 @@ const Signup = ({ setView }) => {
     const [formData, setFormData] = useState({ username: '', email: '', phone: '', password: '', confirmPassword: '' });
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-    const { signup } = useContext(AuthContext);
+    const { signup, loginWithGoogle } = useContext(AuthContext);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [googleLoading, setGoogleLoading] = useState(false);
     const [passwordStrength, setPasswordStrength] = useState(0);
 
     const calculateStrength = (pass) => {
@@ -35,6 +37,29 @@ const Signup = ({ setView }) => {
         if (passwordStrength < 2) return '#ff4757';
         if (passwordStrength < 4) return '#ffa502';
         return '#2ed573';
+    };
+
+    const handleGoogleSignup = async () => {
+        setGoogleLoading(true);
+        setError('');
+        try {
+            const res = await loginWithGoogle();
+            if (res.success) {
+                toast.success(res.isNewUser ? 'Account created with Google!' : 'Welcome back!');
+                if (res.user?.username) {
+                    await registerForPush(res.user.username);
+                }
+                setView('home');
+            } else if (!res.cancelled) {
+                setError(res.message);
+                toast.error(res.message);
+            }
+        } catch (err) {
+            setError('Google sign-in failed.');
+            toast.error('Google sign-in failed.');
+        } finally {
+            setGoogleLoading(false);
+        }
     };
 
     const handleSignup = async (e) => {
@@ -268,11 +293,16 @@ const Signup = ({ setView }) => {
                     </div>
 
                     <div className="social-login">
-                        <button className="social-btn">
+                        <button
+                            type="button"
+                            className="social-btn"
+                            onClick={handleGoogleSignup}
+                            disabled={loading || googleLoading}
+                        >
                             <FcGoogle size={22} />
-                            <span>Google</span>
+                            <span>{googleLoading ? 'Signing in...' : 'Google'}</span>
                         </button>
-                        <button className="social-btn">
+                        <button type="button" className="social-btn">
                             <FaMobileAlt size={20} color="#fff" />
                             <span>Mobile OTP</span>
                         </button>

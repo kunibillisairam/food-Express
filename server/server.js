@@ -2302,6 +2302,85 @@ app.post('/api/auth/login', async (req, res) => {
     }
 });
 
+// POST /api/auth/google -> Sign in / Sign up with Google (Firebase Auth)
+app.post('/api/auth/google', async (req, res) => {
+    try {
+        const crypto = require('crypto');
+        let { idToken, email, displayName, firebaseUid } = req.body;
+
+        // Verify Firebase ID token when Firebase Admin SDK is initialized
+        if (admin.apps.length && idToken) {
+            try {
+                const decoded = await admin.auth().verifyIdToken(idToken);
+                firebaseUid = decoded.uid;
+                email = decoded.email || email;
+                displayName = decoded.name || displayName;
+            } catch (verifyErr) {
+                console.error('[Google Auth] Token verification failed:', verifyErr.message);
+                return res.status(401).json({ success: false, message: 'Invalid Google authentication token' });
+            }
+        } else if (admin.apps.length && !idToken) {
+            return res.status(400).json({ success: false, message: 'Missing Google authentication token' });
+        }
+
+        const cleanEmail = (email || '').trim().toLowerCase();
+        if (!cleanEmail) {
+            return res.status(400).json({ success: false, message: 'Google account email is required' });
+        }
+
+        // Find existing user by firebaseUid or email
+        const query = firebaseUid
+            ? { $or: [{ firebaseUid }, { email: cleanEmail }] }
+            : { email: cleanEmail };
+        let user = await User.findOne(query);
+
+        if (user) {
+            if (user.isBlocked) {
+                return res.status(403).json({ success: false, message: 'Your account has been suspended. Contact support.' });
+            }
+            if (firebaseUid && !user.firebaseUid) {
+                user.firebaseUid = firebaseUid;
+                await user.save();
+            }
+            return res.json({ success: true, user, isNewUser: false });
+        }
+
+        // Create a unique username from displayName or email prefix
+        const baseName = ((displayName || cleanEmail.split('@')[0])
+            .replace(/[^a-zA-Z0-9_ ]/g, '')
+            .trim() || 'user')
+            .slice(0, 20);
+        let username = baseName;
+        let existingWithName = await User.findOne({ username });
+        let attempts = 0;
+        while (existingWithName && attempts < 10) {
+            username = `${baseName}${Math.floor(100 + Math.random() * 900)}`;
+            existingWithName = await User.findOne({ username });
+            attempts++;
+        }
+        if (existingWithName) {
+            username = `${baseName}${Date.now().toString().slice(-5)}`;
+        }
+
+        const myReferralCode = (username.substring(0, 3).toUpperCase().padEnd(3, 'X') + Math.floor(100 + Math.random() * 900)).replace(/\s/g, '');
+        const randomPassword = crypto.randomBytes(24).toString('hex');
+
+        const newUser = new User({
+            username,
+            email: cleanEmail,
+            password: randomPassword,
+            ...(firebaseUid ? { firebaseUid } : {}),
+            referralCode: myReferralCode
+        });
+
+        await newUser.save();
+        return res.status(201).json({ success: true, user: newUser, isNewUser: true });
+    } catch (err) {
+        console.error('[Google Auth] Error:', err);
+        res.status(500).json({ success: false, message: err.message || 'Google sign-in failed' });
+    }
+});
+
 // POST /api/auth/forgot-password -> Send OTP to Email
 app.post('/api/auth/forgot-password', async (req, res) => {
     try {

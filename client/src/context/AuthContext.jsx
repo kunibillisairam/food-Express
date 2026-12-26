@@ -91,6 +91,68 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    const loginWithGoogle = async () => {
+        try {
+            const { signInWithGoogle } = await import('../firebase');
+            const googleUser = await signInWithGoogle();
+
+            const res = await axios.post(`${API_BASE_URL}/api/auth/google`, {
+                idToken: googleUser.idToken,
+                email: googleUser.email,
+                displayName: googleUser.displayName,
+                firebaseUid: googleUser.firebaseUid
+            });
+
+            if (res.data.success) {
+                const loggedInUser = res.data.user;
+                setUser(loggedInUser);
+                localStorage.setItem('user', JSON.stringify(loggedInUser));
+
+                // Background FCM token sync
+                (async () => {
+                    try {
+                        const { requestForToken } = await import('../firebase');
+                        const freshToken = await requestForToken();
+                        if (freshToken) {
+                            localStorage.setItem('fcmToken', freshToken);
+                            await axios.post(`${API_BASE_URL}/api/users/save-fcm-token`, {
+                                username: loggedInUser.username,
+                                token: freshToken
+                            });
+                        }
+                    } catch (tokErr) {
+                        console.warn("Post-Google-login FCM sync failed", tokErr);
+                    }
+                })();
+
+                return {
+                    success: true,
+                    role: loggedInUser.role,
+                    isNewUser: res.data.isNewUser,
+                    user: loggedInUser
+                };
+            }
+            return { success: false, message: res.data.message || 'Google login failed' };
+        } catch (err) {
+            console.error("Google Login Error:", err);
+            const code = err?.code;
+            if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+                return { success: false, cancelled: true, message: 'Google sign-in cancelled.' };
+            }
+            if (code === 'auth/popup-blocked') {
+                return { success: false, message: 'Popup was blocked by your browser. Please allow popups and try again.' };
+            }
+            if (code === 'auth/operation-not-allowed') {
+                return { success: false, message: 'Google Sign-In is not enabled in Firebase Console (Authentication → Sign-in method).' };
+            }
+            if (code === 'auth/unauthorized-domain') {
+                return { success: false, message: 'This domain is not authorized for Google Sign-In in Firebase Console.' };
+            }
+            const msg = err.response?.data?.message || err.response?.data?.error || err.message || 'Google login failed';
+            return { success: false, message: msg };
+        }
+    };
+
     // New Forgot Password Methods
     const forgotPassword = async (email) => {
         try {
@@ -231,6 +293,7 @@ export const AuthProvider = ({ children }) => {
         <AuthContext.Provider value={{
             user,
             login,
+            loginWithGoogle,
             signup,
             logout,
             updateUser,

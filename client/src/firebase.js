@@ -1,6 +1,12 @@
 import { initializeApp } from "firebase/app";
 import { getMessaging, getToken, onMessage } from "firebase/messaging";
-import { getAuth, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import {
+    getAuth,
+    createUserWithEmailAndPassword,
+    updateProfile,
+    GoogleAuthProvider,
+    signInWithPopup
+} from "firebase/auth";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
@@ -118,6 +124,27 @@ export const registerUserInFirebase = async (email, password, displayName) => {
         console.warn("Firebase Auth signup sync failed:", err.code || err.message);
         return null;
     }
+};
+
+export const signInWithGoogle = async () => {
+    if (!auth) {
+        throw new Error("Firebase Auth is not initialized. Check your .env configuration.");
+    }
+
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    const result = await signInWithPopup(auth, provider);
+    const fbUser = result.user;
+    const idToken = await fbUser.getIdToken();
+
+    return {
+        firebaseUid: fbUser.uid,
+        email: fbUser.email,
+        displayName: fbUser.displayName,
+        photoURL: fbUser.photoURL,
+        idToken
+    };
 };
 
 export { auth, messaging };

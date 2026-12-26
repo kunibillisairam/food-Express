@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
     username: { type: String, required: true, unique: true },
     email: { type: String, required: true, unique: true, sparse: true },
     password: { type: String, required: true },
-    phone: { type: String, required: true, unique: true, sparse: true },
+    phone: { type: String, unique: true, sparse: true },
     address: { type: String, default: '' },
     walletBalance: { type: Number, default: 0 },
     credits: { type: Number, default: 0 },

@@ -11,9 +11,10 @@ const Login = ({ setView }) => {
     const [phone, setPhone] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
-    const { login, forgotPassword, verifyOtp, resetPassword } = useContext(AuthContext);
+    const { login, loginWithGoogle, forgotPassword, verifyOtp, resetPassword } = useContext(AuthContext);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [googleLoading, setGoogleLoading] = useState(false);
     const [rememberMe, setRememberMe] = useState(false);
 
     // Forgot Password Flow States
@@ -58,6 +59,29 @@ const Login = ({ setView }) => {
             toast.error("An unexpected error occurred.");
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleGoogleLogin = async () => {
+        setGoogleLoading(true);
+        setError('');
+        try {
+            const res = await loginWithGoogle();
+            if (res.success) {
+                toast.success(res.isNewUser ? 'Account created with Google!' : 'Welcome back!');
+                if (res.user?.username) {
+                    await registerForPush(res.user.username);
+                }
+                setView('home');
+            } else if (!res.cancelled) {
+                setError(res.message);
+                toast.error(res.message);
+            }
+        } catch (err) {
+            setError('Google sign-in failed.');
+            toast.error('Google sign-in failed.');
+        } finally {
+            setGoogleLoading(false);
         }
     };
 
@@ -384,11 +408,16 @@ const Login = ({ setView }) => {
                             </div>
 
                             <div className="social-login">
-                                <button className="social-btn">
+                                <button
+                                    type="button"
+                                    className="social-btn"
+                                    onClick={handleGoogleLogin}
+                                    disabled={loading || googleLoading}
+                                >
                                     <FcGoogle size={22} />
-                                    <span>Google</span>
+                                    <span>{googleLoading ? 'Signing in...' : 'Google'}</span>
                                 </button>
-                                <button className="social-btn">
+                                <button type="button" className="social-btn">
                                     <FaMobileAlt size={20} color="#fff" />
                                     <span>Mobile OTP</span>
                                 </button>
