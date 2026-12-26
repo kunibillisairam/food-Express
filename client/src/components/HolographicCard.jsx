@@ -99,6 +99,8 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
                         src={item.imageUrl || item.image}
                         alt={item.name}
                         className="food-img"
+                        width="400"
+                        height="400"
                         loading="lazy"
                         decoding="async"
                     />

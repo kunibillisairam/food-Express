@@ -1,7 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getMessaging, getToken, onMessage } from "firebase/messaging";
 import { getAuth, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { getAnalytics } from "firebase/analytics";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
@@ -22,7 +21,18 @@ if (firebaseConfig.apiKey) {
         app = initializeApp(firebaseConfig);
         messaging = getMessaging(app);
         auth = getAuth(app);
-        analytics = getAnalytics(app);
+        // Defer Firebase Analytics (loads GTM ~160 KiB) so it doesn't block LCP/initial paint
+        if (typeof window !== 'undefined') {
+            setTimeout(() => {
+                import("firebase/analytics").then(({ getAnalytics }) => {
+                    try {
+                        analytics = getAnalytics(app);
+                    } catch (e) {
+                        // Analytics optional
+                    }
+                }).catch(() => {});
+            }, 4000);
+        }
     } catch (error) {
         console.error("Firebase Initialization Error:", error);
     }

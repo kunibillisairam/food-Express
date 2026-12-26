@@ -183,9 +183,9 @@ const Main = () => {
           setSearchTerm={setSearchTerm}
         />
       )}
-      <div style={{ flex: 1, width: '100%' }}>
+      <main style={{ flex: 1, width: '100%', minHeight: '75vh' }}>
         {renderView()}
-      </div>
+      </main>
 
       {/* Footer - Only show on Home page */}
       {view === 'home' && <Footer />}
