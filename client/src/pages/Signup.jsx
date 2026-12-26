@@ -49,7 +49,11 @@ const Signup = ({ setView }) => {
             return;
         }
 
-        if (formData.phone.length !== 10) {
+        const cleanEmail = formData.email.trim().toLowerCase();
+        const cleanPhone = formData.phone.trim();
+        const cleanUsername = formData.username.trim();
+
+        if (cleanPhone.length !== 10) {
             setError("Phone number must be exactly 10 digits");
             toast.error("Phone number must be exactly 10 digits");
             setLoading(false);
@@ -58,23 +62,23 @@ const Signup = ({ setView }) => {
 
         // Basic email validation
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(formData.email)) {
-            setError("Please enter a valid email address");
+        if (!emailRegex.test(cleanEmail)) {
+            setError("Please enter a valid email address (e.g. name@gmail.com)");
             toast.error("Please enter a valid email address");
             setLoading(false);
             return;
         }
 
-        if (formData.username && formData.email && formData.phone && formData.password) {
-            console.log("[Signup] Form data valid, calling AuthContext.signup", formData);
+        if (cleanUsername && cleanEmail && cleanPhone && formData.password) {
+            console.log("[Signup] Form data valid, calling AuthContext.signup");
             try {
                 // Simulate minimum loading time for animation
                 const start = Date.now();
 
                 const res = await signup({
-                    username: formData.username,
-                    email: formData.email,
-                    phone: formData.phone,
+                    username: cleanUsername,
+                    email: cleanEmail,
+                    phone: cleanPhone,
                     password: formData.password
                 });
 
@@ -164,8 +168,9 @@ const Signup = ({ setView }) => {
                         <div className="form-group">
                             <input
                                 className="form-input"
-                                placeholder="Email Address"
+                                placeholder="Email Address (Gmail)"
                                 type="email"
+                                autoComplete="email"
                                 value={formData.email}
                                 onChange={e => setFormData({ ...formData, email: e.target.value })}
                                 required

@@ -46,10 +46,15 @@ export const AuthProvider = ({ children }) => {
         }
     }, []);
 
-    const login = async (phone, password) => {
+    const login = async (identifier, password) => {
         try {
-            // Updated to use phone+password
-            const res = await axios.post(`${API_BASE_URL}/api/auth/login`, { phone, password });
+            const cleanIdentifier = (identifier || '').trim();
+            const res = await axios.post(`${API_BASE_URL}/api/auth/login`, {
+                identifier: cleanIdentifier,
+                email: cleanIdentifier.toLowerCase(),
+                phone: cleanIdentifier,
+                password
+            });
             if (res.data.success) {
                 const loggedInUser = res.data.user;
 
@@ -89,7 +94,8 @@ export const AuthProvider = ({ children }) => {
     // New Forgot Password Methods
     const forgotPassword = async (email) => {
         try {
-            const res = await axios.post(`${API_BASE_URL}/api/auth/forgot-password`, { email });
+            const cleanEmail = (email || '').trim().toLowerCase();
+            const res = await axios.post(`${API_BASE_URL}/api/auth/forgot-password`, { email: cleanEmail });
             return { success: true, message: res.data.message };
         } catch (err) {
             const msg = err.response?.data?.message || 'Failed to send OTP';
@@ -99,7 +105,8 @@ export const AuthProvider = ({ children }) => {
 
     const verifyOtp = async (email, otp) => {
         try {
-            const res = await axios.post(`${API_BASE_URL}/api/auth/verify-otp`, { email, otp });
+            const cleanEmail = (email || '').trim().toLowerCase();
+            const res = await axios.post(`${API_BASE_URL}/api/auth/verify-otp`, { email: cleanEmail, otp: (otp || '').trim() });
             return { success: true, message: res.data.message };
         } catch (err) {
             const msg = err.response?.data?.message || 'Invalid OTP';
@@ -109,7 +116,8 @@ export const AuthProvider = ({ children }) => {
 
     const resetPassword = async (email, otp, newPassword) => {
         try {
-            const res = await axios.post(`${API_BASE_URL}/api/auth/reset-password`, { email, otp, newPassword });
+            const cleanEmail = (email || '').trim().toLowerCase();
+            const res = await axios.post(`${API_BASE_URL}/api/auth/reset-password`, { email: cleanEmail, otp: (otp || '').trim(), newPassword });
             return { success: true, message: res.data.message };
         } catch (err) {
             const msg = err.response?.data?.message || 'Failed to reset password';
@@ -119,8 +127,29 @@ export const AuthProvider = ({ children }) => {
 
     const signup = async (userData) => {
         try {
-            console.log(`[AuthContext] Sending signup request to: ${API_BASE_URL}/api/auth/signup`, userData);
-            const res = await axios.post(`${API_BASE_URL}/api/auth/signup`, userData);
+            const cleanEmail = (userData.email || '').trim().toLowerCase();
+            const cleanUsername = (userData.username || '').trim();
+            const cleanPhone = (userData.phone || '').trim();
+
+            // Register in Firebase Authentication so users appear in Firebase Console
+            let firebaseUid = null;
+            try {
+                const { registerUserInFirebase } = await import('../firebase');
+                firebaseUid = await registerUserInFirebase(cleanEmail, userData.password, cleanUsername);
+            } catch (fbErr) {
+                console.warn("Firebase Auth registration skipped:", fbErr.message);
+            }
+
+            const payload = {
+                ...userData,
+                username: cleanUsername,
+                email: cleanEmail,
+                phone: cleanPhone,
+                ...(firebaseUid ? { firebaseUid } : {})
+            };
+
+            console.log(`[AuthContext] Sending signup request to: ${API_BASE_URL}/api/auth/signup`);
+            await axios.post(`${API_BASE_URL}/api/auth/signup`, payload);
             return { success: true };
         } catch (err) {
             console.error("Signup Error Detail:", {

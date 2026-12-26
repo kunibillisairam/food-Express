@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getMessaging, getToken, onMessage } from "firebase/messaging";
-import { getAuth } from "firebase/auth";
+import { getAuth, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { getAnalytics } from "firebase/analytics";
 
 // Your web app's Firebase configuration
@@ -82,6 +82,32 @@ export const onMessageListener = (callback) => {
     onMessage(messaging, (payload) => {
         callback(payload);
     });
+};
+
+export const registerUserInFirebase = async (email, password, displayName) => {
+    if (!auth) {
+        console.warn("Firebase Auth is not initialized; skipping client Firebase registration.");
+        return null;
+    }
+
+    try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        if (displayName && userCredential.user) {
+            try {
+                await updateProfile(userCredential.user, { displayName });
+            } catch (profileErr) {
+                console.warn("Failed to set Firebase displayName:", profileErr.message);
+            }
+        }
+        return userCredential.user.uid;
+    } catch (err) {
+        if (err.code === 'auth/email-already-in-use') {
+            console.log("User email already exists in Firebase Auth.");
+            return null;
+        }
+        console.warn("Firebase Auth signup sync failed:", err.code || err.message);
+        return null;
+    }
 };
 
 export { auth, messaging };

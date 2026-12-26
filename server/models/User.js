@@ -24,6 +24,7 @@ const userSchema = new mongoose.Schema({
     fcmTokens: { type: [String], default: [] }, // Multi-device support
     fcmToken: { type: String, default: '' }, // Legacy Fallback
     isBlocked: { type: Boolean, default: false }, // Admin Block Feature
+    firebaseUid: { type: String, default: null, unique: true, sparse: true }, // Firebase Auth UID
 
 
     // Reset Password Fields

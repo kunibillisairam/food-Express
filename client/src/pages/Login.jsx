@@ -1,7 +1,7 @@
 
 import React, { useState, useContext, useEffect } from 'react';
 import { AuthContext } from '../context/AuthContext';
-import { FaEye, FaEyeSlash, FaMobileAlt, FaHamburger, FaPizzaSlice, FaUtensils, FaIceCream, FaPhone } from 'react-icons/fa';
+import { FaEye, FaEyeSlash, FaMobileAlt, FaHamburger, FaPizzaSlice, FaUtensils, FaIceCream, FaUser } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
 import { registerForPush } from '../utils/notifications';
 import toast from 'react-hot-toast';
@@ -21,6 +21,7 @@ const Login = ({ setView }) => {
     const [email, setEmail] = useState('');
     const [otp, setOtp] = useState('');
     const [newPassword, setNewPassword] = useState('');
+    const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -62,12 +63,29 @@ const Login = ({ setView }) => {
 
     const handleForgotPassword = async (e) => {
         e.preventDefault();
+        const cleanEmail = email.trim().toLowerCase();
+        if (!cleanEmail) {
+            toast.error("Please enter your registered email address");
+            return;
+        }
         setLoading(true);
-        const res = await forgotPassword(email);
+        const res = await forgotPassword(cleanEmail);
         setLoading(false);
         if (res.success) {
+            setEmail(cleanEmail);
             toast.success(res.message);
             setAuthMode('otp');
+        } else {
+            toast.error(res.message);
+        }
+    };
+
+    const handleResendOtp = async () => {
+        setLoading(true);
+        const res = await forgotPassword(email.trim().toLowerCase());
+        setLoading(false);
+        if (res.success) {
+            toast.success('A new OTP has been sent to your email');
         } else {
             toast.error(res.message);
         }
@@ -76,7 +94,7 @@ const Login = ({ setView }) => {
     const handleVerifyOtp = async (e) => {
         e.preventDefault();
         setLoading(true);
-        const res = await verifyOtp(email, otp);
+        const res = await verifyOtp(email.trim().toLowerCase(), otp.trim());
         setLoading(false);
         if (res.success) {
             toast.success(res.message);
@@ -88,11 +106,23 @@ const Login = ({ setView }) => {
 
     const handleResetPassword = async (e) => {
         e.preventDefault();
+        if (newPassword.length < 6) {
+            toast.error('Password must be at least 6 characters');
+            return;
+        }
+        if (newPassword !== confirmNewPassword) {
+            toast.error('Passwords do not match');
+            return;
+        }
         setLoading(true);
-        const res = await resetPassword(email, otp, newPassword);
+        const res = await resetPassword(email.trim().toLowerCase(), otp.trim(), newPassword);
         setLoading(false);
         if (res.success) {
             toast.success(res.message);
+            setPhone(email.trim().toLowerCase());
+            setOtp('');
+            setNewPassword('');
+            setConfirmNewPassword('');
             setAuthMode('login');
         } else {
             toast.error(res.message);
@@ -140,6 +170,7 @@ const Login = ({ setView }) => {
                                 placeholder="6-digit OTP"
                                 value={otp}
                                 onChange={e => setOtp(e.target.value)}
+                                maxLength={6}
                                 required
                             />
                             <div className="input-icon">🔢</div>
@@ -147,6 +178,10 @@ const Login = ({ setView }) => {
                         <button className="auth-btn-primary" disabled={loading}>
                             {loading ? <div className="spinner-mini"></div> : 'Verify OTP'}
                         </button>
+                        <div className="auth-footer" style={{ marginTop: '15px', display: 'flex', justifyContent: 'space-between' }}>
+                            <span className="link-text" onClick={handleResendOtp}>Resend OTP</span>
+                            <span className="link-text" onClick={() => setAuthMode('login')}>Back to Login</span>
+                        </div>
                     </form>
                 );
             case 'reset':
@@ -174,9 +209,23 @@ const Login = ({ setView }) => {
                                 {showPassword ? <FaEyeSlash /> : <FaEye />}
                             </button>
                         </div>
+                        <div className="form-group">
+                            <input
+                                className="form-input"
+                                type={showPassword ? "text" : "password"}
+                                placeholder="Confirm New Password"
+                                value={confirmNewPassword}
+                                onChange={e => setConfirmNewPassword(e.target.value)}
+                                required
+                            />
+                            <div className="input-icon">🔐</div>
+                        </div>
                         <button className="auth-btn-primary" disabled={loading}>
                             {loading ? <div className="spinner-mini"></div> : 'Reset Password'}
                         </button>
+                        <div className="auth-footer" style={{ marginTop: '15px' }}>
+                            <span className="link-text" onClick={() => setAuthMode('login')}>Back to Login</span>
+                        </div>
                     </form>
                 );
             default: // login
@@ -189,13 +238,14 @@ const Login = ({ setView }) => {
                         <div className="form-group">
                             <input
                                 className="form-input"
-                                placeholder="Phone Number"
-                                type="tel"
+                                placeholder="Email (Gmail) or Phone Number"
+                                type="text"
+                                autoComplete="username"
                                 value={phone}
                                 onChange={e => setPhone(e.target.value)}
                                 required
                             />
-                            <FaPhone className="input-icon" />
+                            <FaUser className="input-icon" />
                         </div>
 
                         <div className="form-group">

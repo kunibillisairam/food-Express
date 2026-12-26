@@ -1,3 +1,4 @@
+require('dotenv').config();
 const admin = require('firebase-admin');
 // Favorites System & Coupon Manager Updated
 
@@ -59,7 +60,6 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const bodyParser = require('body-parser');
-require('dotenv').config();
 
 const nodemailer = require('nodemailer');
 const bcrypt = require('bcryptjs');
@@ -1814,10 +1814,49 @@ app.post('/api/users/redeem-xp', async (req, res) => {
     }
 });
 
+// Helper: Sync user to Firebase Authentication (non-fatal if Admin SDK isn't configured)
+const syncUserToFirebaseAuth = async ({ email, password, username, phone }) => {
+    if (!admin.apps.length || !email) return null;
+    const cleanEmail = email.trim().toLowerCase();
+
+    try {
+        // Check if already exists in Firebase Auth
+        const existing = await admin.auth().getUserByEmail(cleanEmail);
+        return existing.uid;
+    } catch (err) {
+        if (err.code !== 'auth/user-not-found') {
+            console.warn('[Firebase Auth] Lookup warning:', err.code || err.message);
+        }
+    }
+
+    const payload = {
+        email: cleanEmail,
+        displayName: username || cleanEmail.split('@')[0],
+        ...(password ? { password } : {})
+    };
+
+    try {
+        const created = await admin.auth().createUser(payload);
+        console.log(`✅ [Firebase Auth] Created user: ${cleanEmail} (${created.uid})`);
+        return created.uid;
+    } catch (err) {
+        console.warn('[Firebase Auth] Create user failed:', err.code || err.message);
+        return null;
+    }
+};
+
 // POST /api/auth/signup
 app.post('/api/auth/signup', async (req, res) => {
     try {
-        const { username, email, password, phone, referralCode } = req.body;
+        const rawUsername = req.body.username || '';
+        const rawEmail = req.body.email || '';
+        const rawPhone = req.body.phone || '';
+        const { password, referralCode, firebaseUid: clientFirebaseUid } = req.body;
+
+        const username = rawUsername.trim();
+        const email = rawEmail.trim().toLowerCase();
+        const phone = rawPhone.trim();
+
         console.log(`[Signup Attempt] User: ${username}, Email: ${email}, Phone: ${phone}`);
 
         // Check if user exists (by username, email, or phone)
@@ -1844,17 +1883,68 @@ app.post('/api/auth/signup', async (req, res) => {
             }
         }
 
+        // Ensure user is linked/created in Firebase Authentication
+        let firebaseUid = clientFirebaseUid || null;
+        if (!firebaseUid) {
+            firebaseUid = await syncUserToFirebaseAuth({ email, password, username, phone });
+        }
+
         const newUser = new User({
             username,
             email,
             password, // Will be hashed by mongoose middleware
             phone,
+            firebaseUid,
             referralCode: myReferralCode,
             referredBy: referredBy
         });
 
         await newUser.save();
-        res.status(201).json({ success: true, message: 'User registered successfully' });
+        res.status(201).json({
+            success: true,
+            message: 'User registered successfully',
+            firebaseSynced: Boolean(firebaseUid)
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// POST /api/admin/sync-firebase-users -> Backfill existing MongoDB users into Firebase Auth
+app.post('/api/admin/sync-firebase-users', async (req, res) => {
+    try {
+        if (!admin.apps.length) {
+            return res.status(400).json({
+                success: false,
+                message: 'Firebase Admin SDK is not initialized. Add FIREBASE_SERVICE_ACCOUNT_BASE64 or server/serviceAccountKey.json first.'
+            });
+        }
+
+        const users = await User.find({ email: { $exists: true, $ne: '' } });
+        let synced = 0;
+        let alreadyLinked = 0;
+        let failed = 0;
+
+        for (const u of users) {
+            if (u.firebaseUid) {
+                alreadyLinked++;
+                continue;
+            }
+            const uid = await syncUserToFirebaseAuth({
+                email: u.email,
+                username: u.username,
+                phone: u.phone
+            });
+            if (uid) {
+                u.firebaseUid = uid;
+                await u.save();
+                synced++;
+            } else {
+                failed++;
+            }
+        }
+
+        res.json({ success: true, total: users.length, synced, alreadyLinked, failed });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -1863,16 +1953,17 @@ app.post('/api/auth/signup', async (req, res) => {
 // POST /api/auth/login
 app.post('/api/auth/login', async (req, res) => {
     try {
-        const { phone, password, username } = req.body; // Accept both for backward/admin support
+        const { identifier, email, phone, password, username } = req.body;
+        const loginValue = (identifier || phone || email || username || '').trim();
+        const lowerValue = loginValue.toLowerCase();
 
-
-
-        // Note: Admin credentials are now stored in the database.
-        // The default admin is seeded on server start if not exists: user: 'admin', pass: 'admin'
-
-        // Find user by phone (new primary) or username (legacy fallback)
+        // Find user by email, phone, or username
         const user = await User.findOne({
-            $or: [{ phone: phone || '' }, { username: username || phone || '' }]
+            $or: [
+                { email: lowerValue },
+                { phone: loginValue },
+                { username: loginValue }
+            ]
         });
 
         if (!user) {
@@ -1899,8 +1990,12 @@ app.post('/api/auth/login', async (req, res) => {
 // POST /api/auth/forgot-password -> Send OTP to Email
 app.post('/api/auth/forgot-password', async (req, res) => {
     try {
-        const { email } = req.body;
-        const user = await User.findOne({ email });
+        const cleanEmail = (req.body.email || '').trim().toLowerCase();
+        if (!cleanEmail) {
+            return res.status(400).json({ message: 'Please provide your registered email address' });
+        }
+
+        const user = await User.findOne({ email: cleanEmail });
 
         if (!user) {
             return res.status(404).json({ message: 'User with this email does not exist' });
@@ -1933,24 +2028,29 @@ app.post('/api/auth/forgot-password', async (req, res) => {
 
         if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
             await transporter.sendMail(mailOptions);
-            res.json({ success: true, message: 'OTP sent to your email' });
+            res.json({ success: true, message: 'OTP sent to your registered email' });
         } else {
-            console.log("SIMULATING EMAIL (No Credentials): OTP is", otp);
-            res.json({ success: true, message: 'OTP sent (Simulation Mode: Check Server Logs)', otp: otp });
+            console.log("SIMULATING EMAIL (No EMAIL_USER/EMAIL_PASS in .env): OTP is", otp);
+            res.json({
+                success: true,
+                message: 'OTP generated (Simulation Mode: configure EMAIL_USER & EMAIL_PASS to send real emails)'
+            });
         }
 
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        console.error('Forgot Password Error:', err.message);
+        res.status(500).json({ message: 'Failed to send OTP email. Check server email configuration.', error: err.message });
     }
 });
 
 // POST /api/auth/verify-otp
 app.post('/api/auth/verify-otp', async (req, res) => {
     try {
-        const { email, otp } = req.body;
+        const cleanEmail = (req.body.email || '').trim().toLowerCase();
+        const cleanOtp = (req.body.otp || '').trim();
         const user = await User.findOne({
-            email,
-            resetPasswordOTP: otp,
+            email: cleanEmail,
+            resetPasswordOTP: cleanOtp,
             resetPasswordExpires: { $gt: Date.now() }
         });
 
@@ -1967,10 +2067,13 @@ app.post('/api/auth/verify-otp', async (req, res) => {
 // POST /api/auth/reset-password
 app.post('/api/auth/reset-password', async (req, res) => {
     try {
-        const { email, otp, newPassword } = req.body;
+        const cleanEmail = (req.body.email || '').trim().toLowerCase();
+        const cleanOtp = (req.body.otp || '').trim();
+        const { newPassword } = req.body;
+
         const user = await User.findOne({
-            email,
-            resetPasswordOTP: otp,
+            email: cleanEmail,
+            resetPasswordOTP: cleanOtp,
             resetPasswordExpires: { $gt: Date.now() }
         });
 
@@ -1983,6 +2086,23 @@ app.post('/api/auth/reset-password', async (req, res) => {
         user.resetPasswordOTP = null;
         user.resetPasswordExpires = null;
         await user.save();
+
+        // Sync new password to Firebase Auth if Admin SDK is initialized
+        if (admin.apps.length > 0) {
+            try {
+                let uid = user.firebaseUid;
+                if (!uid) {
+                    const fbUser = await admin.auth().getUserByEmail(cleanEmail);
+                    uid = fbUser.uid;
+                    user.firebaseUid = uid;
+                    await user.save();
+                }
+                await admin.auth().updateUser(uid, { password: newPassword });
+                console.log(`✅ [Firebase Auth] Updated password for ${cleanEmail}`);
+            } catch (fbErr) {
+                console.warn('[Firebase Auth] Password sync skipped:', fbErr.code || fbErr.message);
+            }
+        }
 
         res.json({ success: true, message: 'Password has been reset successfully' });
     } catch (err) {
