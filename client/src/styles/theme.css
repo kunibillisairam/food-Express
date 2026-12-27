@@ -333,3 +333,125 @@ body {
   font-weight: 700 !important;
   padding: 3px 7px !important;
 }
+
+/* =========================================================
+   Stage 2: Cart, My Orders & Admin Unified Styling
+   ========================================================= */
+
+.page-container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.page-title {
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  color: var(--fe-text) !important;
+  margin-bottom: 16px !important;
+}
+
+/* Cart Page */
+.cart-container {
+  background: var(--fe-card) !important;
+  border: 1px solid var(--fe-border) !important;
+  border-radius: 10px !important;
+  padding: 18px 20px !important;
+  box-shadow: var(--fe-shadow) !important;
+}
+
+.cart-item {
+  border-bottom: 1px solid #F0EBE5 !important;
+  padding: 10px 0 !important;
+  min-height: 62px;
+}
+
+.cart-item:last-child {
+  border-bottom: none !important;
+}
+
+.cart-item img {
+  width: 52px !important;
+  height: 52px !important;
+  object-fit: cover !important;
+  border-radius: 8px !important;
+}
+
+.qty-controls {
+  background: #F7F3EE !important;
+  border: 1px solid var(--fe-border) !important;
+  border-radius: 7px !important;
+  padding: 2px 4px !important;
+}
+
+.qty-btn {
+  background: transparent !important;
+  color: var(--fe-text) !important;
+  border: none !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.checkout-section {
+  border-top: 1px solid var(--fe-border) !important;
+  padding-top: 16px !important;
+  margin-top: 12px !important;
+}
+
+.total-price {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  color: var(--fe-text) !important;
+}
+
+.cart-back-btn {
+  background: #FFFFFF !important;
+  color: var(--fe-text) !important;
+  border: 1px solid var(--fe-border-strong) !important;
+  border-radius: 7px !important;
+  padding: 8px 16px !important;
+  font-size: 13px !important;
+}
+
+.cart-proceed-btn {
+  padding: 9px 20px !important;
+  height: 40px;
+}
+
+/* My Orders Page */
+.order-card {
+  background: var(--fe-card) !important;
+  border: 1px solid var(--fe-border) !important;
+  border-left: 4px solid var(--fe-primary) !important;
+  border-radius: 10px !important;
+  padding: 14px 16px !important;
+  margin-bottom: 12px !important;
+  box-shadow: var(--fe-shadow) !important;
+}
+
+.order-badge {
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 3px 9px !important;
+}
+
+/* Admin Sidebar Active Item — match reference orange */
+.admin-layout .nav-item.active,
+.admin-mobile-container .sidebar-nav-item.active {
+  background: var(--fe-primary) !important;
+  color: #FFFFFF !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+.admin-layout .nav-item:hover:not(.active),
+.admin-mobile-container .sidebar-nav-item:hover:not(.active) {
+  background: var(--fe-bg-secondary) !important;
+  color: var(--fe-primary) !important;
+}
+
+.admin-layout .stat-icon-circle {
+  border-radius: 8px !important;
+}
+

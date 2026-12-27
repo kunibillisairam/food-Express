@@ -2,20 +2,19 @@
 
 /* Force overrides for the Admin Dashboard */
 :root {
-    --admin-primary: #ff4757;
-    --admin-bg-cream: #fffdf2;
-    /* Yellowish White */
-    --admin-text-dark: #2d3436;
-    --card-white: #ffffff;
+    --admin-primary: #F47721;
+    --admin-bg-cream: #FFF9F2;
+    --admin-text-dark: #222222;
+    --card-white: #FFFFFF;
 }
 
-/* Base Layout - Yellowish White Background */
+/* Base Layout - Warm Cream Background */
 .admin-layout {
     display: flex;
     min-height: 100vh;
     font-family: 'Poppins', sans-serif;
     background-color: var(--admin-bg-cream) !important;
-    color: #2d3436;
+    color: #222222;
     margin: 0;
     padding: 0;
     width: 100%;
@@ -23,68 +22,67 @@
 
 /* --- Sidebar --- */
 .sidebar {
-    width: 260px;
-    background-color: var(--admin-bg-cream) !important;
-    /* Yellowish White */
-    color: #64748b;
+    width: 185px;
+    background-color: #FFFFFF !important;
+    color: #555555;
     display: flex;
     flex-direction: column;
-    padding: 20px;
-    transition: all 0.3s ease;
+    padding: 16px;
+    transition: all 0.2s ease;
     flex-shrink: 0;
-    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
-    border-right: 1px solid #efeadd;
+    box-shadow: none;
+    border-right: 1px solid #EFE8DF;
 }
 
 .sidebar-profile {
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-bottom: 40px;
+    margin-bottom: 24px;
     text-align: center;
 }
 
 .sidebar-avatar {
-    width: 80px;
-    height: 80px;
+    width: 60px;
+    height: 60px;
     border-radius: 50%;
-    background-color: #fcfbf4;
+    background-color: #FFF2E5;
     background-image: url('https://i.pravatar.cc/300');
     background-size: cover;
-    margin-bottom: 10px;
-    border: 3px solid #ff4757;
-    box-shadow: 0 5px 15px rgba(255, 71, 87, 0.2);
+    margin-bottom: 8px;
+    border: 2px solid #F47721;
+    box-shadow: none;
 }
 
 .sidebar-name {
-    color: #2d3436;
-    font-weight: 700;
-    font-size: 1.1rem;
-    margin-bottom: 5px;
+    color: #222222;
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 2px;
 }
 
 .sidebar-role {
-    font-size: 0.8rem;
-    color: #64748b;
+    font-size: 11px;
+    color: #777777;
     font-weight: 500;
 }
 
 .sidebar-nav {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 5px;
 }
 
 .nav-item {
     display: flex;
     align-items: center;
-    padding: 12px 18px;
-    border-radius: 12px;
+    padding: 9px 12px;
+    border-radius: 6px;
     cursor: pointer;
-    transition: all 0.3s;
-    font-size: 0.95rem;
+    transition: all 0.2s;
+    font-size: 13px;
     font-weight: 500;
-    color: #64748b;
+    color: #555555;
     border: none;
     background: transparent;
     text-align: left;

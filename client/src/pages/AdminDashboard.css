@@ -1,47 +1,43 @@
 /* AdminDashboard.css */
 
 :root {
-    --admin-bg-dark: #0f1115;
-    --admin-card-bg: rgba(30, 35, 45, 0.6);
-    --admin-card-border: rgba(255, 255, 255, 0.08);
-    --admin-neon-green: #55efc4;
-    --admin-neon-blue: #74b9ff;
-    --admin-neon-red: #ff7675;
-    --admin-text-main: #ffffff;
-    --admin-text-muted: #a4b0be;
-    --admin-glass-blur: blur(12px);
-    --admin-nav-height: 70px;
-    --admin-sidebar-width: 250px;
+    --admin-bg-dark: #FFF9F2;
+    --admin-card-bg: #FFFFFF;
+    --admin-card-border: #EFE8DF;
+    --admin-neon-green: #299B55;
+    --admin-neon-blue: #F47721;
+    --admin-neon-red: #D94B4B;
+    --admin-text-main: #222222;
+    --admin-text-muted: #777777;
+    --admin-glass-blur: none;
+    --admin-nav-height: 64px;
+    --admin-sidebar-width: 185px;
 }
 
 .admin-mobile-container {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Poppins', 'Outfit', sans-serif;
     background-color: var(--admin-bg-dark);
     color: var(--admin-text-main);
     min-height: 100vh;
     padding-bottom: calc(var(--admin-nav-height) + 20px);
-    /* Space for bottom nav */
     position: relative;
     overflow-x: hidden;
 }
 
-/* Glassmorphism Utilities */
+/* Clean Card Panels */
 .glass-card {
     background: var(--admin-card-bg);
-    backdrop-filter: var(--admin-glass-blur);
-    -webkit-backdrop-filter: var(--admin-glass-blur);
     border: 1px solid var(--admin-card-border);
-    border-radius: 20px;
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(40, 30, 20, 0.05);
 }
 
 .glass-header {
-    background: rgba(15, 17, 21, 0.85);
-    backdrop-filter: blur(10px);
+    background: #FFFFFF;
     position: sticky;
     top: 0;
     z-index: 100;
-    padding: 15px 20px;
+    padding: 12px 20px;
     border-bottom: 1px solid var(--admin-card-border);
     display: flex;
     justify-content: space-between;
