@@ -6,6 +6,7 @@ import API_BASE_URL from '../config';
 import PaymentProcessing from '../components/PaymentProcessing';
 import { AnimatePresence } from 'framer-motion';
 import useSound from '../hooks/useSound';
+import LocationPickerModal from '../components/LocationPickerModal';
 
 const Payment = ({ setView }) => {
     const {
@@ -294,91 +295,14 @@ const Payment = ({ setView }) => {
 
     if (showAddressPrompt) {
         return (
-            <div className="page-container address-prompt-overlay" style={{
-                position: 'fixed',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                background: 'rgba(0,0,0,0.6)',
-                zIndex: 2000,
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                padding: '1rem'
-            }}>
-                <div className="fade-in" style={{
-                    background: 'white',
-                    padding: '2rem',
-                    borderRadius: '24px',
-                    maxWidth: '500px',
-                    width: '100%',
-                    boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
-                    position: 'relative'
-                }}>
-                    <h2 style={{ marginBottom: '0.5rem' }}>Where should we deliver?</h2>
-                    <p style={{ color: '#666', marginBottom: '1.5rem', fontSize: '0.9rem' }}>We need your delivery address to complete the order.</p>
-
-                    <div style={{ position: 'relative', marginBottom: '1rem' }}>
-                        <textarea
-                            value={missingAddress}
-                            onChange={(e) => setMissingAddress(e.target.value)}
-                            placeholder="Apartment, Street, Area..."
-                            style={{
-                                width: '100%',
-                                padding: '1rem',
-                                border: '2px solid #f1f2f6',
-                                borderRadius: '16px',
-                                minHeight: '120px',
-                                outline: 'none',
-                                fontSize: '1rem',
-                                transition: 'border-color 0.3s'
-                            }}
-                            onFocus={(e) => e.target.style.borderColor = '#ff4757'}
-                            onBlur={(e) => e.target.style.borderColor = '#f1f2f6'}
-                        />
-                        <button
-                            onClick={handleUseLocation}
-                            disabled={isLocating}
-                            style={{
-                                position: 'absolute',
-                                right: '10px',
-                                bottom: '10px',
-                                background: '#f1f2f6',
-                                border: 'none',
-                                borderRadius: '12px',
-                                padding: '6px 12px',
-                                fontSize: '0.75rem',
-                                fontWeight: '700',
-                                color: '#2ed573',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            {isLocating ? 'Locating...' : '📍 Use Location'}
-                        </button>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        <button
-                            className="action-btn"
-                            onClick={handleConfirm}
-                            style={{ width: '100%', borderRadius: '16px', padding: '1rem' }}
-                        >
-                            Confirm Address & Pay
-                        </button>
-                        <button
-                            className="nav-btn"
-                            onClick={() => setShowAddressPrompt(false)}
-                            style={{ background: 'transparent', color: '#999' }}
-                        >
-                            Go Back
-                        </button>
-                    </div>
-                </div>
-            </div>
+            <LocationPickerModal
+                isOpen={showAddressPrompt}
+                onClose={() => setShowAddressPrompt(false)}
+                onAddressSaved={(savedAddr) => {
+                    setMissingAddress(savedAddr);
+                    setShowAddressPrompt(false);
+                }}
+            />
         );
     }
 

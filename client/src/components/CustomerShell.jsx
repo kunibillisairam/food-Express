@@ -7,6 +7,7 @@ import {
     FiBell, FiMapPin, FiShoppingCart, FiMenu, FiX, FiShield
 } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
+import LocationPickerModal from './LocationPickerModal';
 import './CustomerShell.css';
 
 const CustomerShell = ({
@@ -19,6 +20,10 @@ const CustomerShell = ({
     const { user, logout } = useContext(AuthContext);
     const { cart } = useContext(CartContext);
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [showLocationPicker, setShowLocationPicker] = useState(false);
+    const [guestAddress, setGuestAddress] = useState(() => localStorage.getItem('selectedDeliveryAddress') || '');
+
+    const displayAddress = user?.address || guestAddress || 'Select address';
 
     const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
 
@@ -161,15 +166,20 @@ const CustomerShell = ({
                         >
                             <FiMenu />
                         </button>
-                        <div className="fe-location">
+                        <button
+                            type="button"
+                            className="fe-location"
+                            onClick={() => setShowLocationPicker(true)}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: '4px 6px', borderRadius: '8px', fontFamily: 'inherit' }}
+                        >
                             <FiMapPin className="fe-location-icon" />
                             <div>
                                 <div className="fe-location-label">Delivery to</div>
                                 <div className="fe-location-val">
-                                    {user?.address ? user.address.slice(0, 26) : 'Select address'}
+                                    {displayAddress.slice(0, 28)}
                                 </div>
                             </div>
-                        </div>
+                        </button>
                     </div>
 
                     <div className="fe-search-wrap">
@@ -223,6 +233,12 @@ const CustomerShell = ({
                     {children}
                 </main>
             </div>
+
+            <LocationPickerModal
+                isOpen={showLocationPicker}
+                onClose={() => setShowLocationPicker(false)}
+                onAddressSaved={(addr) => setGuestAddress(addr)}
+            />
         </div>
     );
 };

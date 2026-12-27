@@ -8,12 +8,28 @@ const transactionSchema = new mongoose.Schema({
     date: { type: Date, default: Date.now }
 });
 
+const savedAddressSchema = new mongoose.Schema({
+    id: { type: String, required: true },
+    type: { type: String, enum: ['Home', 'Work', 'Other'], default: 'Home' },
+    fullAddress: { type: String, required: true },
+    houseNo: { type: String, default: '' },
+    building: { type: String, default: '' },
+    floor: { type: String, default: '' },
+    landmark: { type: String, default: '' },
+    receiverName: { type: String, default: '' },
+    phone: { type: String, default: '' },
+    lat: { type: Number, default: null },
+    lng: { type: Number, default: null },
+    isDefault: { type: Boolean, default: false }
+}, { _id: false });
+
 const userSchema = new mongoose.Schema({
     username: { type: String, required: true, unique: true },
     email: { type: String, required: true, unique: true, sparse: true },
     password: { type: String, required: true },
     phone: { type: String, unique: true, sparse: true },
     address: { type: String, default: '' },
+    savedAddresses: { type: [savedAddressSchema], default: [] },
     walletBalance: { type: Number, default: 0 },
     credits: { type: Number, default: 0 },
     xp: { type: Number, default: 0 },
