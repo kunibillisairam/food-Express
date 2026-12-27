@@ -34,7 +34,11 @@ const CustomerShell = ({
 
     const handleNav = (id) => {
         setMobileOpen(false);
-        if (['favorites', 'offers', 'wallet', 'help'].includes(id)) {
+        if (id === 'offers') {
+            setView('offers');
+            return;
+        }
+        if (['favorites', 'wallet', 'help'].includes(id)) {
             if (!user) {
                 setView('login');
                 return;

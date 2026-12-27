@@ -4,6 +4,7 @@ import { CartProvider } from './context/CartContext';
 import Navbar from './components/Navbar';
 import CustomerShell from './components/CustomerShell';
 const FoodDetails = React.lazy(() => import('./pages/FoodDetails'));
+const Offers = React.lazy(() => import('./pages/Offers'));
 const Home = React.lazy(() => import('./pages/Home'));
 const Cart = React.lazy(() => import('./pages/Cart'));
 const Payment = React.lazy(() => import('./pages/Payment'));
@@ -154,6 +155,7 @@ const Main = () => {
             );
             case 'cart': return <Cart setView={handleViewChange} />;
             case 'food-details': return <FoodDetails item={selectedFoodItem} setView={handleViewChange} />;
+            case 'offers': return <Offers setView={handleViewChange} />;
             case 'payment': return <Payment setView={handleViewChange} />;
             case 'success': return <Success setView={handleViewChange} />;
             case 'admin-orders': return <AdminOrders setView={handleViewChange} />;

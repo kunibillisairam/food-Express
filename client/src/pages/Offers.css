@@ -1,0 +1,154 @@
+.fe-offers-page {
+    max-width: 560px;
+}
+
+.fe-offers-card {
+    background: #FFF6EB;
+    border: 1px solid #F3E4D3;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(40, 30, 20, 0.04);
+}
+
+.fe-offers-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+
+.fe-offers-header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    color: #222222;
+    margin: 0;
+}
+
+.fe-offers-view-all {
+    background: none;
+    border: none;
+    color: #F47721;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 0;
+}
+
+.fe-offers-view-all:hover {
+    text-decoration: underline;
+}
+
+.fe-offers-loading {
+    font-size: 13px;
+    color: #777777;
+    padding: 20px 0;
+}
+
+.fe-offers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.fe-offer-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #F0E3D3;
+}
+
+.fe-offer-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.fe-offer-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    flex-shrink: 0;
+}
+
+.fe-offer-icon.tone-orange {
+    background: #FFE5CE;
+    color: #F47721;
+}
+
+.fe-offer-icon.tone-green {
+    background: #E6F0D8;
+    color: #299B55;
+}
+
+.fe-offer-icon.tone-red {
+    background: #FADCD9;
+    color: #D94B4B;
+}
+
+.fe-offer-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.fe-offer-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #222222;
+    margin-bottom: 2px;
+}
+
+.fe-offer-desc {
+    font-size: 12.5px;
+    color: #555555;
+    margin-bottom: 9px;
+}
+
+.fe-coupon-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #FFFBF6;
+    border: 1px dashed #E8D0B8;
+    border-radius: 8px;
+    padding: 6px 12px;
+    max-width: 240px;
+}
+
+.fe-coupon-code {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+}
+
+.fe-coupon-code.tone-orange {
+    color: #F47721;
+}
+
+.fe-coupon-code.tone-green {
+    color: #299B55;
+}
+
+.fe-coupon-code.tone-red {
+    color: #D94B4B;
+}
+
+.fe-coupon-copy-btn {
+    background: none;
+    border: none;
+    color: #444444;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 4px;
+}
+
+.fe-coupon-copy-btn:hover {
+    color: #F47721;
+}
