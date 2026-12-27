@@ -5,7 +5,7 @@ import { toast } from 'react-hot-toast';
 import { FaHeart, FaRegHeart } from 'react-icons/fa';
 import './HolographicCard.css';
 
-const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
+const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }) => {
     const cardRef = useRef(null);
     const imgRef = useRef(null);
     const rafRef = useRef(null);
@@ -93,7 +93,7 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
             >
-                <div className="food-img-container" onClick={() => setCategory(item.category)}>
+                <div className="food-img-container" onClick={() => onOpenDetails ? onOpenDetails(item) : setCategory(item.category)}>
                     <img
                         ref={imgRef}
                         src={item.imageUrl || item.image}
@@ -137,7 +137,7 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating }) => {
                     )}
                 </div>
                 <div className="food-info">
-                    <h2 className="food-title" onClick={() => setCategory(item.category)}>{item.name}</h2>
+                    <h2 className="food-title" onClick={() => onOpenDetails ? onOpenDetails(item) : setCategory(item.category)}>{item.name}</h2>
                     <div className="food-meta">
                         <span className="food-category">{item.category}</span>
                         <span className="food-price">₹{item.price}</span>

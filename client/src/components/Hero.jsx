@@ -1,21 +1,19 @@
 import React from 'react';
-import { FiArrowRight, FiZap } from 'react-icons/fi';
+import { FiArrowRight } from 'react-icons/fi';
 
 const Hero = () => {
     return (
-        <section className="fe-hero-banner">
-            <div className="fe-hero-inner">
+        <section className="fe-hero-banner" style={{ margin: '0 0 20px', padding: 0, maxWidth: 'none' }}>
+            <div className="fe-hero-inner" style={{ minHeight: '205px' }}>
                 <div className="fe-hero-text">
-                    <span className="fe-hero-label">
-                        <FiZap /> Fast Delivery
-                    </span>
-                    <h1 className="fe-hero-title">
-                        Fresh food delivered to your doorstep
+                    <h1 className="fe-hero-title" style={{ fontSize: '28px', fontWeight: 700, margin: 0 }}>
+                        Good Food<br />Good Mood
                     </h1>
-                    <p className="fe-hero-subtitle">
-                        Order your favorite dishes from FoodExpress — hot, fresh, and delivered fast with live order tracking.
+                    <p className="fe-hero-subtitle" style={{ fontSize: '13.5px', color: '#555555', margin: '6px 0 12px' }}>
+                        Order your favorite food from FoodExpress!
                     </p>
                     <button
+                        type="button"
                         className="fe-hero-cta"
                         onClick={() => {
                             const el = document.getElementById('food-explore');
@@ -26,14 +24,15 @@ const Hero = () => {
                     </button>
                 </div>
 
-                <div className="fe-hero-image-col">
+                <div className="fe-hero-image-col" style={{ flex: '0 0 50%', maxHeight: '215px' }}>
                     <img
-                        src="/hero_food.png"
-                        alt="Delicious Food from FoodExpress"
-                        width="420"
-                        height="220"
+                        src="/images/veg_pizza.png"
+                        alt="Fresh pizza from FoodExpress"
+                        width="480"
+                        height="215"
                         fetchPriority="high"
                         decoding="async"
+                        style={{ objectFit: 'cover', width: '100%', height: '100%' }}
                     />
                 </div>
             </div>

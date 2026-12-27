@@ -142,10 +142,9 @@ const Signup = ({ setView }) => {
                 <div className="hero-content">
                     <div className="hero-image-container">
                         <img
-                            src="/images/food_delivery_hero.png"
-                            alt="Food Delivery"
+                            src="/images/veggie_noodles.png"
+                            alt="FoodExpress Noodles"
                             className="hero-image"
-                            style={{ animationDelay: '-2s' }} // Offset animation
                         />
                     </div>
                     <div className="hero-text">
@@ -173,6 +172,10 @@ const Signup = ({ setView }) => {
                 </div>
 
                 <div className="auth-glass-card">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '14px' }}>
+                        <img src="/logo.png" alt="FoodExpress" width="32" height="32" style={{ borderRadius: '8px' }} />
+                        <span style={{ fontSize: '18px', fontWeight: 700, color: '#222222' }}>Food<span style={{ color: '#F47721' }}>Express</span></span>
+                    </div>
                     <div className="auth-title-box">
                         <h2>Create Account 🚀</h2>
                         <p>Fast signup. Delicious rewards.</p>

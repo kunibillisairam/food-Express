@@ -2,6 +2,8 @@ import React, { useState, useContext, useEffect } from 'react';
 import { AuthProvider, AuthContext } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import Navbar from './components/Navbar';
+import CustomerShell from './components/CustomerShell';
+const FoodDetails = React.lazy(() => import('./pages/FoodDetails'));
 const Home = React.lazy(() => import('./pages/Home'));
 const Cart = React.lazy(() => import('./pages/Cart'));
 const Payment = React.lazy(() => import('./pages/Payment'));
@@ -112,9 +114,14 @@ const Main = () => {
   const [category, setCategory] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState(null);
+  const [selectedFoodItem, setSelectedFoodItem] = useState(null);
 
-  const handleViewChange = (targetView, orderId = null) => {
-    if (orderId) setSelectedOrderId(orderId);
+  const handleViewChange = (targetView, payload = null) => {
+    if (targetView === 'food-details' && payload) {
+      setSelectedFoodItem(payload);
+    } else if (payload) {
+      setSelectedOrderId(payload);
+    }
 
     // Automatically reset searching/filtering when navigating
     if (targetView !== 'home') {
@@ -146,6 +153,7 @@ const Main = () => {
               />
             );
             case 'cart': return <Cart setView={handleViewChange} />;
+            case 'food-details': return <FoodDetails item={selectedFoodItem} setView={handleViewChange} />;
             case 'payment': return <Payment setView={handleViewChange} />;
             case 'success': return <Success setView={handleViewChange} />;
             case 'admin-orders': return <AdminOrders setView={handleViewChange} />;
@@ -166,42 +174,46 @@ const Main = () => {
     );
   };
 
-  const showNavbar = view !== 'login' && view !== 'signup';
+  const isAuthView = view === 'login' || view === 'signup';
+  const isAdminView = view === 'admin-orders' || view === 'campaign-manager' || view === 'admin-menu';
 
-  // Unified warm cream FoodExpress background across the entire app
-  const mainBg = '#FFF9F2';
+  if (isAuthView) {
+    return (
+      <div className={`app-container view-${view}`} style={{ minHeight: '100vh', width: '100%', background: '#FFF9F2', color: '#222222' }}>
+        {renderView()}
+      </div>
+    );
+  }
 
-  return (
-    <div className={`app-container view-${view}`} style={{ minHeight: '100vh', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', background: mainBg, color: '#222222' }}>
-      {showNavbar && (
+  if (isAdminView) {
+    return (
+      <div className={`app-container view-${view}`} style={{ minHeight: '100vh', width: '100%', display: 'flex', flexDirection: 'column', background: '#FFF9F2', color: '#222222' }}>
         <Navbar
           setView={handleViewChange}
           activeCategory={category}
           setCategory={setCategory}
           setSearchTerm={setSearchTerm}
         />
-      )}
-      <main style={{ flex: 1, width: '100%', minHeight: '75vh' }}>
-        {renderView()}
-      </main>
+        <main style={{ flex: 1, width: '100%', minHeight: '75vh' }}>
+          {renderView()}
+        </main>
+      </div>
+    );
+  }
 
-      {/* Footer - Only show on Home page */}
-      {view === 'home' && <Footer />}
-
-      {/* Lazy-loaded auxiliary widgets */}
+  return (
+    <CustomerShell
+      view={view}
+      setView={handleViewChange}
+      searchTerm={searchTerm}
+      setSearchTerm={setSearchTerm}
+    >
+      {renderView()}
       <React.Suspense fallback={null}>
-        {showNavbar && (
-          <VoiceCommander
-            setView={handleViewChange}
-            setSearchTerm={setSearchTerm}
-            setCategory={setCategory}
-          />
-        )}
         <InstallPWA />
         <NotificationPrompt />
       </React.Suspense>
-
-    </div>
+    </CustomerShell>
   );
 };
 

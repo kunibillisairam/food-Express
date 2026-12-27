@@ -1,0 +1,240 @@
+import React, { useContext, useState } from 'react';
+import { AuthContext } from '../context/AuthContext';
+import { CartContext } from '../context/CartContext';
+import {
+    FiHome, FiShoppingBag, FiHeart, FiTag, FiCreditCard,
+    FiUser, FiHeadphones, FiLogOut, FiGift, FiSearch,
+    FiBell, FiMapPin, FiShoppingCart, FiMenu, FiX, FiShield
+} from 'react-icons/fi';
+import { toast } from 'react-hot-toast';
+import './CustomerShell.css';
+
+const CustomerShell = ({
+    view,
+    setView,
+    searchTerm = '',
+    setSearchTerm,
+    children
+}) => {
+    const { user, logout } = useContext(AuthContext);
+    const { cart } = useContext(CartContext);
+    const [mobileOpen, setMobileOpen] = useState(false);
+
+    const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+
+    const navItems = [
+        { id: 'home', label: 'Home', icon: FiHome },
+        { id: 'my-orders', label: 'Orders', icon: FiShoppingBag },
+        { id: 'favorites', label: 'Favorites', icon: FiHeart },
+        { id: 'offers', label: 'Offers', icon: FiTag },
+        { id: 'wallet', label: 'Wallet', icon: FiCreditCard },
+        { id: 'profile', label: 'Profile', icon: FiUser },
+        { id: 'help', label: 'Support', icon: FiHeadphones },
+    ];
+
+    const handleNav = (id) => {
+        setMobileOpen(false);
+        if (['favorites', 'offers', 'wallet', 'help'].includes(id)) {
+            if (!user) {
+                setView('login');
+                return;
+            }
+            // Navigate to Profile with desired sub-tab via sessionStorage
+            sessionStorage.setItem('profileInitialTab', id);
+            setView('profile');
+            return;
+        }
+        setView(id);
+    };
+
+    const handleInvite = () => {
+        if (!user) {
+            setView('login');
+            return;
+        }
+        if (user.referralCode && navigator.clipboard) {
+            navigator.clipboard.writeText(user.referralCode);
+            toast.success(`Referral code copied: ${user.referralCode}`);
+        } else {
+            sessionStorage.setItem('profileInitialTab', 'rewards');
+            setView('profile');
+        }
+    };
+
+    const handleLogout = () => {
+        if (window.confirm('Are you sure you want to logout?')) {
+            logout();
+            setView('login');
+        }
+    };
+
+    return (
+        <div className="fe-shell">
+            {/* Mobile backdrop */}
+            {mobileOpen && (
+                <div className="fe-sidebar-backdrop" onClick={() => setMobileOpen(false)} />
+            )}
+
+            {/* Left Sidebar */}
+            <aside className={`fe-sidebar ${mobileOpen ? 'open' : ''}`}>
+                <div className="fe-sidebar-logo" onClick={() => { setView('home'); setMobileOpen(false); }}>
+                    <img src="/logo.png" alt="FoodExpress" width="32" height="32" />
+                    <div className="fe-logo-text-wrap">
+                        <span className="fe-logo-title">Food<span>Express</span></span>
+                        <span className="fe-logo-sub">Delicious, delivered</span>
+                    </div>
+                    <button
+                        className="fe-mobile-close"
+                        aria-label="Close menu"
+                        onClick={(e) => { e.stopPropagation(); setMobileOpen(false); }}
+                    >
+                        <FiX />
+                    </button>
+                </div>
+
+                <nav className="fe-sidebar-nav" aria-label="Primary navigation">
+                    {navItems.map((item) => {
+                        const Icon = item.icon;
+                        const isActive = view === item.id;
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                className={`fe-nav-item ${isActive ? 'active' : ''}`}
+                                onClick={() => handleNav(item.id)}
+                            >
+                                <Icon className="fe-nav-icon" />
+                                <span>{item.label}</span>
+                            </button>
+                        );
+                    })}
+
+                    {user?.role === 'admin' && (
+                        <>
+                            <div className="fe-nav-divider" />
+                            <button
+                                type="button"
+                                className={`fe-nav-item ${view === 'admin-orders' ? 'active' : ''}`}
+                                onClick={() => { setView('admin-orders'); setMobileOpen(false); }}
+                            >
+                                <FiShield className="fe-nav-icon" />
+                                <span>Admin Panel</span>
+                            </button>
+                            <button
+                                type="button"
+                                className={`fe-nav-item ${view === 'campaign-manager' ? 'active' : ''}`}
+                                onClick={() => { setView('campaign-manager'); setMobileOpen(false); }}
+                            >
+                                <FiTag className="fe-nav-icon" />
+                                <span>Campaigns</span>
+                            </button>
+                        </>
+                    )}
+                </nav>
+
+                {/* Invite Friends Promo Card */}
+                <div className="fe-invite-card">
+                    <div className="fe-invite-icon">
+                        <FiGift />
+                    </div>
+                    <div className="fe-invite-title">Invite friends</div>
+                    <div className="fe-invite-desc">Get ₹50 off on your next order</div>
+                    <button type="button" className="fe-invite-btn" onClick={handleInvite}>
+                        Invite now
+                    </button>
+                </div>
+
+                {/* Logout / Login */}
+                {user ? (
+                    <button type="button" className="fe-logout-btn" onClick={handleLogout}>
+                        <FiLogOut className="fe-nav-icon" />
+                        <span>Logout</span>
+                    </button>
+                ) : (
+                    <button type="button" className="fe-logout-btn" onClick={() => setView('login')}>
+                        <FiUser className="fe-nav-icon" />
+                        <span>Login</span>
+                    </button>
+                )}
+            </aside>
+
+            {/* Right Workspace */}
+            <div className="fe-workspace">
+                {/* Top Header */}
+                <header className="fe-topbar">
+                    <div className="fe-topbar-left">
+                        <button
+                            type="button"
+                            className="fe-hamburger"
+                            aria-label="Open menu"
+                            onClick={() => setMobileOpen(true)}
+                        >
+                            <FiMenu />
+                        </button>
+                        <div className="fe-location">
+                            <FiMapPin className="fe-location-icon" />
+                            <div>
+                                <div className="fe-location-label">Delivery to</div>
+                                <div className="fe-location-val">
+                                    {user?.address ? user.address.slice(0, 26) : 'Select address'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="fe-search-wrap">
+                        <input
+                            type="text"
+                            placeholder="Search for dishes, categories..."
+                            value={searchTerm}
+                            onChange={(e) => {
+                                if (setSearchTerm) setSearchTerm(e.target.value);
+                                if (view !== 'home') setView('home');
+                            }}
+                        />
+                        <FiSearch className="fe-search-icon" />
+                    </div>
+
+                    <div className="fe-topbar-right">
+                        <button
+                            type="button"
+                            className="fe-icon-btn fe-cart-btn"
+                            aria-label="Open cart"
+                            onClick={() => setView('cart')}
+                        >
+                            <FiShoppingCart />
+                            {totalItems > 0 && <span className="fe-cart-count">{totalItems}</span>}
+                        </button>
+                        <button
+                            type="button"
+                            className="fe-icon-btn"
+                            aria-label="Notifications"
+                            onClick={() => setView(user ? 'my-orders' : 'login')}
+                        >
+                            <FiBell />
+                        </button>
+                        <button
+                            type="button"
+                            className="fe-user-chip"
+                            onClick={() => setView(user ? 'profile' : 'login')}
+                        >
+                            <span className="fe-user-avatar">
+                                {(user?.username || 'G').charAt(0).toUpperCase()}
+                            </span>
+                            <span className="fe-user-name">
+                                {user ? user.username : 'Sign in'}
+                            </span>
+                        </button>
+                    </div>
+                </header>
+
+                {/* Page Content */}
+                <main className="fe-main-content">
+                    {children}
+                </main>
+            </div>
+        </div>
+    );
+};
+
+export default CustomerShell;

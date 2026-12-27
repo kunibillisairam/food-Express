@@ -164,7 +164,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
             <CampaignBanner />
 
             <div id="food-explore" className="explore-section">
-                <div className="search-container">
+                <div className="search-container" style={{ display: 'none' }}>
                     <input
                         type="text"
                         placeholder="Search for food (e.g. Burger, Noodles)..."
@@ -174,7 +174,20 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     />
                 </div>
 
-                <div className="categories">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#222222', margin: 0 }}>Top Categories</h2>
+                    {activeCategory !== 'All' && (
+                        <button
+                            type="button"
+                            onClick={() => { setCategory('All'); setSearchTerm(''); }}
+                            style={{ background: 'none', border: 'none', color: '#F47721', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                            View all →
+                        </button>
+                    )}
+                </div>
+
+                <div className="categories" style={{ justifyContent: 'flex-start', marginBottom: '22px' }}>
                     {derivedCategories.map(cat => (
                         <button
                             key={cat}
@@ -189,11 +202,12 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     ))}
                 </div>
 
-                {activeCategory !== 'All' && (
-                    <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-                        <span className="link-text" onClick={() => { setCategory('All'); setSearchTerm(''); }} style={{ fontSize: '0.9rem' }}>Currently viewing {activeCategory}. Click here to View All</span>
-                    </div>
-                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#222222', margin: 0 }}>
+                        {activeCategory === 'All' ? 'Popular Dishes' : activeCategory}
+                    </h2>
+                    <span style={{ fontSize: '12px', color: '#777777' }}>{filteredFood.length} items</span>
+                </div>
 
                 {error ? (
                     <div style={{ textAlign: 'center', color: '#ff4757', padding: '2rem' }}>
@@ -226,6 +240,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                                         handleAdd={handleAdd}
                                         setCategory={setCategory}
                                         rating={ratings[item.id] || 0}
+                                        onOpenDetails={(food) => setView('food-details', food)}
                                     />
                                 ))
                             )}

@@ -1,66 +1,170 @@
-import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import { CartContext } from '../context/CartContext';
-import FleetManager from '../components/FleetManager';
+import { AuthContext } from '../context/AuthContext';
+import { FiTrash2, FiMinus, FiPlus, FiArrowRight, FiShield } from 'react-icons/fi';
+import axios from 'axios';
+import API_BASE_URL from '../config';
+import { toast } from 'react-hot-toast';
+import './CartLayout.css';
 
 const Cart = ({ setView }) => {
-    const { cart, removeFromCart, addToCart, totalAmount, fleetCode } = useContext(CartContext);
+    const { cart, addToCart, removeFromCart, totalAmount } = useContext(CartContext);
+    const { user } = useContext(AuthContext);
+    const [promoCode, setPromoCode] = useState('');
+    const [discount, setDiscount] = useState(0);
+    const [appliedCode, setAppliedCode] = useState('');
 
-    if (cart.length === 0 && !fleetCode) {
+    const deliveryFee = totalAmount > 0 ? 29 : 0;
+    const platformFee = totalAmount > 0 ? 5 : 0;
+    const finalTotal = Math.max(0, totalAmount + deliveryFee + platformFee - discount);
+
+    const handleApplyPromo = async () => {
+        const clean = promoCode.trim().toUpperCase();
+        if (!clean) return;
+        try {
+            const res = await axios.get(`${API_BASE_URL}/api/coupons/${clean}/validate`, {
+                params: { orderAmount: totalAmount }
+            });
+            if (res.data?.valid) {
+                setDiscount(res.data.discount || 0);
+                setAppliedCode(clean);
+                toast.success(`Coupon ${clean} applied!`);
+            } else {
+                toast.error(res.data?.message || 'Invalid coupon code');
+            }
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Invalid or expired coupon code');
+        }
+    };
+
+    const removeItemCompletely = (item) => {
+        const id = item._id || item.id;
+        for (let i = 0; i < item.qty; i++) {
+            removeFromCart(id);
+        }
+    };
+
+    if (cart.length === 0) {
         return (
-            <div className="page-container fade-in" style={{ textAlign: 'center', marginTop: '5rem' }}>
-                <h2 style={{ fontSize: '2rem', marginBottom: '1rem' }}>Your Cart is Empty 🍔</h2>
-                <p style={{ marginBottom: '2rem', color: '#888' }}>Looks like you haven't added anything yet.</p>
-                <div style={{ maxWidth: '600px', margin: '0 auto 2rem' }}>
-                    <FleetManager />
-                </div>
-                <button className="action-btn" onClick={() => setView('home')}>Go to Menu</button>
+            <div className="fe-cart-empty">
+                <h2>Your Cart is Empty</h2>
+                <p>Add delicious dishes from FoodExpress to start your order.</p>
+                <button type="button" className="fe-cart-primary-btn" onClick={() => setView('home')}>
+                    Browse Menu
+                </button>
             </div>
-        )
+        );
     }
 
-    return (
-        <div className="page-container fade-in">
-            <div className="cart-container">
-                <FleetManager />
-                <h2 className="page-title">
-                    {fleetCode ? `FLEET CARGO (${cart.length} units)` : `Your Cart (${cart.length} items)`}
-                </h2>
-                {cart.length === 0 ? (
-                    <p style={{ textAlign: 'center', color: '#888', padding: '2rem' }}>Waiting for fleet members to add cargo...</p>
-                ) : (
-                    cart.map(item => (
-                        <div key={item._id || item.id} className="cart-item">
-                            <img src={item.imageUrl || item.image} alt={item.name} />
-                            <div style={{ fontWeight: 600, fontSize: '1rem' }}>
-                                {item.name}
-                            </div>
-                            <div style={{ color: '#888', textAlign: 'center', fontSize: '0.9rem' }}>
-                                ₹{item.price}
-                            </div>
-                            <div className="qty-controls">
-                                <button className="qty-btn" onClick={() => removeFromCart(item._id || item.id)}>−</button>
-                                <span style={{ minWidth: '20px', textAlign: 'center', fontSize: '0.9rem' }}>{item.qty}</span>
-                                <button className="qty-btn" onClick={() => addToCart(item)}>+</button>
-                            </div>
-                            <div style={{ fontWeight: 'bold', fontSize: '1.1rem', textAlign: 'right' }}>
-                                ₹{item.price * item.qty}
-                            </div>
-                        </div>
-                    ))
-                )}
+    const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
 
-                <div className="checkout-section">
-                    <div className="total-price">Total: ₹{totalAmount}</div>
-                    <div className="cart-actions">
-                        <button className="nav-btn cart-back-btn" onClick={() => setView('home')}>Back to Home</button>
-                        <button className="action-btn cart-proceed-btn" onClick={() => {
-                            if (!localStorage.getItem('user')) {
-                                alert("Please login to place an order!");
+    return (
+        <div className="fe-cart-page">
+            <h1 className="fe-page-heading">Your Cart</h1>
+
+            <div className="fe-cart-grid">
+                {/* Left: Cart Items */}
+                <div className="fe-cart-card">
+                    <div className="fe-cart-list">
+                        {cart.map((item) => {
+                            const id = item._id || item.id;
+                            return (
+                                <div key={id} className="fe-cart-row">
+                                    <img
+                                        src={item.imageUrl || item.image || '/images/veg_pizza.png'}
+                                        alt={item.name}
+                                        className="fe-cart-thumb"
+                                    />
+                                    <div className="fe-cart-meta">
+                                        <div className="fe-cart-name">{item.name}</div>
+                                        <div className="fe-cart-sub">{item.category || 'Regular'}</div>
+                                    </div>
+                                    <div className="fe-cart-qty">
+                                        <button type="button" aria-label="Decrease" onClick={() => removeFromCart(id)}>
+                                            <FiMinus />
+                                        </button>
+                                        <span>{item.qty}</span>
+                                        <button type="button" aria-label="Increase" onClick={() => addToCart(item)}>
+                                            <FiPlus />
+                                        </button>
+                                    </div>
+                                    <div className="fe-cart-price">₹{item.price * item.qty}</div>
+                                    <button
+                                        type="button"
+                                        className="fe-cart-remove"
+                                        aria-label="Remove item"
+                                        onClick={() => removeItemCompletely(item)}
+                                    >
+                                        <FiTrash2 />
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="fe-promo-section">
+                        <label htmlFor="fe-promo-input">Apply Promo Code</label>
+                        <div className="fe-promo-row">
+                            <input
+                                id="fe-promo-input"
+                                type="text"
+                                placeholder="Enter code"
+                                value={promoCode}
+                                onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                            />
+                            <button type="button" onClick={handleApplyPromo}>Apply</button>
+                        </div>
+                        {appliedCode && (
+                            <div className="fe-promo-applied">Applied: {appliedCode} (-₹{discount})</div>
+                        )}
+                    </div>
+                </div>
+
+                {/* Right: Order Summary */}
+                <div className="fe-summary-card">
+                    <h2>Order Summary</h2>
+                    <div className="fe-summary-row">
+                        <span>Items ({totalQty})</span>
+                        <span>₹{totalAmount}</span>
+                    </div>
+                    <div className="fe-summary-row">
+                        <span>Delivery Fee</span>
+                        <span>₹{deliveryFee}</span>
+                    </div>
+                    <div className="fe-summary-row">
+                        <span>Platform Fee</span>
+                        <span>₹{platformFee}</span>
+                    </div>
+                    {discount > 0 && (
+                        <div className="fe-summary-row fe-discount">
+                            <span>Discount ({appliedCode})</span>
+                            <span>-₹{discount}</span>
+                        </div>
+                    )}
+                    <div className="fe-summary-divider" />
+                    <div className="fe-summary-total">
+                        <span>Total</span>
+                        <span>₹{finalTotal}</span>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="fe-cart-primary-btn fe-full-btn"
+                        onClick={() => {
+                            if (!user) {
+                                toast.error('Please login to proceed to checkout');
                                 setView('login');
                             } else {
                                 setView('payment');
                             }
-                        }}>Proceed to Payment</button>
+                        }}
+                    >
+                        Proceed to Pay <FiArrowRight />
+                    </button>
+
+                    <div className="fe-secure-note">
+                        <FiShield />
+                        <span>Your payment is secure &amp; encrypted</span>
                     </div>
                 </div>
             </div>

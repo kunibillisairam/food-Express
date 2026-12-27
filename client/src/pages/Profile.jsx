@@ -37,7 +37,15 @@ const Profile = ({ setView }) => {
     const [hasPaidMock, setHasPaidMock] = useState(false); // To simulate actual payment
     const [isLocating, setIsLocating] = useState(false);
     const [isMobileDevice, setIsMobileDevice] = useState(false);
-    const [activeTab, setActiveTab] = useState('profile'); // 'profile', 'wallet', 'orders', 'address', 'help'
+    const [activeTab, setActiveTab] = useState(() => {
+        const initial = sessionStorage.getItem('profileInitialTab');
+        if (initial) {
+            sessionStorage.removeItem('profileInitialTab');
+            if (initial === 'offers') return 'rewards';
+            return initial;
+        }
+        return 'profile';
+    });
     const [upiError, setUpiError] = useState('');
     const [isPaymentPending, setIsPaymentPending] = useState(false);
     const [paymentReturnedFromApp, setPaymentReturnedFromApp] = useState(false);
