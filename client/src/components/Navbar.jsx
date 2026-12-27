@@ -112,7 +112,7 @@ const Navbar = ({ setView, activeCategory, setCategory, setSearchTerm }) => {
                     <>
                         <button className="nav-btn" onClick={() => setView('admin-menu')}>🍔 Menu</button>
                         <button className="nav-btn" onClick={() => setView('admin-orders')}>Admin Orders</button>
-                        <button className="nav-btn" onClick={() => setView('campaign-manager')} style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>🎯 Campaigns</button>
+                        <button className="nav-btn" onClick={() => setView('campaign-manager')} style={{ background: '#F47721', color: '#FFFFFF' }}>🎯 Campaigns</button>
                         <button className="nav-btn" onClick={handleLogout}><FaSignOutAlt /> Logout</button>
                     </>
                 ) : (
@@ -124,7 +124,7 @@ const Navbar = ({ setView, activeCategory, setCategory, setSearchTerm }) => {
                         <div
                             onClick={() => setView('profile')}
                             className="nav-btn"
-                            style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', background: '#fff0f1', color: '#ff4757' }}
+                            style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', background: '#FFF2E5', color: '#F47721', border: '1px solid #EFE8DF' }}
                         >
                             <FaUser />
                             <span className="desktop-only" style={{ fontWeight: 'bold' }}>{user.username}</span>

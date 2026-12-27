@@ -167,14 +167,12 @@ const Main = () => {
   };
 
   const showNavbar = view !== 'login' && view !== 'signup';
-  const isYellowBg = ['home', 'admin-orders', 'my-orders', 'profile'].includes(view);
 
-  // Use opaque background on light views to avoid full-screen alpha compositing lag
-  const mainBg = isYellowBg ? '#fffdf2' : '#05050a';
+  // Unified warm cream FoodExpress background across the entire app
+  const mainBg = '#FFF9F2';
 
   return (
-    <div className={`app-container view-${view}`} style={{ minHeight: '100vh', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', background: mainBg }}>
-      {!isYellowBg && <StarfieldBackground />}
+    <div className={`app-container view-${view}`} style={{ minHeight: '100vh', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', background: mainBg, color: '#222222' }}>
       {showNavbar && (
         <Navbar
           setView={handleViewChange}

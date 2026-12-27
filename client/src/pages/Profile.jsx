@@ -321,10 +321,10 @@ const Profile = ({ setView }) => {
                             {walletStep === 'view' && (
                                 <div className="fade-in">
                                     <div className="modal-header-flex" style={{ marginBottom: '12px' }}>
-                                        <h2 style={{ margin: 0, fontSize: '1.25rem', color: '#0f172a' }}>My Wallet</h2>
-                                        <FaWallet style={{ color: '#ff4757', fontSize: '1.25rem' }} />
+                                        <h2 style={{ margin: 0, fontSize: '1.25rem', color: '#222222' }}>My Wallet</h2>
+                                        <FaWallet style={{ color: '#F47721', fontSize: '1.25rem' }} />
                                     </div>
-                                    <div className="wallet-gradient-card" style={{ textAlign: 'left', padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '132px', marginBottom: '0.9rem', borderRadius: '14px', background: '#1e293b', border: '1px solid #334155', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.12)' }}>
+                                    <div className="wallet-gradient-card" style={{ textAlign: 'left', padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '132px', marginBottom: '0.9rem', borderRadius: '10px', background: '#222222', border: '1px solid #333333', boxShadow: '0 2px 8px rgba(40, 30, 20, 0.12)' }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                             <div>
                                                 <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#94a3b8' }}>Wallet Balance</div>
@@ -343,7 +343,7 @@ const Profile = ({ setView }) => {
                                     <button
                                         className="action-btn w-full"
                                         onClick={() => setWalletStep('amount')}
-                                        style={{ background: '#ff4757', padding: '0.7rem 1rem', fontSize: '0.92rem', fontWeight: '600', marginTop: 0, marginBottom: '1rem', borderRadius: '10px', boxShadow: 'none' }}
+                                        style={{ background: '#F47721', padding: '0.65rem 1rem', fontSize: '13px', fontWeight: '600', marginTop: 0, marginBottom: '1rem', borderRadius: '7px', boxShadow: 'none' }}
                                     >
                                         + Add Money
                                     </button>
@@ -947,7 +947,7 @@ const Profile = ({ setView }) => {
 
 
     return (
-        <div style={{ padding: '20px', minHeight: '100vh', background: '#f8fafc', width: '100%' }}>
+        <div style={{ padding: '20px', minHeight: '100vh', background: '#FFF9F2', width: '100%' }}>
             {renderModal()}
 
             <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
@@ -958,7 +958,7 @@ const Profile = ({ setView }) => {
                     {/* RIGHT PANEL: Main Content */}
                     <div className="profile-main-content px-4">
                         {/* Navigation Tabs */}
-                        <div className="profile-tabs" style={{ display: 'flex', overflowX: 'auto', gap: '8px', padding: '10px 0', borderBottom: '1px solid #e2e8f0', marginBottom: '20px' }}>
+                        <div className="profile-tabs" style={{ display: 'flex', overflowX: 'auto', gap: '8px', padding: '10px 0', borderBottom: '1px solid #EFE8DF', marginBottom: '20px' }}>
                             {['profile', 'wallet', 'rewards', 'favorites', 'orders', 'address', 'help'].map(tab => (
                                 <button
                                     key={tab}
@@ -966,8 +966,8 @@ const Profile = ({ setView }) => {
                                     className={`profile-tab-btn ${activeTab === tab ? 'active' : ''}`}
                                     style={{
                                         padding: '8px 16px',
-                                        background: activeTab === tab ? '#ff4757' : 'transparent',
-                                        color: activeTab === tab ? 'white' : '#475569',
+                                        background: activeTab === tab ? '#F47721' : 'transparent',
+                                        color: activeTab === tab ? 'white' : '#555555',
                                         border: 'none',
                                         borderRadius: '25px',
                                         fontWeight: '600',
@@ -1492,11 +1492,11 @@ const Profile = ({ setView }) => {
                         {activeTab === 'wallet' && (
                             <div className="fade-in" style={{ maxWidth: '720px' }}>
                                 <div className="section-header" style={{ marginBottom: '20px' }}>
-                                    <div className="back-btn-hover" onClick={() => setActiveTab('profile')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#ff4757', fontWeight: '600', fontSize: '0.9rem', marginBottom: '10px', cursor: 'pointer' }}>
+                                    <div className="back-btn-hover" onClick={() => setActiveTab('profile')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#F47721', fontWeight: '600', fontSize: '0.9rem', marginBottom: '10px', cursor: 'pointer' }}>
                                         <FaArrowLeft /> Back to Profile
                                     </div>
-                                    <h2 style={{ fontSize: '1.35rem', fontWeight: '700', color: '#0f172a', margin: '0 0 4px 0' }}>Wallet & Recharge</h2>
-                                    <p style={{ color: '#64748b', fontSize: '0.9rem', margin: 0 }}>Manage your balance and view recent transactions</p>
+                                    <h2 style={{ fontSize: '1.35rem', fontWeight: '700', color: '#222222', margin: '0 0 4px 0' }}>Wallet & Recharge</h2>
+                                    <p style={{ color: '#777777', fontSize: '0.88rem', margin: 0 }}>Manage your balance and view recent transactions</p>
                                 </div>
 
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', marginBottom: '24px' }}>
@@ -1535,11 +1535,11 @@ const Profile = ({ setView }) => {
                                         className="action-btn"
                                         onClick={() => setActiveModal('wallet')}
                                         style={{
-                                            padding: '0.8rem 1.4rem',
-                                            borderRadius: '10px',
-                                            background: '#ff4757',
+                                            padding: '0.7rem 1.35rem',
+                                            borderRadius: '7px',
+                                            background: '#F47721',
                                             color: '#fff',
-                                            fontSize: '0.92rem',
+                                            fontSize: '13px',
                                             fontWeight: '600',
                                             boxShadow: 'none',
                                             border: 'none',

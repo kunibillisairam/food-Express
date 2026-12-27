@@ -1,0 +1,335 @@
+/* =========================================================
+   FoodExpress Global Design System (Warm Cream + Orange)
+   ========================================================= */
+
+:root {
+  --fe-primary: #F47721;
+  --fe-primary-hover: #E96612;
+  --fe-bg: #FFF9F2;
+  --fe-card: #FFFFFF;
+  --fe-bg-secondary: #FFF2E5;
+  --fe-banner-bg: #FFEAD8;
+  --fe-text: #222222;
+  --fe-text-muted: #777777;
+  --fe-border: #EFE8DF;
+  --fe-border-strong: #E8E2DA;
+  --fe-success: #299B55;
+  --fe-error: #D94B4B;
+  --fe-shadow: 0 2px 8px rgba(40, 30, 20, 0.05);
+  --fe-shadow-hover: 0 4px 12px rgba(40, 30, 20, 0.08);
+  --fe-radius-panel: 12px;
+  --fe-radius-card: 9px;
+  --fe-radius-btn: 7px;
+  --fe-radius-input: 7px;
+
+  /* Map legacy CSS variables to unified FoodExpress palette */
+  --primary: #F47721;
+  --primary-dark: #E96612;
+  --dark: #222222;
+  --gray: #777777;
+  --white: #FFFFFF;
+  --radius: 9px;
+}
+
+body {
+  background-color: var(--fe-bg);
+  color: var(--fe-text);
+  font-family: 'Poppins', 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Top Navbar — clean white bar with subtle warm border */
+.navbar {
+  background: var(--fe-card) !important;
+  border-bottom: 1px solid var(--fe-border) !important;
+  box-shadow: none !important;
+  height: 64px;
+  min-height: 64px;
+  padding: 0 20px !important;
+}
+
+.navbar .logo-text {
+  color: var(--fe-text) !important;
+  font-weight: 700;
+}
+
+.navbar .logo-accent {
+  color: var(--fe-primary) !important;
+  font-weight: 700;
+}
+
+.navbar .nav-btn {
+  background: transparent;
+  color: var(--fe-text);
+  border-radius: var(--fe-radius-btn);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 12px;
+  box-shadow: none;
+  border: 1px solid transparent;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.navbar .nav-btn:hover {
+  background: var(--fe-bg-secondary);
+  color: var(--fe-primary);
+}
+
+.navbar .cart-icon {
+  background: var(--fe-bg-secondary);
+  color: var(--fe-primary);
+  border-radius: var(--fe-radius-btn);
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.navbar .cart-badge {
+  background: var(--fe-primary) !important;
+  color: #FFFFFF !important;
+}
+
+/* Global Primary Buttons */
+.add-btn,
+.action-btn,
+.hero-primary-btn {
+  background: var(--fe-primary) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  border-radius: var(--fe-radius-btn) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  transition: background-color 0.2s ease !important;
+}
+
+.add-btn:hover,
+.action-btn:hover,
+.hero-primary-btn:hover {
+  background: var(--fe-primary-hover) !important;
+  transform: none !important;
+}
+
+/* Home Promotional Banner (matches reference #FFEAD8 layout) */
+.fe-hero-banner {
+  max-width: 1200px;
+  margin: 16px auto 0;
+  padding: 0 20px;
+}
+
+.fe-hero-inner {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  background: var(--fe-banner-bg);
+  border: 1px solid var(--fe-border);
+  border-radius: 10px;
+  overflow: hidden;
+  min-height: 205px;
+}
+
+.fe-hero-text {
+  flex: 1;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.fe-hero-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--fe-primary);
+  background: #FFFFFF;
+  border: 1px solid var(--fe-border);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.fe-hero-title {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--fe-text);
+  margin: 2px 0 0;
+}
+
+.fe-hero-subtitle {
+  font-size: 13px;
+  color: var(--fe-text-muted);
+  margin: 0 0 6px;
+  max-width: 420px;
+}
+
+.fe-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--fe-primary);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 7px;
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.fe-hero-cta:hover {
+  background: var(--fe-primary-hover);
+}
+
+.fe-hero-image-col {
+  flex: 0 0 46%;
+  max-height: 230px;
+  overflow: hidden;
+  position: relative;
+}
+
+.fe-hero-image-col img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Home Categories — clean warm peach tiles */
+.categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.cat-btn {
+  background: var(--fe-card) !important;
+  color: var(--fe-text) !important;
+  border: 1px solid var(--fe-border) !important;
+  border-radius: 8px !important;
+  padding: 7px 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: all 0.2s !important;
+}
+
+.cat-btn:hover {
+  background: var(--fe-bg-secondary) !important;
+  border-color: var(--fe-primary) !important;
+  color: var(--fe-primary) !important;
+}
+
+.cat-btn.active {
+  background: var(--fe-primary) !important;
+  color: #FFFFFF !important;
+  border-color: var(--fe-primary) !important;
+}
+
+/* Search Input */
+.search-bar {
+  background: var(--fe-card) !important;
+  color: var(--fe-text) !important;
+  border: 1px solid var(--fe-border-strong) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  height: 40px !important;
+  font-size: 13px !important;
+}
+
+.search-bar:focus {
+  border-color: var(--fe-primary) !important;
+  outline: none !important;
+}
+
+/* Compact 4-column desktop food grid */
+.explore-section {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px !important;
+}
+
+.food-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+}
+
+/* Mobile Responsive */
+@media (max-width: 1024px) {
+  .food-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .fe-hero-inner {
+    flex-direction: column;
+    min-height: auto;
+  }
+  .fe-hero-text {
+    padding: 18px;
+  }
+  .fe-hero-title {
+    font-size: 22px;
+  }
+  .fe-hero-image-col {
+    flex: none;
+    width: 100%;
+    height: 170px;
+  }
+  .food-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .food-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Footer — subtle dark warm charcoal matching reference */
+.footer-section {
+  background: #222222 !important;
+  color: #D4CCC4 !important;
+  border-top: 1px solid var(--fe-border);
+  padding: 24px 16px !important;
+}
+
+/* Campaign Banner — clean warm peach card instead of bright gradient */
+.campaign-banner {
+  border-radius: 10px !important;
+  border: 1px solid var(--fe-border) !important;
+  box-shadow: var(--fe-shadow) !important;
+}
+
+/* Consistent Profile / Card panels */
+.glass-card,
+.modern-stat-card,
+.chart-card,
+.table-card {
+  background: var(--fe-card) !important;
+  border: 1px solid var(--fe-border) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--fe-shadow) !important;
+}
+
+/* Offer badges */
+.offer-badge {
+  background: var(--fe-primary) !important;
+  color: #FFFFFF !important;
+  border-radius: 5px !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  padding: 3px 7px !important;
+}

@@ -1,121 +1,115 @@
+/* Clean, professional FoodExpress card styling */
 .holo-card-container {
-    perspective: 1000px;
-    /* Ensure the perspective is set on the container */
-    display: inline-block;
-    /* Or block, depending on layout */
+    display: block;
+    width: 100%;
 }
 
 .holo-card {
     width: 100%;
-    background: rgba(255, 255, 255, 0.95);
-    border-radius: var(--radius);
+    background: #FFFFFF;
+    border-radius: 9px;
     overflow: hidden;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-    transition: transform 0.1s ease-out, box-shadow 0.3s ease, border-color 0.3s;
-    transform-style: preserve-3d;
+    border: 1px solid #EFE8DF;
+    box-shadow: 0 2px 8px rgba(40, 30, 20, 0.04);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
     cursor: pointer;
     position: relative;
-    backface-visibility: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.5);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
 }
 
 .holo-card:hover {
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-    border-color: var(--primary);
+    border-color: #F47721;
+    box-shadow: 0 4px 12px rgba(40, 30, 20, 0.08);
 }
 
-
-/* Shine Effect */
 .holo-card::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(125deg,
-            rgba(255, 255, 255, 0) 0%,
-            rgba(255, 255, 255, 0.05) 40%,
-            rgba(255, 255, 255, 0.2) 50%,
-            rgba(255, 255, 255, 0.05) 60%,
-            rgba(255, 255, 255, 0) 100%);
-    transform: translateY(-100%);
-    transition: transform 0.3s;
-    pointer-events: none;
-    z-index: 10;
+    display: none;
 }
 
-.holo-card:hover::after {
-    transform: translateY(100%);
-    transition: transform 0.8s;
-}
-
-/* Image Pop */
 .holo-card .food-img-container {
     position: relative;
-    transform-style: preserve-3d;
-    overflow: visible;
-    /* Important for pop-out, might clip if hidden */
-    z-index: 1;
+    width: 100%;
+    height: 145px;
+    overflow: hidden;
+    background: #FFF2E5;
 }
 
-/* Since the original container had overflow:hidden, popping out might be clipped. 
-   We might need to adjust the structure or allow overflow. 
-   If we allow overflow, we lose the border-radius clipping on the image.
-   Alternative: Pop the whole container inside?
-   
-   Better approach for "Pop out": 
-   Scale the image up and translateZ.
-   But if parent has overflow:hidden, it usually clips.
-   
-   Let's check the original .food-card. It has overflow:hidden.
-   If I want the image to "pop out of the card", I physically cannot do it if the card has overflow:hidden.
-   
-   However, "pop out" usually means visual depth within the 3D space, not necessarily breaking the border.
-   So translateZ(50px) inside the card works fine for depth perception.
-*/
-
 .holo-card .food-img {
-    transition: transform 0.1s ease-out;
-    transform: translateZ(0);
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.25s ease;
 }
 
 .holo-card:hover .food-img {
-    transform: translateZ(50px) scale(1.1);
-    /* Pop out and scale */
+    transform: scale(1.03);
 }
 
 .holo-card .food-info {
-    background: var(--white);
-    /* Ensure background is solid */
-    transform: translateZ(20px);
-    /* Slight lift for text */
+    background: #FFFFFF;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
 }
 
-.holo-card .offer-badge {
-    transform: translateZ(60px);
-    /* Highest pop */
+.holo-card .food-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #222222;
+    margin: 0;
+    line-height: 1.3;
+}
+
+.holo-card .food-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 2px 0 4px;
+}
+
+.holo-card .food-category {
+    font-size: 11px;
+    color: #777777;
+}
+
+.holo-card .food-price {
+    font-size: 14px;
+    font-weight: 700;
+    color: #F47721;
+}
+
+.holo-card .add-btn {
+    width: 100%;
+    margin-top: auto;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: #F47721;
+    color: #FFFFFF;
+    border: none;
+    cursor: pointer;
+}
+
+.holo-card .add-btn:hover {
+    background: #E96612;
 }
 
 @media (max-width: 768px) {
     .holo-card .food-img-container {
-        height: 150px;
+        height: 125px;
     }
 
     .holo-card .food-info {
-        padding: 0.8rem;
+        padding: 9px 10px 10px;
     }
 
     .holo-card .food-title {
-        font-size: 0.8rem;
-    }
-
-    .holo-card:hover .food-img {
-        transform: translateZ(20px) scale(1.05);
-        /* Reduced intensity for mobile */
-    }
-
-    .holo-card:hover .food-info {
-        transform: translateZ(10px);
+        font-size: 13px;
     }
 }

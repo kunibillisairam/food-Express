@@ -1,69 +1,40 @@
 import React from 'react';
-import { FiArrowRight, FiZap, FiTarget, FiStar } from 'react-icons/fi';
+import { FiArrowRight, FiZap } from 'react-icons/fi';
 
 const Hero = () => {
     return (
-        <section className="hero-section">
-            <div className="hero-content">
-                <div className="hero-text-container">
-                    <div className="hero-badge">
-                        <FiZap className="zap-icon" />
-                        <span>Fastest Delivery in Town</span>
-                    </div>
-                    <h1 className="hero-title">
-                        Savor the Future of Dining
+        <section className="fe-hero-banner">
+            <div className="fe-hero-inner">
+                <div className="fe-hero-text">
+                    <span className="fe-hero-label">
+                        <FiZap /> Fast Delivery
+                    </span>
+                    <h1 className="fe-hero-title">
+                        Fresh food delivered to your doorstep
                     </h1>
-                    <p className="hero-subtitle">
-                        Experience lightning-fast delivery and gourmet flavors.
+                    <p className="fe-hero-subtitle">
+                        Order your favorite dishes from FoodExpress — hot, fresh, and delivered fast with live order tracking.
                     </p>
-
-                    <div className="hero-actions">
-                        <button className="hero-primary-btn" onClick={() => {
+                    <button
+                        className="fe-hero-cta"
+                        onClick={() => {
                             const el = document.getElementById('food-explore');
                             if (el) el.scrollIntoView({ behavior: 'smooth' });
-                        }}>
-                            Order Now <FiArrowRight />
-                        </button>
-                        <div className="hero-stats">
-                            <div className="stat-item">
-                                <span className="stat-value">50k+</span>
-                                <span className="stat-label">Happy Customers</span>
-                            </div>
-                            <div className="stat-divider"></div>
-                            <div className="stat-item">
-                                <span className="stat-value">4.5</span>
-                                <FiStar className="star-icon" />
-                                <span className="stat-label">Avg Rating</span>
-                            </div>
-                        </div>
-                    </div>
+                        }}
+                    >
+                        Order Now <FiArrowRight />
+                    </button>
                 </div>
 
-                <div className="hero-image-wrapper">
-                    <div className="hero-image-glow"></div>
+                <div className="fe-hero-image-col">
                     <img
                         src="/hero_food.png"
-                        alt="Delicious Food"
-                        className="hero-main-img"
+                        alt="Delicious Food from FoodExpress"
                         width="420"
-                        height="420"
+                        height="220"
                         fetchPriority="high"
                         decoding="async"
                     />
-                    <div className="floating-card card-1">
-                        <FiTarget className="card-icon" />
-                        <div>
-                            <p className="card-top">Real-time</p>
-                            <p className="card-bottom">Tracking</p>
-                        </div>
-                    </div>
-                    <div className="floating-card card-2">
-                        <FiStar className="card-icon text-orange-500" />
-                        <div>
-                            <p className="card-top">Premium</p>
-                            <p className="card-bottom">Quality</p>
-                        </div>
-                    </div>
                 </div>
             </div>
         </section>
