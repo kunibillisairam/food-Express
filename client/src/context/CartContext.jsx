@@ -130,11 +130,41 @@ export const CartProvider = ({ children }) => {
             const existing = prevCart.find((i) => (i._id || i.id) === itemId);
             if (existing) {
                 return prevCart.map((i) =>
-                    (i._id || i.id) === itemId ? { ...i, qty: i.qty + 1 } : i
+                    (i._id || i.id) === itemId
+                        ? {
+                            ...i,
+                            qty: i.qty + 1,
+                            // Preserve promo metadata if newly added with promo offer
+                            ...(item.isFirstOrderPromo && !i.isFirstOrderPromo
+                                ? {
+                                    originalPrice: item.originalPrice,
+                                    price: item.price,
+                                    isFirstOrderPromo: true,
+                                    discountLabel: item.discountLabel
+                                }
+                                : {})
+                        }
+                        : i
                 );
             }
             return [...prevCart, { ...item, qty: 1 }];
         });
+    }, []);
+
+    const applyFirstOrderBurgerPromo = useCallback((targetItemId, originalPrice, discountedPrice) => {
+        setCart((prevCart) =>
+            prevCart.map((i) =>
+                (i._id || i.id) === targetItemId
+                    ? {
+                        ...i,
+                        originalPrice,
+                        price: discountedPrice,
+                        isFirstOrderPromo: true,
+                        discountLabel: '50% OFF (1st burger only)'
+                    }
+                    : i
+            )
+        );
     }, []);
 
     const removeFromCart = useCallback((id) => {
@@ -175,8 +205,9 @@ export const CartProvider = ({ children }) => {
         appliedCouponCode,
         setAppliedCouponCode,
         appliedCouponDiscount,
-        setAppliedCouponDiscount
-    }), [cart, addToCart, removeFromCart, clearCart, totalAmount, lastOrder, fleetCode, joinFleet, leaveFleet, appliedCouponCode, appliedCouponDiscount]);
+        setAppliedCouponDiscount,
+        applyFirstOrderBurgerPromo
+    }), [cart, addToCart, removeFromCart, clearCart, totalAmount, lastOrder, fleetCode, joinFleet, leaveFleet, appliedCouponCode, appliedCouponDiscount, applyFirstOrderBurgerPromo]);
 
     return (
         <CartContext.Provider value={contextValue}>

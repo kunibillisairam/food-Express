@@ -5,6 +5,7 @@ import { FiTrash2, FiMinus, FiPlus, FiArrowRight, FiShield, FiTag } from 'react-
 import axios from 'axios';
 import API_BASE_URL from '../config';
 import { toast } from 'react-hot-toast';
+import { DEFAULT_OFFERS, calculateFallbackOfferDiscount } from '../data/defaultOffers';
 import './CartLayout.css';
 
 const Cart = ({ setView }) => {
@@ -16,13 +17,15 @@ const Cart = ({ setView }) => {
         appliedCouponCode,
         setAppliedCouponCode,
         appliedCouponDiscount,
-        setAppliedCouponDiscount
+        setAppliedCouponDiscount,
+        applyFirstOrderBurgerPromo
     } = useContext(CartContext);
     const { user } = useContext(AuthContext);
     const [promoCode, setPromoCode] = useState(appliedCouponCode || '');
     const [showAllOffers, setShowAllOffers] = useState(false);
     const [availableCoupons, setAvailableCoupons] = useState([]);
     const [loadingCoupons, setLoadingCoupons] = useState(false);
+    const [checkedEligibility, setCheckedEligibility] = useState(false);
 
     const FREE_DELIVERY_THRESHOLD = 199;
     const isFreeDelivery = totalAmount >= FREE_DELIVERY_THRESHOLD;
@@ -33,18 +36,65 @@ const Cart = ({ setView }) => {
     const platformFee = totalAmount > 0 ? 5 : 0;
     const finalTotal = Math.max(0, totalAmount + deliveryFee + platformFee - appliedCouponDiscount);
 
+    // Auto-apply first-order 50% OFF to 1 burger in cart if user has no Delivered orders yet
+    useEffect(() => {
+        if (checkedEligibility || cart.length === 0) return;
+
+        const alreadyHasPromo = cart.some(item => item.isFirstOrderPromo);
+        if (alreadyHasPromo) {
+            setCheckedEligibility(true);
+            return;
+        }
+
+        const burgerItem = cart.find(item =>
+            /burger/i.test(`${item.name || ''} ${item.category || ''}`)
+        );
+        if (!burgerItem) return;
+
+        const checkAndApply = async () => {
+            setCheckedEligibility(true);
+            let eligible = true;
+            if (user?.username) {
+                try {
+                    const res = await axios.get(
+                        `${API_BASE_URL}/api/offers/first-burger-eligibility/${encodeURIComponent(user.username)}`
+                    );
+                    eligible = Boolean(res.data?.eligible);
+                } catch {
+                    eligible = false;
+                }
+            }
+            if (eligible) {
+                const orig = Number(burgerItem.originalPrice || burgerItem.price || 100);
+                const disc = Math.round(orig * 0.5);
+                applyFirstOrderBurgerPromo(burgerItem._id || burgerItem.id, orig, disc);
+            }
+        };
+
+        checkAndApply();
+    }, [cart, user, checkedEligibility, applyFirstOrderBurgerPromo]);
+
+    // Load active coupons (same source & fallback as Offers page)
     useEffect(() => {
         if (!showAllOffers || availableCoupons.length > 0) return;
         setLoadingCoupons(true);
         axios.get(`${API_BASE_URL}/api/coupons/active`)
-            .then(res => setAvailableCoupons(Array.isArray(res.data) ? res.data : []))
-            .catch(() => setAvailableCoupons([]))
+            .then(res => {
+                if (Array.isArray(res.data) && res.data.length > 0) {
+                    setAvailableCoupons(res.data);
+                } else {
+                    setAvailableCoupons(DEFAULT_OFFERS);
+                }
+            })
+            .catch(() => setAvailableCoupons(DEFAULT_OFFERS))
             .finally(() => setLoadingCoupons(false));
     }, [showAllOffers, availableCoupons.length]);
 
     const applyCouponByCode = async (rawCode) => {
         const clean = (rawCode || '').trim().toUpperCase();
         if (!clean) return;
+
+        // 1. Try backend coupon validation first (Admin-created MongoDB coupons)
         try {
             const res = await axios.get(`${API_BASE_URL}/api/coupons/${encodeURIComponent(clean)}/validate`, {
                 params: { orderAmount: totalAmount, username: user?.username || '' }
@@ -56,12 +106,29 @@ const Cart = ({ setView }) => {
                 setPromoCode(clean);
                 setShowAllOffers(false);
                 toast.success(`Coupon ${clean} applied! You saved ₹${discountVal}`);
-            } else {
-                toast.error(res.data?.message || 'Invalid coupon code');
+                return;
             }
-        } catch (err) {
-            toast.error(err.response?.data?.message || 'Invalid or expired coupon code');
+        } catch {
+            // Fall through to shared default offer check if not found in DB
         }
+
+        // 2. Fallback to shared DEFAULT_OFFERS shown on Offers page
+        const fallback = DEFAULT_OFFERS.find(o => o.code === clean);
+        if (fallback) {
+            const result = calculateFallbackOfferDiscount(fallback, totalAmount);
+            if (result.valid) {
+                setAppliedCouponDiscount(result.discount);
+                setAppliedCouponCode(clean);
+                setPromoCode(clean);
+                setShowAllOffers(false);
+                toast.success(`Offer ${clean} applied! You saved ₹${result.discount}`);
+            } else {
+                toast.error(result.message);
+            }
+            return;
+        }
+
+        toast.error('Invalid or expired coupon code');
     };
 
     const handleRemoveCoupon = () => {
@@ -226,43 +293,39 @@ const Cart = ({ setView }) => {
                             <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 {loadingCoupons ? (
                                     <div style={{ fontSize: '12.5px', color: '#777777' }}>Loading available offers...</div>
-                                ) : availableCoupons.length === 0 ? (
-                                    <div style={{ fontSize: '12.5px', color: '#777777' }}>No active coupons available right now.</div>
-                                ) : (
-                                    availableCoupons.map((c) => (
-                                        <button
-                                            key={c._id || c.code}
-                                            type="button"
-                                            onClick={() => applyCouponByCode(c.code)}
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'space-between',
-                                                gap: '10px',
-                                                textAlign: 'left',
-                                                background: '#FFF6EB',
-                                                border: '1px dashed #E8C5A0',
-                                                borderRadius: '8px',
-                                                padding: '10px 12px',
-                                                cursor: 'pointer',
-                                                fontFamily: 'inherit'
-                                            }}
-                                        >
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                                                <FiTag style={{ color: '#F47721', flexShrink: 0 }} />
-                                                <div>
-                                                    <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F47721' }}>{c.code}</div>
-                                                    <div style={{ fontSize: '11.5px', color: '#555555' }}>
-                                                        {c.description || (c.discountType === 'percentage' ? `Flat ${c.discountValue}% OFF` : `Flat ₹${c.discountValue} OFF`)}
-                                                    </div>
+                                ) : availableCoupons.map((c) => (
+                                    <button
+                                        key={c._id || c.code}
+                                        type="button"
+                                        onClick={() => applyCouponByCode(c.code)}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            gap: '10px',
+                                            textAlign: 'left',
+                                            background: '#FFF6EB',
+                                            border: '1px dashed #E8C5A0',
+                                            borderRadius: '8px',
+                                            padding: '10px 12px',
+                                            cursor: 'pointer',
+                                            fontFamily: 'inherit'
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                                            <FiTag style={{ color: '#F47721', flexShrink: 0 }} />
+                                            <div>
+                                                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F47721' }}>{c.code}</div>
+                                                <div style={{ fontSize: '11.5px', color: '#555555' }}>
+                                                    {c.description || (c.discountType === 'percentage' ? `Flat ${c.discountValue}% OFF` : `Flat ₹${c.discountValue} OFF`)}
                                                 </div>
                                             </div>
-                                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#F47721', whiteSpace: 'nowrap' }}>
-                                                Apply
-                                            </span>
-                                        </button>
-                                    ))
-                                )}
+                                        </div>
+                                        <span style={{ fontSize: '12px', fontWeight: 700, color: '#F47721', whiteSpace: 'nowrap' }}>
+                                            Apply
+                                        </span>
+                                    </button>
+                                ))}
                             </div>
                         )}
                     </div>

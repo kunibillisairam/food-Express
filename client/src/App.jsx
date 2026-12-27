@@ -111,11 +111,30 @@ const Main = () => {
   }, []);
 
 
-  const [view, setView] = useState('home');
+  const [view, setView] = useState(() => {
+    const hash = window.location.hash.replace('#', '');
+    return hash || 'home';
+  });
   const [category, setCategory] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [selectedFoodItem, setSelectedFoodItem] = useState(null);
+
+  // Sync browser history so laptop/desktop Back button navigates within the app first
+  useEffect(() => {
+    const currentHash = window.location.hash.replace('#', '');
+    const initialView = currentHash || 'home';
+    window.history.replaceState({ view: initialView }, '', initialView === 'home' ? window.location.pathname : `#${initialView}`);
+
+    const handlePopState = (event) => {
+      const nextView = event.state?.view || window.location.hash.replace('#', '') || 'home';
+      setView(nextView);
+      window.scrollTo(0, 0);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const handleViewChange = (targetView, payload = null) => {
     if (targetView === 'food-details' && payload) {
@@ -128,6 +147,11 @@ const Main = () => {
     if (targetView !== 'home') {
       setSearchTerm('');
       setCategory('All');
+    }
+
+    if (targetView !== view) {
+      const nextUrl = targetView === 'home' ? window.location.pathname : `#${targetView}`;
+      window.history.pushState({ view: targetView }, '', nextUrl);
     }
 
     setView(targetView);

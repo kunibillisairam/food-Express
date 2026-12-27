@@ -3,28 +3,8 @@ import { FiPercent, FiTruck, FiGift, FiCopy, FiCheck } from 'react-icons/fi';
 import axios from 'axios';
 import API_BASE_URL from '../config';
 import { toast } from 'react-hot-toast';
+import { DEFAULT_OFFERS } from '../data/defaultOffers';
 import './Offers.css';
-
-const FALLBACK_OFFERS = [
-    {
-        code: 'WELCOME50',
-        title: '50% OFF First Order',
-        description: 'Flat 50% off on your first burger or meal order',
-        tone: 'orange',
-    },
-    {
-        code: 'FREEDEL',
-        title: 'Free Delivery',
-        description: 'Free delivery on orders above ₹199',
-        tone: 'green',
-    },
-    {
-        code: 'SAVE30',
-        title: 'Flat 30% OFF',
-        description: 'Up to ₹100 off on orders above ₹299',
-        tone: 'red',
-    },
-];
 
 const Offers = ({ setView }) => {
     const [coupons, setCoupons] = useState([]);
@@ -64,7 +44,7 @@ const Offers = ({ setView }) => {
             description: c.description || `Min order ₹${c.minOrderAmount || 0}${c.maxDiscountAmount ? ` • Max ₹${c.maxDiscountAmount}` : ''}`,
             tone: tones[idx % tones.length],
         }))
-        : FALLBACK_OFFERS;
+        : DEFAULT_OFFERS;
 
     const renderIcon = (tone) => {
         if (tone === 'green') return <FiTruck />;
