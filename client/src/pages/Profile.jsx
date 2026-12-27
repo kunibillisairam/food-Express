@@ -321,29 +321,29 @@ const Profile = ({ setView }) => {
                             {walletStep === 'view' && (
                                 <div className="fade-in">
                                     <div className="modal-header-flex" style={{ marginBottom: '12px' }}>
-                                        <h2 style={{ margin: 0, fontSize: '1.25rem' }}>My Wallet</h2>
-                                        <FaWallet style={{ color: '#6c5ce7', fontSize: '1.25rem' }} />
+                                        <h2 style={{ margin: 0, fontSize: '1.25rem', color: '#0f172a' }}>My Wallet</h2>
+                                        <FaWallet style={{ color: '#ff4757', fontSize: '1.25rem' }} />
                                     </div>
-                                    <div className="wallet-gradient-card" style={{ textAlign: 'left', padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '132px', marginBottom: '0.9rem', borderRadius: '16px', background: 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 8px 20px rgba(108, 92, 231, 0.22)' }}>
+                                    <div className="wallet-gradient-card" style={{ textAlign: 'left', padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '132px', marginBottom: '0.9rem', borderRadius: '14px', background: '#1e293b', border: '1px solid #334155', boxShadow: '0 4px 12px rgba(15, 23, 42, 0.12)' }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                             <div>
-                                                <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '1.8px', opacity: 0.7 }}>Wallet Balance</div>
-                                                <div style={{ fontSize: '1.75rem', fontWeight: '800', marginTop: '2px', lineHeight: 1.1 }}>₹{user.walletBalance || 0}</div>
+                                                <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#94a3b8' }}>Wallet Balance</div>
+                                                <div style={{ fontSize: '1.75rem', fontWeight: '700', marginTop: '2px', lineHeight: 1.1, color: '#f8fafc' }}>₹{user.walletBalance || 0}</div>
                                             </div>
-                                            <FaWallet style={{ fontSize: '1.4rem', opacity: 0.5 }} />
+                                            <FaWallet style={{ fontSize: '1.3rem', color: '#64748b' }} />
                                         </div>
                                         <div style={{ marginTop: 'auto' }}>
-                                            <div style={{ fontSize: '0.75rem', letterSpacing: '1px', opacity: 0.8 }}>**** **** **** {user.phone ? user.phone.slice(-4) : '0000'}</div>
+                                            <div style={{ fontSize: '0.75rem', letterSpacing: '1px', color: '#94a3b8' }}>**** **** **** {user.phone ? user.phone.slice(-4) : '0000'}</div>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '3px' }}>
-                                                <div style={{ fontSize: '0.82rem', fontWeight: '600', textTransform: 'uppercase' }}>{user.username}</div>
-                                                <div style={{ fontSize: '0.58rem', background: 'rgba(255,255,255,0.2)', padding: '2px 7px', borderRadius: '4px' }}>PLATINUM</div>
+                                                <div style={{ fontSize: '0.82rem', fontWeight: '600', textTransform: 'uppercase', color: '#f1f5f9' }}>{user.username}</div>
+                                                <div style={{ fontSize: '0.58rem', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.15)', color: '#e2e8f0', padding: '2px 7px', borderRadius: '4px' }}>UPI / CARD</div>
                                             </div>
                                         </div>
                                     </div>
                                     <button
                                         className="action-btn w-full"
                                         onClick={() => setWalletStep('amount')}
-                                        style={{ background: '#6c5ce7', padding: '0.7rem 1rem', fontSize: '0.95rem', marginTop: 0, marginBottom: '1rem', borderRadius: '12px', boxShadow: '0 6px 14px rgba(108, 92, 231, 0.2)' }}
+                                        style={{ background: '#ff4757', padding: '0.7rem 1rem', fontSize: '0.92rem', fontWeight: '600', marginTop: 0, marginBottom: '1rem', borderRadius: '10px', boxShadow: 'none' }}
                                     >
                                         + Add Money
                                     </button>
@@ -947,15 +947,10 @@ const Profile = ({ setView }) => {
 
 
     return (
-        <div style={{ padding: '20px', minHeight: '100vh', background: '#fffbeb', width: '100%' }}>
+        <div style={{ padding: '20px', minHeight: '100vh', background: '#f8fafc', width: '100%' }}>
             {renderModal()}
 
-            {/* DEBUG INDICATOR */}
-            <div style={{ background: 'black', color: 'yellow', padding: '15px', textAlign: 'center', fontWeight: 'bold', borderRadius: '10px', marginBottom: '20px' }}>
-                LATEST UPDATE: V3.0 (BRIGHT NEON)
-            </div>
-
-            <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+            <div style={{ maxWidth: '1040px', margin: '0 auto' }}>
                 <div className="profile-dashboard-container">
                     {/* LEFT PANEL: Side UI */}
                     {/* SIDEBAR REMOVED AS PER REQUEST */}
@@ -963,16 +958,16 @@ const Profile = ({ setView }) => {
                     {/* RIGHT PANEL: Main Content */}
                     <div className="profile-main-content px-4">
                         {/* Navigation Tabs */}
-                        <div className="profile-tabs" style={{ display: 'flex', overflowX: 'auto', gap: '15px', padding: '10px 0', borderBottom: '1px solid #eee', marginBottom: '20px' }}>
+                        <div className="profile-tabs" style={{ display: 'flex', overflowX: 'auto', gap: '8px', padding: '10px 0', borderBottom: '1px solid #e2e8f0', marginBottom: '20px' }}>
                             {['profile', 'wallet', 'rewards', 'favorites', 'orders', 'address', 'help'].map(tab => (
                                 <button
                                     key={tab}
                                     onClick={() => setActiveTab(tab)}
                                     className={`profile-tab-btn ${activeTab === tab ? 'active' : ''}`}
                                     style={{
-                                        padding: '10px 20px',
+                                        padding: '8px 16px',
                                         background: activeTab === tab ? '#ff4757' : 'transparent',
-                                        color: activeTab === tab ? 'white' : '#666',
+                                        color: activeTab === tab ? 'white' : '#475569',
                                         border: 'none',
                                         borderRadius: '25px',
                                         fontWeight: '600',
@@ -1495,53 +1490,85 @@ const Profile = ({ setView }) => {
                         )}
 
                         {activeTab === 'wallet' && (
-                            <div className="fade-in">
-                                <div className="section-header" style={{ marginBottom: '25px' }}>
-                                    <div className="back-btn-hover" onClick={() => setActiveTab('profile')} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#ff4757', fontWeight: 'bold', marginBottom: '15px', cursor: 'pointer' }}>
+                            <div className="fade-in" style={{ maxWidth: '720px' }}>
+                                <div className="section-header" style={{ marginBottom: '20px' }}>
+                                    <div className="back-btn-hover" onClick={() => setActiveTab('profile')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#ff4757', fontWeight: '600', fontSize: '0.9rem', marginBottom: '10px', cursor: 'pointer' }}>
                                         <FaArrowLeft /> Back to Profile
                                     </div>
-                                    <h2 style={{ fontSize: '1.5rem', fontWeight: '800' }}>Wallet & Recharge</h2>
-                                    <p style={{ color: '#747d8c' }}>Manage your funds and transaction history</p>
+                                    <h2 style={{ fontSize: '1.35rem', fontWeight: '700', color: '#0f172a', margin: '0 0 4px 0' }}>Wallet & Recharge</h2>
+                                    <p style={{ color: '#64748b', fontSize: '0.9rem', margin: 0 }}>Manage your balance and view recent transactions</p>
                                 </div>
 
-                                <div className="wallet-gradient-card" style={{ textAlign: 'left', padding: '2rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '200px', background: 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)', borderRadius: '24px', position: 'relative', overflow: 'hidden' }}>
-                                    <div style={{ position: 'absolute', top: '-10%', right: '-10%', width: '150px', height: '150px', background: 'rgba(255,255,255,0.05)', borderRadius: '50%' }}></div>
-                                    <div>
-                                        <div style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '2px', opacity: 0.7 }}>Available Balance</div>
-                                        <div style={{ fontSize: '2.5rem', fontWeight: '800', marginTop: '5px' }}>₹{user.walletBalance || 0}</div>
-                                    </div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', marginBottom: '24px' }}>
+                                    <div
+                                        className="wallet-gradient-card"
+                                        style={{
+                                            textAlign: 'left',
+                                            padding: '1.25rem 1.4rem',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            justifyContent: 'space-between',
+                                            height: '150px',
+                                            width: '100%',
+                                            maxWidth: '380px',
+                                            marginBottom: 0,
+                                            background: '#1e293b',
+                                            border: '1px solid #334155',
+                                            borderRadius: '14px',
+                                            boxShadow: '0 4px 14px rgba(15, 23, 42, 0.12)'
+                                        }}
+                                    >
                                         <div>
-                                            <div style={{ fontSize: '0.9rem', fontWeight: '600' }}>{user.username}</div>
-                                            <div style={{ fontSize: '0.7rem', opacity: 0.6 }}>**** **** **** {user.phone.slice(-4)}</div>
+                                            <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#94a3b8' }}>Available Balance</div>
+                                            <div style={{ fontSize: '2rem', fontWeight: '700', marginTop: '4px', color: '#f8fafc', lineHeight: 1.15 }}>₹{user.walletBalance || 0}</div>
                                         </div>
-                                        <div style={{ background: 'rgba(255,255,255,0.2)', padding: '4px 12px', borderRadius: '8px', fontSize: '0.7rem' }}>VISA / UPI</div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                                            <div>
+                                                <div style={{ fontSize: '0.85rem', fontWeight: '600', color: '#f1f5f9' }}>{user.username}</div>
+                                                <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>**** **** **** {user.phone ? user.phone.slice(-4) : '0000'}</div>
+                                            </div>
+                                            <div style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.15)', color: '#e2e8f0', padding: '3px 10px', borderRadius: '6px', fontSize: '0.68rem', fontWeight: '600' }}>UPI / CARD</div>
+                                        </div>
                                     </div>
+
+                                    <button
+                                        className="action-btn"
+                                        onClick={() => setActiveModal('wallet')}
+                                        style={{
+                                            padding: '0.8rem 1.4rem',
+                                            borderRadius: '10px',
+                                            background: '#ff4757',
+                                            color: '#fff',
+                                            fontSize: '0.92rem',
+                                            fontWeight: '600',
+                                            boxShadow: 'none',
+                                            border: 'none',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        + Add Money
+                                    </button>
                                 </div>
 
-                                <div style={{ marginTop: '25px' }}>
-                                    <button className="action-btn w-full" onClick={() => setActiveModal('wallet')} style={{ padding: '1rem', borderRadius: '15px' }}>+ Add Money to Wallet</button>
-                                </div>
-
-                                <div style={{ marginTop: '30px' }}>
-                                    <h3 style={{ fontSize: '1.2rem', marginBottom: '15px' }}>Recent Transactions</h3>
-                                    <div className="transaction-history-list">
+                                <div>
+                                    <h3 style={{ fontSize: '1.05rem', fontWeight: '700', color: '#0f172a', marginBottom: '12px' }}>Recent Transactions</h3>
+                                    <div className="transaction-history-list" style={{ maxHeight: '340px' }}>
                                         {(user.transactions && user.transactions.length > 0) ? (
                                             user.transactions.map((txn, idx) => (
-                                                <div key={idx} className="transaction-item" style={{ background: 'white', marginBottom: '10px', borderRadius: '15px', border: '1px solid #f1f2f6' }}>
+                                                <div key={idx} className="transaction-item" style={{ background: '#ffffff', marginBottom: '8px', borderRadius: '10px', border: '1px solid #e2e8f0', padding: '12px 16px' }}>
                                                     <div style={{ flex: 1 }}>
-                                                        <div style={{ fontWeight: '600' }}>{txn.description}</div>
-                                                        <div style={{ fontSize: '0.75rem', color: '#999' }}>{new Date(txn.date).toLocaleString()}</div>
+                                                        <div style={{ fontWeight: '600', color: '#0f172a', fontSize: '0.9rem' }}>{txn.description}</div>
+                                                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{new Date(txn.date).toLocaleString()}</div>
                                                     </div>
                                                     <div style={{ textAlign: 'right' }}>
-                                                        <div className={txn.type === 'Debit' ? 'color-error' : 'color-success'} style={{ fontWeight: '700' }}>
+                                                        <div className={txn.type === 'Debit' ? 'color-error' : 'color-success'} style={{ fontWeight: '700', fontSize: '0.95rem' }}>
                                                             {txn.type === 'Debit' ? '-' : '+'} ₹{txn.amount}
                                                         </div>
                                                     </div>
                                                 </div>
                                             ))
                                         ) : (
-                                            <div style={{ textAlign: 'center', padding: '40px', color: '#999' }}>No transaction history found.</div>
+                                            <div style={{ textAlign: 'center', padding: '28px', color: '#64748b', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '10px', fontSize: '0.9rem' }}>No transaction history found.</div>
                                         )}
                                     </div>
                                 </div>
