@@ -1,13 +1,16 @@
 import React, { useContext } from 'react';
 import { FiArrowRight, FiTag } from 'react-icons/fi';
 import { CartContext } from '../context/CartContext';
+import { AuthContext } from '../context/AuthContext';
+import axios from 'axios';
+import API_BASE_URL from '../config';
 import { toast } from 'react-hot-toast';
 
 const Hero = ({ setView, featuredItems = [] }) => {
     const { addToCart } = useContext(CartContext);
+    const { user } = useContext(AuthContext);
 
-    const handleOrderBurger = () => {
-        // Use the live menu Classic Cheese Burger if loaded, otherwise fallback
+    const handleOrderBurger = async () => {
         const menuBurger = featuredItems.find(item =>
             /classic cheese burger/i.test(item.name || '')
         ) || featuredItems.find(item =>
@@ -15,6 +18,23 @@ const Hero = ({ setView, featuredItems = [] }) => {
         );
 
         const originalPrice = menuBurger ? Number(menuBurger.price) : 100;
+        let isEligible = true;
+        let ineligibleReason = '';
+
+        // Check backend eligibility for logged-in users (first order & 1-time only)
+        if (user?.username) {
+            try {
+                const res = await axios.get(
+                    `${API_BASE_URL}/api/offers/first-burger-eligibility/${encodeURIComponent(user.username)}`
+                );
+                isEligible = Boolean(res.data?.eligible);
+                ineligibleReason = res.data?.reason || 'Only valid on your first order';
+            } catch {
+                isEligible = false;
+                ineligibleReason = 'Could not verify offer eligibility';
+            }
+        }
+
         const discountedPrice = Math.round(originalPrice * 0.5);
 
         const promoItem = {
@@ -24,12 +44,19 @@ const Hero = ({ setView, featuredItems = [] }) => {
             category: menuBurger?.category || 'Burger',
             imageUrl: menuBurger?.imageUrl || menuBurger?.image || '/images/cheese_burger.png',
             originalPrice,
-            price: discountedPrice,
-            discountLabel: '50% OFF',
+            price: isEligible ? discountedPrice : originalPrice,
+            isFirstOrderPromo: isEligible,
+            discountLabel: isEligible ? '50% OFF (1st burger only)' : undefined,
         };
 
         addToCart(promoItem);
-        toast.success(`${promoItem.name} added with 50% OFF (₹${discountedPrice})!`);
+
+        if (isEligible) {
+            toast.success(`${promoItem.name} added! 50% OFF applies to 1st burger only (₹${discountedPrice}).`);
+        } else {
+            toast(`${ineligibleReason}. Added at regular price (₹${originalPrice}).`, { icon: 'ℹ️' });
+        }
+
         if (setView) setView('cart');
     };
 

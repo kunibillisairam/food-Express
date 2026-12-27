@@ -20,6 +20,7 @@ const userSchema = new mongoose.Schema({
     rank: { type: String, default: 'Cadet' },
     transactions: [transactionSchema],
     usedCoupons: { type: [String], default: [] },
+    hasUsedFirstOrderBurgerOffer: { type: Boolean, default: false },
     role: { type: String, default: 'user' },
     fcmTokens: { type: [String], default: [] }, // Multi-device support
     fcmToken: { type: String, default: '' }, // Legacy Fallback

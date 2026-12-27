@@ -965,6 +965,32 @@ const calculateRank = (xp) => {
     return 'Cadet';
 };
 
+// GET /api/offers/first-burger-eligibility/:username -> Check if user qualifies for 1x 50% OFF burger
+app.get('/api/offers/first-burger-eligibility/:username', async (req, res) => {
+    try {
+        const { username } = req.params;
+        const escapedName = username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const user = await User.findOne({ username: { $regex: new RegExp("^" + escapedName + "$", "i") } });
+        if (!user) {
+            return res.json({ eligible: true, reason: 'New user' });
+        }
+        if (user.hasUsedFirstOrderBurgerOffer) {
+            return res.json({ eligible: false, reason: 'Offer already used' });
+        }
+        const previousOrders = await Order.countDocuments({
+            userName: { $regex: new RegExp("^" + user.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "$", "i") },
+            status: { $ne: 'Cancelled' }
+        });
+        if (previousOrders > 0) {
+            return res.json({ eligible: false, reason: 'Only valid on your first order' });
+        }
+        return res.json({ eligible: true, reason: 'Eligible for first-order 50% OFF burger' });
+    } catch (err) {
+        console.error('[First Burger Eligibility Error]:', err.message);
+        res.status(500).json({ eligible: false, error: err.message });
+    }
+});
+
 // POST /api/orders
 app.post('/api/orders', async (req, res) => {
     try {
@@ -987,6 +1013,24 @@ app.post('/api/orders', async (req, res) => {
                     return res.status(400).json({ message: 'Coupon SAI100 already used' });
                 }
                 user.usedCoupons.push('SAI100');
+            }
+
+            // Enforce 50% OFF first-order burger offer: 1 burger max, 1 time per user (first order only)
+            const hasPromoBurger = Array.isArray(items) && items.some(item =>
+                item.isFirstOrderPromo || (typeof item.discountLabel === 'string' && item.discountLabel.includes('50%'))
+            );
+            if (hasPromoBurger) {
+                const escapedName = user.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const previousOrders = await Order.countDocuments({
+                    userName: { $regex: new RegExp("^" + escapedName + "$", "i") },
+                    status: { $ne: 'Cancelled' }
+                });
+                if (user.hasUsedFirstOrderBurgerOffer || previousOrders > 0) {
+                    return res.status(400).json({
+                        message: '50% OFF first-order burger offer is valid only once on your first order.'
+                    });
+                }
+                user.hasUsedFirstOrderBurgerOffer = true;
             }
 
             // Handle XP Usage (10 XP = 1 CR = 1 Rupee discount)

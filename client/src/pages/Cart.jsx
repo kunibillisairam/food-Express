@@ -1,5 +1,5 @@
 import React, { useContext, useState } from 'react';
-import { CartContext } from '../context/CartContext';
+import { CartContext, getItemLineTotal } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import { FiTrash2, FiMinus, FiPlus, FiArrowRight, FiShield } from 'react-icons/fi';
 import axios from 'axios';
@@ -124,14 +124,14 @@ const Cart = ({ setView }) => {
                                                     ₹{item.originalPrice * item.qty}
                                                 </span>
                                                 <span style={{ color: '#F47721', fontWeight: 700, fontSize: '14px' }}>
-                                                    ₹{item.price * item.qty}
+                                                    ₹{getItemLineTotal(item)}
                                                 </span>
                                             </div>
                                         ) : (
-                                            <span>₹{item.price * item.qty}</span>
+                                            <span>₹{getItemLineTotal(item)}</span>
                                         )}
                                         {item.discountLabel && (
-                                            <span style={{ fontSize: '10px', fontWeight: 600, color: '#299B55' }}>
+                                            <span style={{ fontSize: '10px', fontWeight: 600, color: '#299B55', whiteSpace: 'nowrap' }}>
                                                 {item.discountLabel}
                                             </span>
                                         )}

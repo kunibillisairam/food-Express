@@ -6,6 +6,17 @@ import { toast } from 'react-hot-toast';
 
 export const CartContext = createContext();
 
+// Pricing helper: first-order 50% OFF promo applies to ONLY 1 unit; extra units are full original price
+export const getItemLineTotal = (item) => {
+    const qty = Number(item.qty || 1);
+    const price = Number(item.price || 0);
+    const originalPrice = Number(item.originalPrice || price);
+    if (item.isFirstOrderPromo && originalPrice > price) {
+        return price + Math.max(0, qty - 1) * originalPrice;
+    }
+    return price * qty;
+};
+
 export const CartProvider = ({ children }) => {
     const { user } = useContext(AuthContext);
     const socketRef = useRef(null);
@@ -142,7 +153,7 @@ export const CartProvider = ({ children }) => {
     }, []);
 
     const totalAmount = useMemo(
-        () => cart.reduce((total, item) => total + item.price * item.qty, 0),
+        () => cart.reduce((total, item) => total + getItemLineTotal(item), 0),
         [cart]
     );
 
