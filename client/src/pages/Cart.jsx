@@ -26,6 +26,7 @@ const Cart = ({ setView }) => {
     const [availableCoupons, setAvailableCoupons] = useState([]);
     const [loadingCoupons, setLoadingCoupons] = useState(false);
     const [checkedEligibility, setCheckedEligibility] = useState(false);
+    const [recommendations, setRecommendations] = useState([]);
 
     const FREE_DELIVERY_THRESHOLD = 199;
     const isFreeDelivery = totalAmount >= FREE_DELIVERY_THRESHOLD;
@@ -73,6 +74,124 @@ const Cart = ({ setView }) => {
 
         checkAndApply();
     }, [cart, user, checkedEligibility, applyFirstOrderBurgerPromo]);
+
+    // Smart e-commerce recommendations: order history + complementary pairings + free-delivery gap booster
+    useEffect(() => {
+        if (cart.length === 0) {
+            setRecommendations([]);
+            return;
+        }
+
+        let cancelled = false;
+
+        const PAIRING_MAP = {
+            burger: ['starters', 'dessert', 'noodles', 'pizza'],
+            pizza: ['starters', 'dessert', 'burger'],
+            biryani: ['kebab', 'kavaabu', 'starters', 'dessert'],
+            noodles: ['starters', 'kebab', 'mushroom', 'dessert'],
+            rice: ['kebab', 'mushroom', 'starters', 'dessert'],
+            kebab: ['biryani', 'rice', 'noodles', 'dessert'],
+            kavaabu: ['biryani', 'rice', 'noodles', 'dessert'],
+            starters: ['burger', 'pizza', 'biryani', 'noodles'],
+            mushroom: ['rice', 'noodles', 'biryani', 'dessert'],
+            dessert: ['burger', 'pizza', 'biryani', 'starters'],
+        };
+
+        const computeRecs = async () => {
+            let menuItems = [];
+            try {
+                const cached = localStorage.getItem('menu');
+                if (cached) menuItems = JSON.parse(cached) || [];
+            } catch { /* ignore */ }
+
+            try {
+                const menuRes = await axios.get(`${API_BASE_URL}/api/menu`);
+                if (Array.isArray(menuRes.data) && menuRes.data.length > 0) {
+                    menuItems = menuRes.data;
+                }
+            } catch { /* use cached menu */ }
+
+            let pastOrders = [];
+            if (user?.username) {
+                try {
+                    const ordRes = await axios.get(
+                        `${API_BASE_URL}/api/orders/user/${encodeURIComponent(user.username)}`
+                    );
+                    if (Array.isArray(ordRes.data)) pastOrders = ordRes.data;
+                } catch { /* ignore */ }
+            }
+
+            if (cancelled || menuItems.length === 0) return;
+
+            const cartNames = new Set(cart.map(i => (i.name || '').toLowerCase()));
+            const cartCats = cart.map(i => (i.category || '').toLowerCase());
+            const gapToFree = Math.max(0, FREE_DELIVERY_THRESHOLD - totalAmount);
+
+            // Count past item occurrences & co-occurrences with items in current cart
+            const orderCounts = {};
+            const coOccurCounts = {};
+            for (const order of pastOrders) {
+                if (order.status === 'Cancelled' || !Array.isArray(order.items)) continue;
+                const namesInOrder = order.items.map(x => (x.name || '').toLowerCase());
+                const overlapsCart = namesInOrder.some(n => cartNames.has(n));
+                for (const name of namesInOrder) {
+                    orderCounts[name] = (orderCounts[name] || 0) + 1;
+                    if (overlapsCart) {
+                        coOccurCounts[name] = (coOccurCounts[name] || 0) + 1;
+                    }
+                }
+            }
+
+            const pairedCats = new Set();
+            for (const cat of cartCats) {
+                (PAIRING_MAP[cat] || []).forEach(p => pairedCats.add(p));
+            }
+
+            const scored = menuItems
+                .filter(item => !cartNames.has((item.name || '').toLowerCase()))
+                .map(item => {
+                    const nameKey = (item.name || '').toLowerCase();
+                    const catKey = (item.category || '').toLowerCase();
+                    const price = Number(item.price || 0);
+                    let score = 0;
+                    let reason = 'Popular add-on';
+
+                    const co = coOccurCounts[nameKey] || 0;
+                    const oc = orderCounts[nameKey] || 0;
+                    if (co > 0) {
+                        score += 6 + co * 2;
+                        reason = 'Often ordered together';
+                    } else if (oc > 0) {
+                        score += 4 + Math.min(oc, 3);
+                        reason = 'Order again';
+                    }
+
+                    if (pairedCats.has(catKey)) {
+                        score += 4;
+                        if (reason === 'Popular add-on') reason = 'Pairs well';
+                    } else if (cartCats.includes(catKey)) {
+                        score += 2;
+                        if (reason === 'Popular add-on') reason = 'Similar item';
+                    }
+
+                    if (gapToFree > 0 && price >= gapToFree && price <= gapToFree + 90) {
+                        score += 3;
+                        if (reason === 'Popular add-on' || reason === 'Similar item') {
+                            reason = 'Unlocks free delivery';
+                        }
+                    }
+
+                    return { item, score, reason };
+                })
+                .sort((a, b) => b.score - a.score)
+                .slice(0, 4);
+
+            if (!cancelled) setRecommendations(scored);
+        };
+
+        computeRecs();
+        return () => { cancelled = true; };
+    }, [cart, user, totalAmount]);
 
     // Load active coupons (same source & fallback as Offers page)
     useEffect(() => {
@@ -386,6 +505,48 @@ const Cart = ({ setView }) => {
                     </div>
                 </div>
             </div>
+
+            {/* Smart Recommendations (Order History + Complementary Pairings + Free Delivery Booster) */}
+            {recommendations.length > 0 && (
+                <section className="fe-recs-section">
+                    <div className="fe-recs-header">
+                        <h2>Complete your meal</h2>
+                        <span>Recommended for you</span>
+                    </div>
+                    <div className="fe-recs-grid">
+                        {recommendations.map(({ item, reason }) => (
+                            <div key={item._id || item.id} className="fe-rec-card">
+                                <img
+                                    src={item.imageUrl || item.image || '/images/veg_pizza.png'}
+                                    alt={item.name}
+                                    loading="lazy"
+                                    decoding="async"
+                                    onClick={() => setView('food-details', item)}
+                                />
+                                <div className="fe-rec-body">
+                                    <span className="fe-rec-badge">{reason}</span>
+                                    <div className="fe-rec-title" onClick={() => setView('food-details', item)}>
+                                        {item.name}
+                                    </div>
+                                    <div className="fe-rec-bottom">
+                                        <span className="fe-rec-price">₹{item.price}</span>
+                                        <button
+                                            type="button"
+                                            className="fe-rec-add-btn"
+                                            onClick={() => {
+                                                addToCart(item);
+                                                toast.success(`${item.name} added to cart`);
+                                            }}
+                                        >
+                                            + Add
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            )}
         </div>
     );
 };
