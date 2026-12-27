@@ -113,8 +113,33 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         };
     }, []);
 
-    const showHero = !user && !isStandalone && (localStorage.getItem('pwa_installed') !== 'true');
+    // Always show the main promotional banner on the Home page (even when logged in)
+    const showHero = activeCategory === 'All' && !searchTerm;
     const showAppSection = !isStandalone && (localStorage.getItem('pwa_installed') !== 'true');
+
+    // Category thumbnail mapping using existing project images
+    const getCategoryImage = (cat) => {
+        const key = (cat || '').toLowerCase();
+        const map = {
+            all: '/hero_food.png',
+            pizza: '/images/veg_pizza.png',
+            burger: '/images/cheese_burger.png',
+            biryani: '/images/chicken_biryani.png',
+            noodles: '/images/veggie_noodles.png',
+            chinese: '/images/schezwan_noodles.png',
+            dessert: '/images/chocolate_cake.png',
+            desserts: '/images/chocolate_cake.png',
+            kebab: '/images/grilled_kebab.png',
+            kavaabu: '/images/chicken_kavaabu.png',
+            mushroom: '/images/mushroom_masala.png',
+            rice: '/images/veg_fried_rice.png',
+            starters: '/images/spring_rolls.png',
+            healthy: '/images/veg_fried_rice.png',
+        };
+        if (map[key]) return map[key];
+        const match = foodItems.find(item => (item.category || '').toLowerCase() === key && (item.imageUrl || item.image));
+        return match ? (match.imageUrl || match.image) : '/images/veg_pizza.png';
+    };
 
 
 
@@ -187,17 +212,28 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     )}
                 </div>
 
-                <div className="categories" style={{ justifyContent: 'flex-start', marginBottom: '22px' }}>
+                <div className="fe-categories-grid">
                     {derivedCategories.map(cat => (
                         <button
                             key={cat}
-                            className={`cat-btn ${activeCategory === cat ? 'active' : ''}`}
+                            type="button"
+                            className={`fe-cat-card ${activeCategory === cat ? 'active' : ''}`}
                             onClick={() => {
                                 setCategory(cat);
                                 setSearchTerm('');
                             }}
                         >
-                            {cat}
+                            <div className="fe-cat-img-box">
+                                <img
+                                    src={getCategoryImage(cat)}
+                                    alt={cat}
+                                    width="64"
+                                    height="64"
+                                    loading="lazy"
+                                    decoding="async"
+                                />
+                            </div>
+                            <span className="fe-cat-label">{cat}</span>
                         </button>
                     ))}
                 </div>
