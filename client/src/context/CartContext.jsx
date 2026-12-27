@@ -32,6 +32,8 @@ export const CartProvider = ({ children }) => {
     const [fleetCode, setFleetCode] = useState(() => localStorage.getItem('fleetCode') || null);
     const [isConnected, setIsConnected] = useState(false);
     const [lastOrder, setLastOrder] = useState(null);
+    const [appliedCouponCode, setAppliedCouponCode] = useState('');
+    const [appliedCouponDiscount, setAppliedCouponDiscount] = useState(0);
 
     // Only open a WebSocket connection when a user actively joins a Fleet/Group Cart
     useEffect(() => {
@@ -150,6 +152,8 @@ export const CartProvider = ({ children }) => {
 
     const clearCart = useCallback(() => {
         setCart([]);
+        setAppliedCouponCode('');
+        setAppliedCouponDiscount(0);
     }, []);
 
     const totalAmount = useMemo(
@@ -167,8 +171,12 @@ export const CartProvider = ({ children }) => {
         setLastOrder,
         fleetCode,
         joinFleet,
-        leaveFleet
-    }), [cart, addToCart, removeFromCart, clearCart, totalAmount, lastOrder, fleetCode, joinFleet, leaveFleet]);
+        leaveFleet,
+        appliedCouponCode,
+        setAppliedCouponCode,
+        appliedCouponDiscount,
+        setAppliedCouponDiscount
+    }), [cart, addToCart, removeFromCart, clearCart, totalAmount, lastOrder, fleetCode, joinFleet, leaveFleet, appliedCouponCode, appliedCouponDiscount]);
 
     return (
         <CartContext.Provider value={contextValue}>

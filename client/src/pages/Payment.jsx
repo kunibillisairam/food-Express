@@ -8,7 +8,14 @@ import { AnimatePresence } from 'framer-motion';
 import useSound from '../hooks/useSound';
 
 const Payment = ({ setView }) => {
-    const { cart, clearCart, totalAmount, setLastOrder } = useContext(CartContext);
+    const {
+        cart,
+        clearCart,
+        totalAmount,
+        setLastOrder,
+        appliedCouponCode,
+        appliedCouponDiscount
+    } = useContext(CartContext);
     const { user } = useContext(AuthContext);
     const { playSound } = useSound();
 
@@ -88,8 +95,12 @@ const Payment = ({ setView }) => {
     const [walletError, setWalletError] = useState('');
     const { updateUser } = useContext(AuthContext);
 
+    const deliveryFee = totalAmount > 0 ? (totalAmount >= 199 ? 0 : 29) : 0;
+    const platformFee = totalAmount > 0 ? 5 : 0;
+    const effectiveDiscount = appliedCouponDiscount || discount || 0;
+    const effectiveCoupon = appliedCouponCode || appliedCoupon || '';
     const xpDiscount = useXp ? (user?.credits || 0) : 0;
-    const finalAmount = Math.max(0, totalAmount - discount - xpDiscount);
+    const finalAmount = Math.max(0, totalAmount + deliveryFee + platformFee - effectiveDiscount - xpDiscount);
 
     const handleConfirm = async () => {
         // Validation: Check Address
@@ -182,7 +193,7 @@ const Payment = ({ setView }) => {
                 status: 'Pending',
                 paymentMethod: method,
                 address: addressToUse || 'No Address Provided',
-                couponCode: appliedCoupon,
+                couponCode: effectiveCoupon,
                 useXp: useXp,
                 senderToken: senderToken // Pass current device token to exclude it from push
             };
@@ -524,10 +535,20 @@ const Payment = ({ setView }) => {
                                     <span>Item Total</span>
                                     <span>₹{totalAmount}</span>
                                 </div>
-                                {discount > 0 && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', color: '#2ed573' }}>
-                                        <span>Discount ({appliedCoupon})</span>
-                                        <span>- ₹{discount}</span>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                    <span>Delivery Fee</span>
+                                    <span style={{ color: deliveryFee === 0 ? '#299B55' : 'inherit', fontWeight: deliveryFee === 0 ? 700 : 400 }}>
+                                        {deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}
+                                    </span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                    <span>Platform Fee</span>
+                                    <span>₹{platformFee}</span>
+                                </div>
+                                {effectiveDiscount > 0 && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', color: '#299B55', fontWeight: 600 }}>
+                                        <span>Discount ({effectiveCoupon})</span>
+                                        <span>- ₹{effectiveDiscount}</span>
                                     </div>
                                 )}
                                 <hr style={{ border: 'none', borderTop: '1px dashed #ccc', margin: '1rem 0' }} />
@@ -616,65 +637,6 @@ const Payment = ({ setView }) => {
                                         </div>
                                     </div>
                                 )}
-                            </div>
-
-                            <h3 style={{ marginBottom: '1rem' }}>Offers & Coupons</h3>
-
-                            {/* Coupon Input */}
-                            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-                                <input
-                                    type="text"
-                                    placeholder="Enter Coupon Code"
-                                    value={coupon}
-                                    onChange={(e) => setCoupon(e.target.value)}
-                                    style={{
-                                        flex: 1,
-                                        padding: '0.8rem',
-                                        borderRadius: '8px',
-                                        border: '1px solid #ddd',
-                                        textTransform: 'uppercase'
-                                    }}
-                                />
-                                <button
-                                    onClick={handleApplyCoupon}
-                                    style={{
-                                        background: '#2f3542',
-                                        color: 'white',
-                                        border: 'none',
-                                        borderRadius: '8px',
-                                        padding: '0 1.5rem',
-                                        cursor: 'pointer',
-                                        fontWeight: '600'
-                                    }}
-                                >
-                                    Apply
-                                </button>
-                            </div>
-                            {couponMsg && <div style={{ fontSize: '0.9rem', color: appliedCoupon ? '#2ed573' : 'red', marginBottom: '1rem' }}>{couponMsg}</div>}
-
-                            {/* Available Coupons List */}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                                {coupons.map((c, i) => (
-                                    <div key={i}
-                                        className="coupon-card"
-                                        onClick={() => { setCoupon(c.code); }}
-                                        style={{
-                                            border: '1px dashed #ff4757',
-                                            background: '#fff5f6',
-                                            padding: '0.8rem',
-                                            borderRadius: '8px',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '10px'
-                                        }}
-                                    >
-                                        <div style={{ background: '#ff4757', color: 'white', fontWeight: 'bold', padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.8rem' }}>
-                                            {c.code}
-                                        </div>
-                                        <div style={{ fontSize: '0.9rem', color: '#555' }}>{c.description || c.desc}</div>
-                                    </div>
-                                ))}
                             </div>
                         </div>
                     </div>

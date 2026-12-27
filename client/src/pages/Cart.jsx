@@ -1,18 +1,28 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useState, useEffect } from 'react';
 import { CartContext, getItemLineTotal } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
-import { FiTrash2, FiMinus, FiPlus, FiArrowRight, FiShield } from 'react-icons/fi';
+import { FiTrash2, FiMinus, FiPlus, FiArrowRight, FiShield, FiTag } from 'react-icons/fi';
 import axios from 'axios';
 import API_BASE_URL from '../config';
 import { toast } from 'react-hot-toast';
 import './CartLayout.css';
 
 const Cart = ({ setView }) => {
-    const { cart, addToCart, removeFromCart, totalAmount } = useContext(CartContext);
+    const {
+        cart,
+        addToCart,
+        removeFromCart,
+        totalAmount,
+        appliedCouponCode,
+        setAppliedCouponCode,
+        appliedCouponDiscount,
+        setAppliedCouponDiscount
+    } = useContext(CartContext);
     const { user } = useContext(AuthContext);
-    const [promoCode, setPromoCode] = useState('');
-    const [discount, setDiscount] = useState(0);
-    const [appliedCode, setAppliedCode] = useState('');
+    const [promoCode, setPromoCode] = useState(appliedCouponCode || '');
+    const [showAllOffers, setShowAllOffers] = useState(false);
+    const [availableCoupons, setAvailableCoupons] = useState([]);
+    const [loadingCoupons, setLoadingCoupons] = useState(false);
 
     const FREE_DELIVERY_THRESHOLD = 199;
     const isFreeDelivery = totalAmount >= FREE_DELIVERY_THRESHOLD;
@@ -21,25 +31,44 @@ const Cart = ({ setView }) => {
 
     const deliveryFee = totalAmount > 0 ? (isFreeDelivery ? 0 : 29) : 0;
     const platformFee = totalAmount > 0 ? 5 : 0;
-    const finalTotal = Math.max(0, totalAmount + deliveryFee + platformFee - discount);
+    const finalTotal = Math.max(0, totalAmount + deliveryFee + platformFee - appliedCouponDiscount);
 
-    const handleApplyPromo = async () => {
-        const clean = promoCode.trim().toUpperCase();
+    useEffect(() => {
+        if (!showAllOffers || availableCoupons.length > 0) return;
+        setLoadingCoupons(true);
+        axios.get(`${API_BASE_URL}/api/coupons/active`)
+            .then(res => setAvailableCoupons(Array.isArray(res.data) ? res.data : []))
+            .catch(() => setAvailableCoupons([]))
+            .finally(() => setLoadingCoupons(false));
+    }, [showAllOffers, availableCoupons.length]);
+
+    const applyCouponByCode = async (rawCode) => {
+        const clean = (rawCode || '').trim().toUpperCase();
         if (!clean) return;
         try {
-            const res = await axios.get(`${API_BASE_URL}/api/coupons/${clean}/validate`, {
-                params: { orderAmount: totalAmount }
+            const res = await axios.get(`${API_BASE_URL}/api/coupons/${encodeURIComponent(clean)}/validate`, {
+                params: { orderAmount: totalAmount, username: user?.username || '' }
             });
             if (res.data?.valid) {
-                setDiscount(res.data.discount || 0);
-                setAppliedCode(clean);
-                toast.success(`Coupon ${clean} applied!`);
+                const discountVal = Number(res.data.discount || 0);
+                setAppliedCouponDiscount(discountVal);
+                setAppliedCouponCode(clean);
+                setPromoCode(clean);
+                setShowAllOffers(false);
+                toast.success(`Coupon ${clean} applied! You saved ₹${discountVal}`);
             } else {
                 toast.error(res.data?.message || 'Invalid coupon code');
             }
         } catch (err) {
             toast.error(err.response?.data?.message || 'Invalid or expired coupon code');
         }
+    };
+
+    const handleRemoveCoupon = () => {
+        setAppliedCouponCode('');
+        setAppliedCouponDiscount(0);
+        setPromoCode('');
+        toast('Coupon removed', { icon: 'ℹ️' });
     };
 
     const removeItemCompletely = (item) => {
@@ -150,7 +179,25 @@ const Cart = ({ setView }) => {
                     </div>
 
                     <div className="fe-promo-section">
-                        <label htmlFor="fe-promo-input">Apply Promo Code</label>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                            <label htmlFor="fe-promo-input" style={{ marginBottom: 0 }}>Apply Promo Code</label>
+                            <button
+                                type="button"
+                                onClick={() => setShowAllOffers(prev => !prev)}
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: '#F47721',
+                                    fontSize: '12.5px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                    padding: 0
+                                }}
+                            >
+                                {showAllOffers ? 'Hide offers' : 'View all →'}
+                            </button>
+                        </div>
+
                         <div className="fe-promo-row">
                             <input
                                 id="fe-promo-input"
@@ -159,10 +206,64 @@ const Cart = ({ setView }) => {
                                 value={promoCode}
                                 onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                             />
-                            <button type="button" onClick={handleApplyPromo}>Apply</button>
+                            <button type="button" onClick={() => applyCouponByCode(promoCode)}>Apply</button>
                         </div>
-                        {appliedCode && (
-                            <div className="fe-promo-applied">Applied: {appliedCode} (-₹{discount})</div>
+
+                        {appliedCouponCode && (
+                            <div className="fe-promo-applied" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span>Applied: {appliedCouponCode} (-₹{appliedCouponDiscount})</span>
+                                <button
+                                    type="button"
+                                    onClick={handleRemoveCoupon}
+                                    style={{ background: 'none', border: 'none', color: '#D94B4B', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                                >
+                                    Remove
+                                </button>
+                            </div>
+                        )}
+
+                        {showAllOffers && (
+                            <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                {loadingCoupons ? (
+                                    <div style={{ fontSize: '12.5px', color: '#777777' }}>Loading available offers...</div>
+                                ) : availableCoupons.length === 0 ? (
+                                    <div style={{ fontSize: '12.5px', color: '#777777' }}>No active coupons available right now.</div>
+                                ) : (
+                                    availableCoupons.map((c) => (
+                                        <button
+                                            key={c._id || c.code}
+                                            type="button"
+                                            onClick={() => applyCouponByCode(c.code)}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                gap: '10px',
+                                                textAlign: 'left',
+                                                background: '#FFF6EB',
+                                                border: '1px dashed #E8C5A0',
+                                                borderRadius: '8px',
+                                                padding: '10px 12px',
+                                                cursor: 'pointer',
+                                                fontFamily: 'inherit'
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                                                <FiTag style={{ color: '#F47721', flexShrink: 0 }} />
+                                                <div>
+                                                    <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F47721' }}>{c.code}</div>
+                                                    <div style={{ fontSize: '11.5px', color: '#555555' }}>
+                                                        {c.description || (c.discountType === 'percentage' ? `Flat ${c.discountValue}% OFF` : `Flat ₹${c.discountValue} OFF`)}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#F47721', whiteSpace: 'nowrap' }}>
+                                                Apply
+                                            </span>
+                                        </button>
+                                    ))
+                                )}
+                            </div>
                         )}
                     </div>
                 </div>
@@ -189,10 +290,10 @@ const Cart = ({ setView }) => {
                         <span>Platform Fee</span>
                         <span>₹{platformFee}</span>
                     </div>
-                    {discount > 0 && (
+                    {appliedCouponDiscount > 0 && (
                         <div className="fe-summary-row fe-discount">
-                            <span>Discount ({appliedCode})</span>
-                            <span>-₹{discount}</span>
+                            <span>Discount ({appliedCouponCode})</span>
+                            <span>-₹{appliedCouponDiscount}</span>
                         </div>
                     )}
                     <div className="fe-summary-divider" />
