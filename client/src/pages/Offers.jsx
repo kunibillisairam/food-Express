@@ -1,28 +1,45 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useContext } from 'react';
 import { FiPercent, FiTruck, FiGift, FiCopy, FiCheck } from 'react-icons/fi';
 import axios from 'axios';
 import API_BASE_URL from '../config';
+import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
 import { DEFAULT_OFFERS } from '../data/defaultOffers';
 import './Offers.css';
 
 const Offers = ({ setView }) => {
+    const { user } = useContext(AuthContext);
     const [coupons, setCoupons] = useState([]);
     const [loading, setLoading] = useState(true);
     const [copiedCode, setCopiedCode] = useState('');
+    const [isNewUserEligible, setIsNewUserEligible] = useState(true);
 
     useEffect(() => {
-        axios.get(`${API_BASE_URL}/api/coupons/active`)
-            .then(res => {
-                if (Array.isArray(res.data) && res.data.length > 0) {
-                    setCoupons(res.data);
-                } else {
-                    setCoupons([]);
+        const load = async () => {
+            try {
+                const couponRes = await axios.get(`${API_BASE_URL}/api/coupons/active`);
+                setCoupons(Array.isArray(couponRes.data) ? couponRes.data : []);
+            } catch {
+                setCoupons([]);
+            }
+
+            if (user?.username) {
+                try {
+                    const eligRes = await axios.get(
+                        `${API_BASE_URL}/api/offers/first-burger-eligibility/${encodeURIComponent(user.username)}`
+                    );
+                    setIsNewUserEligible(Boolean(eligRes.data?.eligible));
+                } catch {
+                    setIsNewUserEligible(true);
                 }
-            })
-            .catch(() => setCoupons([]))
-            .finally(() => setLoading(false));
-    }, []);
+            } else {
+                setIsNewUserEligible(true);
+            }
+
+            setLoading(false);
+        };
+        load();
+    }, [user]);
 
     const handleCopy = (code) => {
         if (navigator.clipboard) {
@@ -35,16 +52,23 @@ const Offers = ({ setView }) => {
 
     const tones = ['orange', 'green', 'red'];
 
-    const displayList = coupons.length > 0
-        ? coupons.map((c, idx) => ({
-            code: c.code,
-            title: c.discountType === 'percentage'
-                ? `Flat ${c.discountValue}% OFF`
-                : `Flat ₹${c.discountValue} OFF`,
-            description: c.description || `Min order ₹${c.minOrderAmount || 0}${c.maxDiscountAmount ? ` • Max ₹${c.maxDiscountAmount}` : ''}`,
-            tone: tones[idx % tones.length],
-        }))
-        : DEFAULT_OFFERS;
+    const mappedDbCoupons = coupons.map((c, idx) => ({
+        code: c.code,
+        title: c.discountType === 'percentage'
+            ? `Flat ${c.discountValue}% OFF`
+            : `Flat ₹${c.discountValue} OFF`,
+        description: c.description || `Min order ₹${c.minOrderAmount || 0}${c.maxDiscountAmount ? ` • Max ₹${c.maxDiscountAmount}` : ''}`,
+        tone: tones[idx % tones.length],
+    }));
+
+    const baseList = mappedDbCoupons.length > 0 ? mappedDbCoupons : DEFAULT_OFFERS;
+    const hasWelcome50 = baseList.some(o => (o.code || '').toUpperCase() === 'WELCOME50');
+    const welcomeOffer = DEFAULT_OFFERS.find(o => o.code === 'WELCOME50');
+
+    // Always display WELCOME50 at the top for eligible new users (no Delivered orders yet)
+    const displayList = isNewUserEligible
+        ? (hasWelcome50 ? baseList : [welcomeOffer, ...baseList])
+        : baseList.filter(o => (o.code || '').toUpperCase() !== 'WELCOME50');
 
     const renderIcon = (tone) => {
         if (tone === 'green') return <FiTruck />;

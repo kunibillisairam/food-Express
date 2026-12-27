@@ -193,31 +193,55 @@ const Cart = ({ setView }) => {
         return () => { cancelled = true; };
     }, [cart, user, totalAmount]);
 
-    // Load active coupons (same source & fallback as Offers page)
+    // Load active coupons (always include WELCOME50 at top for eligible new users)
     useEffect(() => {
         if (!showAllOffers || availableCoupons.length > 0) return;
         setLoadingCoupons(true);
-        axios.get(`${API_BASE_URL}/api/coupons/active`)
-            .then(res => {
-                if (Array.isArray(res.data) && res.data.length > 0) {
-                    setAvailableCoupons(res.data);
-                } else {
-                    setAvailableCoupons(DEFAULT_OFFERS);
+        const loadOffers = async () => {
+            let dbCoupons = [];
+            try {
+                const res = await axios.get(`${API_BASE_URL}/api/coupons/active`);
+                if (Array.isArray(res.data)) dbCoupons = res.data;
+            } catch {
+                dbCoupons = [];
+            }
+
+            let isNewUser = true;
+            if (user?.username) {
+                try {
+                    const eligRes = await axios.get(
+                        `${API_BASE_URL}/api/offers/first-burger-eligibility/${encodeURIComponent(user.username)}`
+                    );
+                    isNewUser = Boolean(eligRes.data?.eligible);
+                } catch {
+                    isNewUser = true;
                 }
-            })
-            .catch(() => setAvailableCoupons(DEFAULT_OFFERS))
-            .finally(() => setLoadingCoupons(false));
-    }, [showAllOffers, availableCoupons.length]);
+            }
+
+            const baseList = dbCoupons.length > 0 ? dbCoupons : DEFAULT_OFFERS;
+            const hasWelcome = baseList.some(c => (c.code || '').toUpperCase() === 'WELCOME50');
+            const welcomeOffer = DEFAULT_OFFERS.find(o => o.code === 'WELCOME50');
+            const merged = isNewUser
+                ? (hasWelcome ? baseList : [welcomeOffer, ...baseList])
+                : baseList.filter(c => (c.code || '').toUpperCase() !== 'WELCOME50');
+
+            setAvailableCoupons(merged);
+            setLoadingCoupons(false);
+        };
+        loadOffers();
+    }, [showAllOffers, availableCoupons.length, user]);
 
     const applyCouponByCode = async (rawCode) => {
         const clean = (rawCode || '').trim().toUpperCase();
         if (!clean) return;
 
         // 1. Try backend coupon validation first (Admin-created MongoDB coupons)
+        let backendResponded = false;
         try {
             const res = await axios.get(`${API_BASE_URL}/api/coupons/${encodeURIComponent(clean)}/validate`, {
                 params: { orderAmount: totalAmount, username: user?.username || '' }
             });
+            backendResponded = true;
             if (res.data?.valid) {
                 const discountVal = Number(res.data.discount || 0);
                 setAppliedCouponDiscount(discountVal);
@@ -226,25 +250,48 @@ const Cart = ({ setView }) => {
                 setShowAllOffers(false);
                 toast.success(`Coupon ${clean} applied! You saved ₹${discountVal}`);
                 return;
+            } else if (res.data?.message) {
+                toast.error(res.data.message);
+                return;
             }
-        } catch {
-            // Fall through to shared default offer check if not found in DB
+        } catch (err) {
+            if (err.response && err.response.status !== 404) {
+                backendResponded = true;
+                toast.error(err.response?.data?.message || 'Could not validate coupon');
+                return;
+            }
         }
 
-        // 2. Fallback to shared DEFAULT_OFFERS shown on Offers page
-        const fallback = DEFAULT_OFFERS.find(o => o.code === clean);
-        if (fallback) {
-            const result = calculateFallbackOfferDiscount(fallback, totalAmount);
-            if (result.valid) {
-                setAppliedCouponDiscount(result.discount);
-                setAppliedCouponCode(clean);
-                setPromoCode(clean);
-                setShowAllOffers(false);
-                toast.success(`Offer ${clean} applied! You saved ₹${result.discount}`);
-            } else {
-                toast.error(result.message);
+        // 2. Handle shared DEFAULT_OFFERS (including WELCOME50 for new users)
+        if (!backendResponded) {
+            const fallback = DEFAULT_OFFERS.find(o => o.code === clean);
+            if (fallback) {
+                if (clean === 'WELCOME50' && user?.username) {
+                    try {
+                        const eligRes = await axios.get(
+                            `${API_BASE_URL}/api/offers/first-burger-eligibility/${encodeURIComponent(user.username)}`
+                        );
+                        if (!eligRes.data?.eligible) {
+                            toast.error('WELCOME50 is valid only for your first delivered order.');
+                            return;
+                        }
+                    } catch {
+                        // Allow fallback if eligibility endpoint unreachable
+                    }
+                }
+
+                const result = calculateFallbackOfferDiscount(fallback, totalAmount);
+                if (result.valid) {
+                    setAppliedCouponDiscount(result.discount);
+                    setAppliedCouponCode(clean);
+                    setPromoCode(clean);
+                    setShowAllOffers(false);
+                    toast.success(`Offer ${clean} applied! You saved ₹${result.discount}`);
+                } else {
+                    toast.error(result.message);
+                }
+                return;
             }
-            return;
         }
 
         toast.error('Invalid or expired coupon code');
