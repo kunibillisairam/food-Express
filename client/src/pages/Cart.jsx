@@ -14,7 +14,12 @@ const Cart = ({ setView }) => {
     const [discount, setDiscount] = useState(0);
     const [appliedCode, setAppliedCode] = useState('');
 
-    const deliveryFee = totalAmount > 0 ? 29 : 0;
+    const FREE_DELIVERY_THRESHOLD = 199;
+    const isFreeDelivery = totalAmount >= FREE_DELIVERY_THRESHOLD;
+    const amountForFreeDelivery = Math.max(0, FREE_DELIVERY_THRESHOLD - totalAmount);
+    const freeDeliveryProgress = Math.min(100, Math.round((totalAmount / FREE_DELIVERY_THRESHOLD) * 100));
+
+    const deliveryFee = totalAmount > 0 ? (isFreeDelivery ? 0 : 29) : 0;
     const platformFee = totalAmount > 0 ? 5 : 0;
     const finalTotal = Math.max(0, totalAmount + deliveryFee + platformFee - discount);
 
@@ -61,6 +66,30 @@ const Cart = ({ setView }) => {
     return (
         <div className="fe-cart-page">
             <h1 className="fe-page-heading">Your Cart</h1>
+
+            {/* Free Delivery Progress Banner (Zepto / Minutes style) */}
+            <div className={`fe-free-del-banner ${isFreeDelivery ? 'unlocked' : ''}`}>
+                <div className="fe-free-del-top">
+                    {isFreeDelivery ? (
+                        <span>🎉 <strong>Yay!</strong> You unlocked <strong>FREE Delivery</strong></span>
+                    ) : (
+                        <span>
+                            🚚 Add <strong>₹{amountForFreeDelivery}</strong> more to get <strong>FREE Delivery</strong>
+                        </span>
+                    )}
+                    {!isFreeDelivery && (
+                        <button type="button" className="fe-free-del-add" onClick={() => setView('home')}>
+                            + Add items
+                        </button>
+                    )}
+                </div>
+                <div className="fe-free-del-track">
+                    <div
+                        className="fe-free-del-fill"
+                        style={{ width: `${freeDeliveryProgress}%` }}
+                    />
+                </div>
+            </div>
 
             <div className="fe-cart-grid">
                 {/* Left: Cart Items */}
@@ -147,7 +176,14 @@ const Cart = ({ setView }) => {
                     </div>
                     <div className="fe-summary-row">
                         <span>Delivery Fee</span>
-                        <span>₹{deliveryFee}</span>
+                        {isFreeDelivery ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <span style={{ textDecoration: 'line-through', color: '#999999', fontSize: '12px' }}>₹29</span>
+                                <span style={{ color: '#299B55', fontWeight: 700 }}>FREE</span>
+                            </span>
+                        ) : (
+                            <span>₹{deliveryFee}</span>
+                        )}
                     </div>
                     <div className="fe-summary-row">
                         <span>Platform Fee</span>
