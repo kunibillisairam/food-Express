@@ -183,7 +183,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
 
     return (
         <div className="home-page fade-in">
-            {showHero && <Hero setView={setView} />}
+            {showHero && <Hero setView={setView} featuredItems={foodItems} />}
 
             {/* Campaign Banner */}
             <CampaignBanner />

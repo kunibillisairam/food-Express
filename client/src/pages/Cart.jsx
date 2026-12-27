@@ -88,7 +88,25 @@ const Cart = ({ setView }) => {
                                             <FiPlus />
                                         </button>
                                     </div>
-                                    <div className="fe-cart-price">₹{item.price * item.qty}</div>
+                                    <div className="fe-cart-price" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '1px' }}>
+                                        {item.originalPrice && item.originalPrice > item.price ? (
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <span style={{ textDecoration: 'line-through', color: '#999999', fontSize: '12px', fontWeight: 400 }}>
+                                                    ₹{item.originalPrice * item.qty}
+                                                </span>
+                                                <span style={{ color: '#F47721', fontWeight: 700, fontSize: '14px' }}>
+                                                    ₹{item.price * item.qty}
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <span>₹{item.price * item.qty}</span>
+                                        )}
+                                        {item.discountLabel && (
+                                            <span style={{ fontSize: '10px', fontWeight: 600, color: '#299B55' }}>
+                                                {item.discountLabel}
+                                            </span>
+                                        )}
+                                    </div>
                                     <button
                                         type="button"
                                         className="fe-cart-remove"
