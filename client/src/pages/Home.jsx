@@ -2,20 +2,126 @@ import React, { useState, useContext, useEffect, useMemo, useCallback, useRef } 
 import { CartContext } from '../context/CartContext';
 import axios from 'axios';
 import API_BASE_URL from '../config';
+import { FaStar } from 'react-icons/fa';
+import { FiPercent, FiTruck, FiGift, FiCopy, FiCheck, FiClock, FiMapPin, FiRotateCw } from 'react-icons/fi';
+import { toast } from 'react-hot-toast';
 
 const AboutUs = React.lazy(() => import('../components/AboutUs'));
 import HolographicCard from '../components/HolographicCard';
 import Hero from '../components/Hero';
 const AppDownloadSection = React.lazy(() => import('../components/AppDownloadSection'));
+import Footer from '../components/Footer';
 import { AuthContext } from '../context/AuthContext';
 import CampaignBanner from '../components/CampaignBanner';
 import SkeletonCard from '../components/SkeletonCard';
+import './Home.css';
+
+const FALLBACK_OFFERS = [
+    {
+        code: 'WELCOME50',
+        title: '50% OFF First Order',
+        description: 'Flat 50% off on your first burger or meal order',
+        tag: 'NEW USER',
+        tone: 'orange',
+    },
+    {
+        code: 'FREEDEL',
+        title: 'Free Delivery',
+        description: 'Free delivery on orders above ₹199',
+        tag: 'DELIVERY',
+        tone: 'green',
+    },
+    {
+        code: 'SAVE30',
+        title: 'Flat 30% OFF',
+        description: 'Up to ₹100 off on orders above ₹299',
+        tag: 'LIMITED',
+        tone: 'charcoal',
+    },
+];
+
+const POPULAR_RESTAURANTS = [
+    {
+        id: 'rest-pizza-palace',
+        name: 'Pizza Palace',
+        cuisine: 'Italian • Wood-Fired Pizza • Pasta',
+        rating: 4.6,
+        time: '25-35 min',
+        distance: '1.8 km away',
+        offer: '40% OFF up to ₹80',
+        image: '/images/veg_pizza.png',
+        category: 'Pizza',
+    },
+    {
+        id: 'rest-royal-biryani',
+        name: 'Royal Biryani House',
+        cuisine: 'Hyderabadi • Biryani • Kebabs',
+        rating: 4.7,
+        time: '30-40 min',
+        distance: '2.4 km away',
+        offer: 'FREE Delivery',
+        image: '/images/chicken_biryani.png',
+        category: 'Biryani',
+    },
+    {
+        id: 'rest-burger-hub',
+        name: 'Burger Junction',
+        cuisine: 'American • Burgers • Fries',
+        rating: 4.5,
+        time: '20-30 min',
+        distance: '1.2 km away',
+        offer: '50% OFF First Order',
+        image: '/images/cheese_burger.png',
+        category: 'Burger',
+    },
+    {
+        id: 'rest-wok-express',
+        name: 'Wok & Noodle Express',
+        cuisine: 'Chinese • Noodles • Fried Rice',
+        rating: 4.4,
+        time: '25-35 min',
+        distance: '2.1 km away',
+        offer: 'Flat ₹75 OFF',
+        image: '/images/schezwan_noodles.png',
+        category: 'Noodles',
+    },
+];
+
+const DEFAULT_DELIVERY_TIMES = ['20-30 min', '25-35 min', '30-40 min', '15-25 min'];
+const DEFAULT_RATINGS = [4.6, 4.4, 4.7, 4.5, 4.8, 4.3];
+
+const getStableIndex = (key, length) => {
+    const str = String(key || 'item');
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+        hash = (hash * 31 + str.charCodeAt(i)) % 10000;
+    }
+    return Math.abs(hash) % length;
+};
+
+const isVegItem = (item) => {
+    const text = `${item?.name || ''} ${item?.category || ''}`;
+    return /veg|paneer|mushroom|cake|ice cream|spring roll|noodles|rice|pizza/i.test(text) &&
+        !/chicken|mutton|egg|kavaabu/i.test(text);
+};
+
+const FILTER_OPTIONS = [
+    { id: 'all', label: 'All' },
+    { id: 'veg', label: 'Pure Veg' },
+    { id: 'nonveg', label: 'Non-Veg' },
+    { id: 'top-rated', label: 'Rating 4.5+' },
+    { id: 'budget', label: 'Under ₹200' },
+];
 
 const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView }) => {
     const { user } = useContext(AuthContext);
     const { addToCart } = useContext(CartContext);
     const [isStandalone, setIsStandalone] = useState(false);
     const [ratings, setRatings] = useState({});
+    const [coupons, setCoupons] = useState([]);
+    const [copiedCode, setCopiedCode] = useState('');
+    const [pastOrderItems, setPastOrderItems] = useState([]);
+    const [recFilter, setRecFilter] = useState('all');
     const [visibleCount, setVisibleCount] = useState(8);
     const sentinelRef = useRef(null);
 
@@ -28,7 +134,6 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
     // Fetch Menu Data
     useEffect(() => {
         const fetchMenu = async () => {
-            // Check for cached menu
             const cachedMenu = localStorage.getItem("menu");
             if (cachedMenu) {
                 try {
@@ -37,7 +142,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                         setFoodItems(parsedMenu);
                         const uniqueCats = ["All", ...new Set(parsedMenu.map(item => item.category))];
                         setDerivedCategories(uniqueCats);
-                        setLoading(false); // Show cached content immediately
+                        setLoading(false);
                     }
                 } catch (e) {
                     console.error("Error parsing cached menu", e);
@@ -47,17 +152,12 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
             try {
                 const res = await axios.get(`${API_BASE_URL}/api/menu`);
                 setFoodItems(res.data);
-
-                // Save to cache
                 localStorage.setItem("menu", JSON.stringify(res.data));
-
-                // Derive unique categories
                 const uniqueCats = ["All", ...new Set(res.data.map(item => item.category))];
                 setDerivedCategories(uniqueCats);
                 setError(null);
             } catch (err) {
                 console.error("Failed to fetch menu", err);
-                // Only show error if we have no data (no cache)
                 if (!cachedMenu) {
                     setError("Failed to load menu. Please check your connection.");
                 }
@@ -85,6 +185,52 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         fetchRatings();
     }, []);
 
+    // Fetch active coupons for Exclusive Offers strip
+    useEffect(() => {
+        axios.get(`${API_BASE_URL}/api/coupons/active`)
+            .then(res => {
+                if (Array.isArray(res.data) && res.data.length > 0) {
+                    setCoupons(res.data);
+                }
+            })
+            .catch(() => setCoupons([]));
+    }, []);
+
+    // Fetch user's order history for Order Again section (shown only when available)
+    useEffect(() => {
+        if (!user?.username) {
+            setPastOrderItems([]);
+            return;
+        }
+        axios.get(`${API_BASE_URL}/api/orders/user/${user.username}`)
+            .then(res => {
+                if (!Array.isArray(res.data) || res.data.length === 0) {
+                    setPastOrderItems([]);
+                    return;
+                }
+                const seen = new Set();
+                const collected = [];
+                for (const order of res.data) {
+                    if (!Array.isArray(order.items)) continue;
+                    for (const item of order.items) {
+                        const key = (item.name || '').toLowerCase();
+                        if (!key || seen.has(key)) continue;
+                        seen.add(key);
+                        collected.push({
+                            ...item,
+                            id: item.id ?? item._id ?? key,
+                            imageUrl: item.imageUrl || item.image || '/images/veg_pizza.png',
+                            lastOrderDate: order.createdAt,
+                        });
+                        if (collected.length >= 8) break;
+                    }
+                    if (collected.length >= 8) break;
+                }
+                setPastOrderItems(collected);
+            })
+            .catch(() => setPastOrderItems([]));
+    }, [user]);
+
     useEffect(() => {
         const checkStandalone = () => {
             const standalone = window.matchMedia('(display-mode: standalone)').matches ||
@@ -101,8 +247,6 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         };
 
         window.addEventListener('appinstalled', handleInstall);
-
-        // Listen for changes
         const mql = window.matchMedia('(display-mode: standalone)');
         const listener = (e) => setIsStandalone(e.matches || localStorage.getItem('pwa_installed') === 'true');
         mql.addEventListener('change', listener);
@@ -113,11 +257,23 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         };
     }, []);
 
-    // Always show the main promotional banner on the Home page (even when logged in)
     const showHero = activeCategory === 'All' && !searchTerm;
+    const showDiscoverySections = activeCategory === 'All' && !searchTerm;
     const showAppSection = !isStandalone && (localStorage.getItem('pwa_installed') !== 'true');
 
-    // Category thumbnail mapping using existing project images
+    const getItemRating = useCallback((item) => {
+        const apiRating = ratings[item.id] || ratings[item._id] || 0;
+        if (apiRating > 0) return Number(apiRating);
+        if (item.rating > 0) return Number(item.rating);
+        const stableKey = item.id ?? item._id ?? item.name;
+        return DEFAULT_RATINGS[getStableIndex(stableKey, DEFAULT_RATINGS.length)];
+    }, [ratings]);
+
+    const getItemTime = useCallback((item) => {
+        const stableKey = item.id ?? item._id ?? item.name;
+        return item.deliveryTime || item.prepTime || DEFAULT_DELIVERY_TIMES[getStableIndex(stableKey, DEFAULT_DELIVERY_TIMES.length)];
+    }, []);
+
     const getCategoryImage = (cat) => {
         const key = (cat || '').toLowerCase();
         const map = {
@@ -141,24 +297,94 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         return match ? (match.imageUrl || match.image) : '/images/veg_pizza.png';
     };
 
+    // Today's Bestsellers derived from existing menu data
+    const bestsellerItems = useMemo(() => {
+        if (!foodItems.length) return [];
+        const scored = [...foodItems].sort((a, b) => {
+            const aOffer = (a.offer || a.offerTag?.text) ? 1 : 0;
+            const bOffer = (b.offer || b.offerTag?.text) ? 1 : 0;
+            if (bOffer !== aOffer) return bOffer - aOffer;
+            return getItemRating(b) - getItemRating(a);
+        });
+        return scored.slice(0, 8);
+    }, [foodItems, getItemRating]);
 
+    // Offers strip derived from live coupons API with fallback
+    const offerCards = useMemo(() => {
+        const tones = ['orange', 'green', 'charcoal'];
+        if (coupons.length > 0) {
+            return coupons.map((c, idx) => ({
+                code: c.code,
+                title: c.discountType === 'percentage'
+                    ? `Flat ${c.discountValue}% OFF`
+                    : `Flat ₹${c.discountValue} OFF`,
+                description: c.description || `Min order ₹${c.minOrderAmount || 0}${c.maxDiscountAmount ? ` • Max ₹${c.maxDiscountAmount}` : ''}`,
+                tag: c.minOrderAmount ? `MIN ₹${c.minOrderAmount}` : 'SPECIAL',
+                tone: tones[idx % tones.length],
+            }));
+        }
+        return FALLBACK_OFFERS;
+    }, [coupons]);
 
-    // Filter logic memoized
+    // Recommended For You filter logic memoized
     const filteredFood = useMemo(() => {
         return foodItems.filter(item => {
             const matchesCategory = activeCategory === 'All' || item.category === activeCategory;
             const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
-            return matchesCategory && matchesSearch;
+            if (!matchesCategory || !matchesSearch) return false;
+
+            if (recFilter === 'veg') return isVegItem(item);
+            if (recFilter === 'nonveg') return !isVegItem(item);
+            if (recFilter === 'top-rated') return getItemRating(item) >= 4.5;
+            if (recFilter === 'budget') return Number(item.price) <= 200;
+            return true;
         });
-    }, [foodItems, activeCategory, searchTerm]);
+    }, [foodItems, activeCategory, searchTerm, recFilter, getItemRating]);
 
     const handleAdd = useCallback((item) => {
         addToCart(item);
     }, [addToCart]);
 
+    const handleQuickAdd = (e, item, isReorder = false) => {
+        e.stopPropagation();
+        addToCart(item);
+        toast.success(
+            isReorder ? `${item.name} added to cart again!` : `${item.name} added to cart!`,
+            {
+                duration: 2000,
+                style: { borderRadius: '10px', background: '#333', color: '#fff' },
+            }
+        );
+    };
+
+    const handleCopyOffer = (code) => {
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(code);
+        }
+        setCopiedCode(code);
+        toast.success(`Coupon code ${code} copied!`);
+        setTimeout(() => setCopiedCode(''), 2000);
+    };
+
+    const handleRestaurantClick = (restaurant) => {
+        const hasCat = derivedCategories.some(c => c.toLowerCase() === restaurant.category.toLowerCase());
+        setCategory(hasCat ? derivedCategories.find(c => c.toLowerCase() === restaurant.category.toLowerCase()) : 'All');
+        setSearchTerm('');
+        const target = document.getElementById('recommended-section');
+        if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    };
+
+    const renderOfferIcon = (tone) => {
+        if (tone === 'green') return <FiTruck />;
+        if (tone === 'charcoal') return <FiGift />;
+        return <FiPercent />;
+    };
+
     useEffect(() => {
         setVisibleCount(8);
-    }, [activeCategory, searchTerm]);
+    }, [activeCategory, searchTerm, recFilter]);
 
     useEffect(() => {
         if (loading || filteredFood.length <= visibleCount) return;
@@ -199,12 +425,13 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     />
                 </div>
 
+                {/* Top Categories (Existing Section Preserved) */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#222222', margin: 0 }}>Top Categories</h2>
                     {activeCategory !== 'All' && (
                         <button
                             type="button"
-                            onClick={() => { setCategory('All'); setSearchTerm(''); }}
+                            onClick={() => { setCategory('All'); setSearchTerm(''); setRecFilter('all'); }}
                             style={{ background: 'none', border: 'none', color: '#F47721', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
                         >
                             View all →
@@ -238,62 +465,296 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     ))}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                    <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#222222', margin: 0 }}>
-                        {activeCategory === 'All' ? 'Popular Dishes' : activeCategory}
-                    </h2>
-                    <span style={{ fontSize: '12px', color: '#777777' }}>{filteredFood.length} items</span>
-                </div>
-
-                {error ? (
-                    <div style={{ textAlign: 'center', color: '#ff4757', padding: '2rem' }}>
-                        <p style={{ fontSize: '1.2rem', marginBottom: '1rem' }}>{error}</p>
-                        <button
-                            onClick={() => window.location.reload()}
-                            style={{
-                                padding: '0.8rem 1.5rem',
-                                background: '#333',
-                                color: '#fff',
-                                border: '1px solid #ff4757',
-                                borderRadius: '8px',
-                                cursor: 'pointer',
-                                fontSize: '1rem'
-                            }}
-                        >
-                            Retry Connection
-                        </button>
-                    </div>
-                ) : (
-                    <>
-                        <div className="food-grid" style={{ minHeight: '620px' }}>
-                            {loading ? (
-                                [...Array(8)].map((_, i) => <SkeletonCard key={i} />)
-                            ) : (
-                                filteredFood.slice(0, visibleCount).map(item => (
-                                    <HolographicCard
-                                        key={item.id}
-                                        item={item}
-                                        handleAdd={handleAdd}
-                                        setCategory={setCategory}
-                                        rating={ratings[item.id] || ratings[item._id] || 0}
-                                        onOpenDetails={(food) => setView('food-details', food)}
-                                    />
-                                ))
-                            )}
+                {/* 1. Today's Bestsellers */}
+                {showDiscoverySections && bestsellerItems.length > 0 && (
+                    <section className="fe-home-section" aria-label="Today's Bestsellers">
+                        <div className="fe-section-header">
+                            <div className="fe-section-title-group">
+                                <h2 className="fe-section-title">Today&apos;s Bestsellers</h2>
+                                <p className="fe-section-subtitle">Most loved dishes ordered right now</p>
+                            </div>
                         </div>
 
-                        {filteredFood.length > visibleCount && (
-                            <div ref={sentinelRef} style={{ height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '20px 0' }}>
-                                <div className="spinner-mini" style={{ width: '24px', height: '24px', border: '3px solid rgba(255, 71, 87, 0.1)', borderTopColor: '#ff4757', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
-                            </div>
-                        )}
+                        <div className="fe-hscroll">
+                            {bestsellerItems.map((item) => {
+                                const veg = isVegItem(item);
+                                const badgeText = item.offer || item.offerTag?.text || 'Bestseller';
+                                return (
+                                    <article
+                                        key={`best-${item.id ?? item._id}`}
+                                        className="fe-bestseller-card"
+                                        onClick={() => setView('food-details', item)}
+                                    >
+                                        <div className="fe-bestseller-img-wrap">
+                                            <img
+                                                src={item.imageUrl || item.image}
+                                                alt={item.name}
+                                                loading="lazy"
+                                                decoding="async"
+                                            />
+                                            <span className="fe-bestseller-badge">{badgeText}</span>
+                                        </div>
+                                        <div className="fe-bestseller-body">
+                                            <div className="fe-bestseller-title-row">
+                                                <span
+                                                    className={`fe-diet-dot ${veg ? '' : 'nonveg'}`}
+                                                    title={veg ? 'Vegetarian' : 'Non-Vegetarian'}
+                                                />
+                                                <h3 className="fe-bestseller-name">{item.name}</h3>
+                                            </div>
+                                            <div className="fe-card-rating-row">
+                                                <FaStar className="fe-card-star" aria-hidden="true" />
+                                                <span className="fe-card-rating-val">{getItemRating(item).toFixed(1)}</span>
+                                                <span className="fe-card-time">
+                                                    <FiClock aria-hidden="true" /> {getItemTime(item)}
+                                                </span>
+                                            </div>
+                                            <div className="fe-bestseller-footer">
+                                                <span className="fe-bestseller-price">₹{item.price}</span>
+                                                <button
+                                                    type="button"
+                                                    className="fe-mini-add-btn"
+                                                    onClick={(e) => handleQuickAdd(e, item)}
+                                                >
+                                                    ADD +
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    </section>
+                )}
 
-                        {!loading && filteredFood.length === 0 && (
-                            <div style={{ textAlign: 'center', fontSize: '1.2rem', color: '#888', marginTop: '3rem' }}>
-                                No items found. Try a different search.
+                {/* 2. Exclusive Offers */}
+                {showDiscoverySections && (
+                    <section className="fe-home-section" aria-label="Exclusive Offers">
+                        <div className="fe-section-header">
+                            <div className="fe-section-title-group">
+                                <h2 className="fe-section-title">Exclusive Offers</h2>
+                                <p className="fe-section-subtitle">Deals &amp; promo codes waiting for your next order</p>
                             </div>
-                        )}
-                    </>
+                            <button
+                                type="button"
+                                className="fe-section-action"
+                                onClick={() => setView('offers')}
+                            >
+                                View all →
+                            </button>
+                        </div>
+
+                        <div className="fe-hscroll">
+                            {offerCards.map((offer, idx) => (
+                                <div key={`${offer.code}-${idx}`} className={`fe-promo-card tone-${offer.tone}`}>
+                                    <div>
+                                        <div className="fe-promo-top">
+                                            <div className="fe-promo-icon-box">
+                                                {renderOfferIcon(offer.tone)}
+                                            </div>
+                                            <span className="fe-promo-tag">{offer.tag}</span>
+                                        </div>
+                                        <h3 className="fe-promo-title">{offer.title}</h3>
+                                        <p className="fe-promo-desc">{offer.description}</p>
+                                    </div>
+                                    <div className="fe-promo-bottom">
+                                        <span className="fe-promo-code-chip">{offer.code}</span>
+                                        <button
+                                            type="button"
+                                            className="fe-promo-copy-btn"
+                                            onClick={() => handleCopyOffer(offer.code)}
+                                        >
+                                            {copiedCode === offer.code ? <><FiCheck /> Copied</> : <><FiCopy /> Copy</>}
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )}
+
+                {/* 3. Recommended For You */}
+                <section id="recommended-section" className="fe-home-section" aria-label="Recommended For You">
+                    <div className="fe-section-header">
+                        <div className="fe-section-title-group">
+                            <h2 className="fe-section-title">
+                                {activeCategory === 'All' ? 'Recommended For You' : activeCategory}
+                            </h2>
+                            <p className="fe-section-subtitle">Handpicked dishes matched to your taste</p>
+                        </div>
+                        <span style={{ fontSize: '12px', color: '#777777', whiteSpace: 'nowrap' }}>
+                            {filteredFood.length} items
+                        </span>
+                    </div>
+
+                    <div className="fe-filter-bar" role="tablist" aria-label="Dish filters">
+                        {FILTER_OPTIONS.map((f) => (
+                            <button
+                                key={f.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={recFilter === f.id}
+                                className={`fe-filter-chip ${recFilter === f.id ? 'active' : ''}`}
+                                onClick={() => setRecFilter(f.id)}
+                            >
+                                {f.id === 'veg' && <span className="fe-diet-dot" />}
+                                {f.id === 'nonveg' && <span className="fe-diet-dot nonveg" />}
+                                {f.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {error ? (
+                        <div style={{ textAlign: 'center', color: '#ff4757', padding: '2rem' }}>
+                            <p style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>{error}</p>
+                            <button
+                                onClick={() => window.location.reload()}
+                                style={{
+                                    padding: '0.7rem 1.4rem',
+                                    background: '#F47721',
+                                    color: '#fff',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer',
+                                    fontSize: '0.95rem',
+                                    fontWeight: 600,
+                                }}
+                            >
+                                Retry Connection
+                            </button>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="food-grid" style={{ minHeight: '320px' }}>
+                                {loading ? (
+                                    [...Array(8)].map((_, i) => <SkeletonCard key={i} />)
+                                ) : (
+                                    filteredFood.slice(0, visibleCount).map(item => (
+                                        <HolographicCard
+                                            key={item.id ?? item._id}
+                                            item={item}
+                                            handleAdd={handleAdd}
+                                            setCategory={setCategory}
+                                            rating={ratings[item.id] || ratings[item._id] || 0}
+                                            onOpenDetails={(food) => setView('food-details', food)}
+                                        />
+                                    ))
+                                )}
+                            </div>
+
+                            {filteredFood.length > visibleCount && (
+                                <div ref={sentinelRef} style={{ height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '20px 0' }}>
+                                    <div className="spinner-mini" style={{ width: '24px', height: '24px', border: '3px solid rgba(244, 119, 33, 0.15)', borderTopColor: '#F47721', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                                </div>
+                            )}
+
+                            {!loading && filteredFood.length === 0 && (
+                                <div style={{ textAlign: 'center', fontSize: '1rem', color: '#777777', padding: '2.5rem 1rem', background: '#FFFFFF', borderRadius: '12px', border: '1px solid #EFE8DF' }}>
+                                    No items match your filters.{' '}
+                                    <button
+                                        type="button"
+                                        onClick={() => { setRecFilter('all'); setCategory('All'); setSearchTerm(''); }}
+                                        style={{ background: 'none', border: 'none', color: '#F47721', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+                                    >
+                                        Clear filters
+                                    </button>
+                                </div>
+                            )}
+                        </>
+                    )}
+                </section>
+
+                {/* 4. Order Again (Shown only when order history is available) */}
+                {showDiscoverySections && pastOrderItems.length > 0 && (
+                    <section className="fe-home-section" aria-label="Order Again">
+                        <div className="fe-section-header">
+                            <div className="fe-section-title-group">
+                                <h2 className="fe-section-title">Order Again</h2>
+                                <p className="fe-section-subtitle">Quickly reorder your previously enjoyed dishes</p>
+                            </div>
+                            <button
+                                type="button"
+                                className="fe-section-action"
+                                onClick={() => setView('my-orders')}
+                            >
+                                Order history →
+                            </button>
+                        </div>
+
+                        <div className="fe-hscroll">
+                            {pastOrderItems.map((item, idx) => (
+                                <article key={`reorder-${item.id}-${idx}`} className="fe-reorder-card">
+                                    <img
+                                        src={item.imageUrl || item.image || '/images/veg_pizza.png'}
+                                        alt={item.name}
+                                        className="fe-reorder-img"
+                                        loading="lazy"
+                                    />
+                                    <div className="fe-reorder-info">
+                                        <h3 className="fe-reorder-name">{item.name}</h3>
+                                        <span className="fe-reorder-meta">
+                                            Previously ordered{item.quantity ? ` × ${item.quantity}` : ''}
+                                        </span>
+                                        <div className="fe-reorder-bottom">
+                                            <span className="fe-reorder-price">₹{item.price}</span>
+                                            <button
+                                                type="button"
+                                                className="fe-reorder-btn"
+                                                onClick={(e) => handleQuickAdd(e, item, true)}
+                                            >
+                                                <FiRotateCw aria-hidden="true" /> Reorder
+                                            </button>
+                                        </div>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    </section>
+                )}
+
+                {/* 5. Popular Near You */}
+                {showDiscoverySections && (
+                    <section className="fe-home-section" aria-label="Popular Near You">
+                        <div className="fe-section-header">
+                            <div className="fe-section-title-group">
+                                <h2 className="fe-section-title">Popular Near You</h2>
+                                <p className="fe-section-subtitle">Top-rated kitchens delivering fast in your area</p>
+                            </div>
+                        </div>
+
+                        <div className="fe-restaurants-grid">
+                            {POPULAR_RESTAURANTS.map((rest) => (
+                                <article
+                                    key={rest.id}
+                                    className="fe-restaurant-card"
+                                    onClick={() => handleRestaurantClick(rest)}
+                                >
+                                    <div className="fe-restaurant-img-wrap">
+                                        <img
+                                            src={rest.image}
+                                            alt={rest.name}
+                                            loading="lazy"
+                                            decoding="async"
+                                        />
+                                        <span className="fe-restaurant-offer-overlay">{rest.offer}</span>
+                                    </div>
+                                    <div className="fe-restaurant-body">
+                                        <h3 className="fe-restaurant-name">{rest.name}</h3>
+                                        <div className="fe-restaurant-meta">
+                                            <FaStar className="fe-card-star" aria-hidden="true" />
+                                            <span>{rest.rating.toFixed(1)}</span>
+                                            <span className="fe-restaurant-meta-dot">•</span>
+                                            <span>{rest.time}</span>
+                                        </div>
+                                        <div className="fe-restaurant-cuisine">{rest.cuisine}</div>
+                                        <div className="fe-restaurant-location">
+                                            <FiMapPin aria-hidden="true" /> {rest.distance}
+                                        </div>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    </section>
                 )}
 
                 <React.Suspense fallback={null}>
@@ -301,7 +762,8 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     <AboutUs />
                 </React.Suspense>
 
-
+                {/* 6. Footer */}
+                <Footer setView={setView} />
             </div>
         </div>
     );

@@ -27,6 +27,8 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
     const [isHovered, setIsHovered] = useState(false);
 
     const isFavorite = user?.favorites?.includes(item.id);
+    const isVeg = /veg|paneer|mushroom|cake|ice cream|spring roll|noodles|rice|pizza/i.test(`${item.name} ${item.category}`) &&
+        !/chicken|mutton|egg|kavaabu/i.test(`${item.name} ${item.category}`);
     const stableKey = item.id ?? item._id ?? item.name;
     const displayRating = rating > 0
         ? Number(rating)
@@ -154,7 +156,14 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
                     )}
                 </div>
                 <div className="food-info">
-                    <h2 className="food-title" onClick={() => onOpenDetails ? onOpenDetails(item) : setCategory(item.category)}>{item.name}</h2>
+                    <div className="food-title-row">
+                        <span
+                            className={`fe-diet-dot ${isVeg ? '' : 'nonveg'}`}
+                            title={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+                            aria-label={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+                        />
+                        <h2 className="food-title" onClick={() => onOpenDetails ? onOpenDetails(item) : setCategory(item.category)}>{item.name}</h2>
+                    </div>
                     <div className="food-rating-time">
                         <FaStar className="food-rating-star" aria-hidden="true" />
                         <span className="food-rating-value">{displayRating.toFixed(1)}</span>

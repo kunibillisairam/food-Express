@@ -57,12 +57,21 @@
     flex: 1;
 }
 
+.holo-card .food-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .holo-card .food-title {
     font-size: 14px;
     font-weight: 600;
     color: #222222;
     margin: 0;
     line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .holo-card .food-rating-time {

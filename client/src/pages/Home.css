@@ -1,0 +1,762 @@
+/* =========================================================
+   FoodExpress Homepage Enhanced Sections
+   Matches brand palette: #F47721 orange, #FFF9F2 cream, #FFFFFF cards, #222222 charcoal
+   ========================================================= */
+
+.fe-home-section {
+    margin: 28px 0 0;
+}
+
+.fe-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.fe-section-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.fe-section-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: #222222;
+    margin: 0;
+    line-height: 1.25;
+}
+
+.fe-section-subtitle {
+    font-size: 12.5px;
+    color: #777777;
+    margin: 0;
+}
+
+.fe-section-action {
+    background: none;
+    border: none;
+    color: #F47721;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 0;
+    font-family: inherit;
+    white-space: nowrap;
+    transition: opacity 0.15s ease;
+}
+
+.fe-section-action:hover {
+    opacity: 0.8;
+}
+
+/* --- Horizontal Scroll Strip (Bestsellers, Offers, Order Again) --- */
+.fe-hscroll {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 4px 2px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: #E8D5C3 transparent;
+}
+
+.fe-hscroll::-webkit-scrollbar {
+    height: 6px;
+}
+
+.fe-hscroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.fe-hscroll::-webkit-scrollbar-thumb {
+    background: #E8D5C3;
+    border-radius: 999px;
+}
+
+/* --- 01. Today's Bestsellers Card --- */
+.fe-bestseller-card {
+    flex: 0 0 215px;
+    scroll-snap-align: start;
+    background: #FFFFFF;
+    border: 1px solid #EFE8DF;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    cursor: pointer;
+}
+
+.fe-bestseller-card:hover {
+    transform: translateY(-3px);
+    border-color: #F47721;
+    box-shadow: 0 8px 20px rgba(40, 30, 20, 0.08);
+}
+
+.fe-bestseller-img-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    background: #FFF2E5;
+    overflow: hidden;
+}
+
+.fe-bestseller-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.25s ease;
+}
+
+.fe-bestseller-card:hover .fe-bestseller-img-wrap img {
+    transform: scale(1.04);
+}
+
+.fe-bestseller-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: #F47721;
+    color: #FFFFFF;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+.fe-bestseller-body {
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+}
+
+.fe-bestseller-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fe-bestseller-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #222222;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fe-card-rating-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+.fe-card-star {
+    color: #F47721;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.fe-card-rating-val {
+    font-weight: 700;
+    color: #222222;
+}
+
+.fe-card-time {
+    color: #666666;
+    margin-left: 3px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.fe-bestseller-footer {
+    margin-top: auto;
+    padding-top: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.fe-bestseller-price {
+    font-size: 15px;
+    font-weight: 700;
+    color: #222222;
+}
+
+.fe-mini-add-btn {
+    background: #FFFFFF;
+    color: #F47721;
+    border: 1.5px solid #F47721;
+    border-radius: 7px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.fe-mini-add-btn:hover {
+    background: #F47721;
+    color: #FFFFFF;
+}
+
+.fe-mini-add-btn:active {
+    transform: scale(0.96);
+}
+
+/* Veg / Non-Veg Square Indicator */
+.fe-diet-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    border: 1.5px solid #1E8E3E;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: #FFFFFF;
+}
+
+.fe-diet-dot::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #1E8E3E;
+}
+
+.fe-diet-dot.nonveg {
+    border-color: #C9302C;
+}
+
+.fe-diet-dot.nonveg::after {
+    background: #C9302C;
+}
+
+/* --- 02. Exclusive Offers Strip --- */
+.fe-promo-card {
+    flex: 0 0 275px;
+    scroll-snap-align: start;
+    border-radius: 14px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    color: #FFFFFF;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 4px 14px rgba(40, 30, 20, 0.08);
+}
+
+.fe-promo-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(40, 30, 20, 0.14);
+}
+
+.fe-promo-card.tone-orange {
+    background: linear-gradient(135deg, #F47721 0%, #E05315 100%);
+}
+
+.fe-promo-card.tone-green {
+    background: linear-gradient(135deg, #1E8E3E 0%, #146C2E 100%);
+}
+
+.fe-promo-card.tone-charcoal {
+    background: linear-gradient(135deg, #2D2A26 0%, #4A3728 100%);
+}
+
+.fe-promo-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.fe-promo-icon-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.fe-promo-tag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.22);
+    padding: 3px 8px;
+    border-radius: 999px;
+}
+
+.fe-promo-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin: 4px 0 3px;
+    line-height: 1.25;
+}
+
+.fe-promo-desc {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.9);
+    margin: 0;
+    line-height: 1.4;
+}
+
+.fe-promo-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.fe-promo-code-chip {
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px dashed rgba(255, 255, 255, 0.65);
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    padding: 4px 10px;
+    border-radius: 6px;
+}
+
+.fe-promo-copy-btn {
+    background: #FFFFFF;
+    color: #222222;
+    border: none;
+    border-radius: 7px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: inherit;
+    transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.fe-promo-copy-btn:hover {
+    background: #FFF2E5;
+}
+
+.fe-promo-copy-btn:active {
+    transform: scale(0.96);
+}
+
+/* --- 03. Recommended For You Filter Bar --- */
+.fe-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.fe-filter-chip {
+    background: #FFFFFF;
+    border: 1px solid #E5DBD0;
+    color: #444444;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.fe-filter-chip:hover {
+    border-color: #F47721;
+    color: #F47721;
+}
+
+.fe-filter-chip.active {
+    background: #F47721;
+    border-color: #F47721;
+    color: #FFFFFF;
+}
+
+/* --- 04. Order Again Cards --- */
+.fe-reorder-card {
+    flex: 0 0 245px;
+    scroll-snap-align: start;
+    background: #FFFFFF;
+    border: 1px solid #EFE8DF;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.fe-reorder-card:hover {
+    border-color: #F47721;
+    box-shadow: 0 6px 16px rgba(40, 30, 20, 0.07);
+    transform: translateY(-2px);
+}
+
+.fe-reorder-img {
+    width: 68px;
+    height: 68px;
+    border-radius: 9px;
+    object-fit: cover;
+    background: #FFF2E5;
+    flex-shrink: 0;
+}
+
+.fe-reorder-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.fe-reorder-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #222222;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fe-reorder-meta {
+    font-size: 11.5px;
+    color: #777777;
+}
+
+.fe-reorder-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 3px;
+}
+
+.fe-reorder-price {
+    font-size: 13px;
+    font-weight: 700;
+    color: #222222;
+}
+
+.fe-reorder-btn {
+    background: #FFF2E5;
+    color: #F47721;
+    border: 1px solid #F4C7A1;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.fe-reorder-btn:hover {
+    background: #F47721;
+    color: #FFFFFF;
+    border-color: #F47721;
+}
+
+/* --- 05. Popular Near You (Restaurant Cards) --- */
+.fe-restaurants-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.fe-restaurant-card {
+    background: #FFFFFF;
+    border: 1px solid #EFE8DF;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.fe-restaurant-card:hover {
+    transform: translateY(-3px);
+    border-color: #F47721;
+    box-shadow: 0 8px 22px rgba(40, 30, 20, 0.08);
+}
+
+.fe-restaurant-img-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: #FFF2E5;
+}
+
+.fe-restaurant-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.25s ease;
+}
+
+.fe-restaurant-card:hover .fe-restaurant-img-wrap img {
+    transform: scale(1.04);
+}
+
+.fe-restaurant-offer-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 18px 10px 7px;
+    background: linear-gradient(transparent, rgba(20, 16, 12, 0.8));
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.fe-restaurant-body {
+    padding: 11px 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.fe-restaurant-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: #222222;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fe-restaurant-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: #222222;
+    font-weight: 600;
+}
+
+.fe-restaurant-meta-dot {
+    color: #BBBBBB;
+}
+
+.fe-restaurant-cuisine {
+    font-size: 12px;
+    color: #777777;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fe-restaurant-location {
+    font-size: 11.5px;
+    color: #888888;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+}
+
+/* --- 06. Enhanced Footer --- */
+.fe-site-footer {
+    margin-top: 36px;
+    background: #FFFFFF;
+    border: 1px solid #EFE8DF;
+    border-radius: 14px;
+    padding: 28px 28px 18px;
+    color: #444444;
+}
+
+.fe-footer-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr 1fr;
+    gap: 24px;
+}
+
+.fe-footer-brand-name {
+    font-size: 20px;
+    font-weight: 700;
+    color: #222222;
+    margin: 0 0 8px;
+}
+
+.fe-footer-brand-name span {
+    color: #F47721;
+}
+
+.fe-footer-brand-desc {
+    font-size: 12.5px;
+    color: #666666;
+    line-height: 1.6;
+    margin: 0 0 14px;
+    max-width: 280px;
+}
+
+.fe-footer-socials {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fe-footer-social-link {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #FFF2E5;
+    color: #F47721;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.fe-footer-social-link:hover {
+    background: #F47721;
+    color: #FFFFFF;
+    transform: translateY(-2px);
+}
+
+.fe-footer-col h4 {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #222222;
+    margin: 0 0 10px;
+}
+
+.fe-footer-col ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.fe-footer-col a,
+.fe-footer-col button {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #666666;
+    font-size: 12.5px;
+    text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    transition: color 0.15s ease;
+}
+
+.fe-footer-col a:hover,
+.fe-footer-col button:hover {
+    color: #F47721;
+}
+
+.fe-footer-bottom-bar {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid #EFE8DF;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+    color: #777777;
+}
+
+.fe-footer-bottom-links {
+    display: flex;
+    gap: 16px;
+}
+
+.fe-footer-bottom-links a {
+    color: #777777;
+    text-decoration: none;
+}
+
+.fe-footer-bottom-links a:hover {
+    color: #F47721;
+}
+
+/* --- Responsive Breakpoints --- */
+@media (max-width: 1100px) {
+    .fe-restaurants-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .fe-footer-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .fe-section-title {
+        font-size: 17px;
+    }
+
+    .fe-bestseller-card {
+        flex: 0 0 185px;
+    }
+
+    .fe-promo-card {
+        flex: 0 0 245px;
+    }
+
+    .fe-restaurants-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .fe-site-footer {
+        padding: 20px 18px 14px;
+    }
+
+    .fe-footer-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .fe-footer-bottom-bar {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
