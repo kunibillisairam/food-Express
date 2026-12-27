@@ -29,25 +29,11 @@ const CustomerShell = ({
         { id: 'offers', label: 'Offers', icon: FiTag },
         { id: 'wallet', label: 'Wallet', icon: FiCreditCard },
         { id: 'profile', label: 'Profile', icon: FiUser },
-        { id: 'help', label: 'Support', icon: FiHeadphones },
+        { id: 'support', label: 'Support', icon: FiHeadphones },
     ];
 
     const handleNav = (id) => {
         setMobileOpen(false);
-        if (id === 'offers') {
-            setView('offers');
-            return;
-        }
-        if (['favorites', 'wallet', 'help'].includes(id)) {
-            if (!user) {
-                setView('login');
-                return;
-            }
-            // Navigate to Profile with desired sub-tab via sessionStorage
-            sessionStorage.setItem('profileInitialTab', id);
-            setView('profile');
-            return;
-        }
         setView(id);
     };
 

@@ -37,15 +37,7 @@ const Profile = ({ setView }) => {
     const [hasPaidMock, setHasPaidMock] = useState(false); // To simulate actual payment
     const [isLocating, setIsLocating] = useState(false);
     const [isMobileDevice, setIsMobileDevice] = useState(false);
-    const [activeTab, setActiveTab] = useState(() => {
-        const initial = sessionStorage.getItem('profileInitialTab');
-        if (initial) {
-            sessionStorage.removeItem('profileInitialTab');
-            if (initial === 'offers') return 'rewards';
-            return initial;
-        }
-        return 'profile';
-    });
+    const [activeTab, setActiveTab] = useState('profile');
     const [upiError, setUpiError] = useState('');
     const [isPaymentPending, setIsPaymentPending] = useState(false);
     const [paymentReturnedFromApp, setPaymentReturnedFromApp] = useState(false);
@@ -963,33 +955,8 @@ const Profile = ({ setView }) => {
                     {/* LEFT PANEL: Side UI */}
                     {/* SIDEBAR REMOVED AS PER REQUEST */}
 
-                    {/* RIGHT PANEL: Main Content */}
+                    {/* RIGHT PANEL: Main Content (primary navigation lives exclusively in permanent sidebar) */}
                     <div className="profile-main-content px-4">
-                        {/* Navigation Tabs */}
-                        <div className="profile-tabs" style={{ display: 'flex', overflowX: 'auto', gap: '8px', padding: '10px 0', borderBottom: '1px solid #EFE8DF', marginBottom: '20px' }}>
-                            {['profile', 'wallet', 'rewards', 'favorites', 'orders', 'address', 'help'].map(tab => (
-                                <button
-                                    key={tab}
-                                    onClick={() => setActiveTab(tab)}
-                                    className={`profile-tab-btn ${activeTab === tab ? 'active' : ''}`}
-                                    style={{
-                                        padding: '8px 16px',
-                                        background: activeTab === tab ? '#F47721' : 'transparent',
-                                        color: activeTab === tab ? 'white' : '#555555',
-                                        border: 'none',
-                                        borderRadius: '25px',
-                                        fontWeight: '600',
-                                        textTransform: 'capitalize',
-                                        whiteSpace: 'nowrap',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.3s'
-                                    }}
-                                >
-                                    {tab === 'rewards' ? '🏆 Rewards' : tab}
-                                </button>
-                            ))}
-                        </div>
-
                         {/* REWARDS TAB */}
                         {activeTab === 'rewards' && (
                             <div className="rewards-section fade-in">
