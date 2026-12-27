@@ -65,6 +65,32 @@
     line-height: 1.3;
 }
 
+.holo-card .food-rating-time {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 2px 0;
+    line-height: 1.2;
+}
+
+.holo-card .food-rating-star {
+    color: #F47721;
+    font-size: 12.5px;
+    flex-shrink: 0;
+}
+
+.holo-card .food-rating-value {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #222222;
+}
+
+.holo-card .food-delivery-time {
+    font-size: 12px;
+    color: #666666;
+    margin-left: 4px;
+}
+
 .holo-card .food-meta {
     display: flex;
     justify-content: space-between;

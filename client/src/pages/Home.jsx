@@ -275,7 +275,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                                         item={item}
                                         handleAdd={handleAdd}
                                         setCategory={setCategory}
-                                        rating={ratings[item.id] || 0}
+                                        rating={ratings[item.id] || ratings[item._id] || 0}
                                         onOpenDetails={(food) => setView('food-details', food)}
                                     />
                                 ))

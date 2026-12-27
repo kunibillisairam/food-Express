@@ -2,8 +2,20 @@ import React, { useRef, useState, useContext } from 'react';
 import { useCartAnimation } from '../context/CartAnimationContext';
 import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
-import { FaHeart, FaRegHeart } from 'react-icons/fa';
+import { FaHeart, FaRegHeart, FaStar } from 'react-icons/fa';
 import './HolographicCard.css';
+
+const DEFAULT_DELIVERY_TIMES = ['20-30 min', '25-35 min', '30-40 min', '15-25 min'];
+const DEFAULT_RATINGS = [4.6, 4.4, 4.7, 4.5, 4.8, 4.3];
+
+const getStableIndex = (key, length) => {
+    const str = String(key || 'item');
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+        hash = (hash * 31 + str.charCodeAt(i)) % 10000;
+    }
+    return Math.abs(hash) % length;
+};
 
 const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }) => {
     const cardRef = useRef(null);
@@ -15,6 +27,11 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
     const [isHovered, setIsHovered] = useState(false);
 
     const isFavorite = user?.favorites?.includes(item.id);
+    const stableKey = item.id ?? item._id ?? item.name;
+    const displayRating = rating > 0
+        ? Number(rating)
+        : (item.rating > 0 ? Number(item.rating) : DEFAULT_RATINGS[getStableIndex(stableKey, DEFAULT_RATINGS.length)]);
+    const displayTime = item.deliveryTime || item.prepTime || DEFAULT_DELIVERY_TIMES[getStableIndex(stableKey, DEFAULT_DELIVERY_TIMES.length)];
 
     const handleFavoriteClick = async (e) => {
         e.stopPropagation();
@@ -138,16 +155,15 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
                 </div>
                 <div className="food-info">
                     <h2 className="food-title" onClick={() => onOpenDetails ? onOpenDetails(item) : setCategory(item.category)}>{item.name}</h2>
+                    <div className="food-rating-time">
+                        <FaStar className="food-rating-star" aria-hidden="true" />
+                        <span className="food-rating-value">{displayRating.toFixed(1)}</span>
+                        <span className="food-delivery-time">{displayTime}</span>
+                    </div>
                     <div className="food-meta">
                         <span className="food-category">{item.category}</span>
                         <span className="food-price">₹{item.price}</span>
                     </div>
-                    {/* Rating Display */}
-                    {rating > 0 && (
-                        <div style={{ margin: '0.2rem 0', color: '#f1c40f', fontSize: '0.9rem', fontWeight: 'bold', textShadow: '0 0 5px rgba(241, 196, 15, 0.5)' }}>
-                            ⭐ {rating.toFixed(1)} <span style={{ fontSize: '0.7rem', color: '#aaa', fontWeight: 'normal' }}>(Verified)</span>
-                        </div>
-                    )}
                     <button className="add-btn" onClick={(e) => {
                         const rect = imgRef.current.getBoundingClientRect();
                         triggerFly(rect, item.imageUrl || item.image);
