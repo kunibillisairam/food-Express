@@ -55,7 +55,8 @@
     align-items: center;
     gap: 10px;
     flex: 1;
-    min-width: 250px;
+    min-width: 0;
+    width: 100%;
     box-shadow: 0 2px 8px rgba(0,0,0,0.05);
 }
 

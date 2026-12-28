@@ -377,8 +377,8 @@
 
 .scan-container {
     position: relative;
-    width: 400px;
-    height: 400px;
+    width: min(400px, 85vw);
+    height: min(400px, 85vw);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -685,7 +685,7 @@
     flex-direction: column;
     gap: 0.5rem;
     flex: 1;
-    min-width: 200px;
+    min-width: 140px;
 }
 
 .search-group label {

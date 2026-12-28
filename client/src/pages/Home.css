@@ -730,34 +730,151 @@
 }
 
 @media (max-width: 640px) {
+    .fe-home-section {
+        margin: 18px 0 0;
+    }
+
+    .fe-section-header {
+        margin-bottom: 10px;
+    }
+
     .fe-section-title {
-        font-size: 17px;
+        font-size: 16px;
     }
 
     .fe-bestseller-card {
-        flex: 0 0 185px;
+        flex: 0 0 160px;
     }
 
     .fe-promo-card {
-        flex: 0 0 245px;
+        flex: 0 0 calc(85% - 6px);
+        padding: 13px 14px;
     }
 
+    .fe-reorder-card {
+        flex: 0 0 220px;
+    }
+
+    /* Top Kitchens: 2 compact cards per row on mobile */
     .fe-restaurants-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
     }
 
+    .fe-restaurant-img-wrap {
+        aspect-ratio: 16 / 9;
+    }
+
+    .fe-restaurant-offer-overlay {
+        font-size: 10px;
+        padding: 14px 7px 5px;
+    }
+
+    .fe-restaurant-body {
+        padding: 8px 9px 10px;
+        gap: 2px;
+    }
+
+    .fe-restaurant-name {
+        font-size: 13px;
+    }
+
+    .fe-restaurant-meta {
+        font-size: 11px;
+        gap: 4px;
+    }
+
+    .fe-restaurant-cuisine {
+        font-size: 10.5px;
+    }
+
+    .fe-restaurant-location {
+        font-size: 10px;
+    }
+
+    /* Compact Footer on mobile & tablet */
     .fe-site-footer {
-        padding: 20px 18px 14px;
+        margin-top: 20px;
+        padding: 16px 14px 12px;
     }
 
     .fe-footer-grid {
-        grid-template-columns: 1fr;
-        gap: 18px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 12px;
+    }
+
+    .fe-footer-grid > div:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .fe-footer-brand-name {
+        font-size: 17px;
+        margin-bottom: 4px;
+    }
+
+    .fe-footer-brand-desc {
+        font-size: 11.5px;
+        line-height: 1.4;
+        margin-bottom: 8px;
+        max-width: 100%;
+    }
+
+    .fe-footer-socials {
+        gap: 8px;
+    }
+
+    .fe-footer-social-link {
+        width: 30px;
+        height: 30px;
+        font-size: 13px;
+    }
+
+    .fe-footer-col h4 {
+        font-size: 12.5px;
+        margin-bottom: 6px;
+    }
+
+    .fe-footer-col ul {
+        gap: 5px;
+    }
+
+    .fe-footer-col a,
+    .fe-footer-col button {
+        font-size: 11.5px;
     }
 
     .fe-footer-bottom-bar {
-        flex-direction: column;
-        align-items: flex-start;
+        margin-top: 14px;
+        padding-top: 10px;
+        font-size: 11px;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .fe-footer-bottom-links {
+        gap: 10px;
+    }
+}
+
+@media (max-width: 767px) and (min-width: 641px) {
+    .fe-restaurants-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .fe-site-footer {
+        padding: 18px 16px 14px;
+    }
+
+    .fe-footer-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .fe-footer-grid > div:first-child {
+        grid-column: 1 / -1;
     }
 }
 
@@ -927,11 +1044,13 @@
 .fe-cat-pills {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     overflow-x: auto;
-    padding: 2px 2px 6px;
+    padding: 2px 16px 6px 2px;
     scrollbar-width: none;
     -ms-overflow-style: none;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
 }
 
 .fe-cat-pills::-webkit-scrollbar {
@@ -1156,15 +1275,37 @@
 
     .fe-popular-dish-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
+        gap: 10px;
+    }
+
+    .fe-popular-dish-card {
+        padding: 8px;
+        border-radius: 12px;
+    }
+
+    .fe-popular-dish-photo {
+        margin-bottom: 7px;
+        border-radius: 9px;
     }
 
     .fe-popular-dish-name {
+        font-size: 12.5px;
+        margin-bottom: 6px;
+    }
+
+    .fe-popular-dish-price {
         font-size: 13px;
+    }
+
+    .fe-plus-btn {
+        width: 30px;
+        height: 30px;
+        font-size: 18px;
+        border-radius: 8px;
     }
 
     .food-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 12px !important;
+        gap: 10px !important;
     }
 }

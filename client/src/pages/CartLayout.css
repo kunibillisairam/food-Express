@@ -81,6 +81,9 @@
     grid-template-columns: 65% 1fr;
     gap: 16px;
     align-items: start;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .fe-cart-card,
@@ -90,6 +93,9 @@
     border-radius: 10px;
     padding: 16px;
     box-shadow: 0 2px 8px rgba(40, 30, 20, 0.04);
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .fe-cart-row {
@@ -201,10 +207,13 @@
 .fe-promo-row {
     display: flex;
     gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .fe-promo-row input {
     flex: 1;
+    min-width: 0;
     height: 36px;
     border: 1px solid #E8E2DA;
     border-radius: 7px;
@@ -213,6 +222,7 @@
     color: #222222;
     font-family: inherit;
     outline: none;
+    box-sizing: border-box;
 }
 
 .fe-promo-row input:focus {
@@ -221,7 +231,7 @@
 
 .fe-promo-row button {
     height: 36px;
-    padding: 0 18px;
+    padding: 0 16px;
     border: none;
     border-radius: 7px;
     background: #F47721;
@@ -229,6 +239,7 @@
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .fe-promo-applied {
@@ -460,8 +471,90 @@
     }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
+    .fe-cart-card,
+    .fe-summary-card {
+        padding: 12px;
+    }
+
+    .fe-cart-row {
+        flex-wrap: wrap;
+        gap: 8px 10px;
+        padding: 10px 0;
+    }
+
+    .fe-cart-thumb {
+        width: 46px;
+        height: 46px;
+    }
+
+    .fe-cart-meta {
+        flex: 1 1 calc(100% - 60px);
+    }
+
+    .fe-cart-qty {
+        margin-left: 56px;
+        height: 30px;
+    }
+
+    .fe-cart-price {
+        min-width: 0;
+        flex: 1;
+        text-align: right;
+        font-size: 13px;
+    }
+
+    .fe-cart-remove {
+        padding: 4px 2px;
+    }
+
+    .fe-recs-section {
+        margin-top: 16px;
+    }
+
+    .fe-recs-header {
+        flex-direction: column;
+        gap: 2px;
+        margin-bottom: 8px;
+    }
+
+    .fe-recs-header h2 {
+        font-size: 15px;
+    }
+
+    .fe-recs-header span {
+        font-size: 11px;
+    }
+
     .fe-recs-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .fe-rec-card img {
+        height: 76px;
+    }
+
+    .fe-rec-body {
+        padding: 8px;
+        gap: 4px;
+    }
+
+    .fe-rec-badge {
+        font-size: 9px;
+        padding: 1px 6px;
+    }
+
+    .fe-rec-title {
+        font-size: 12px;
+    }
+
+    .fe-rec-price {
+        font-size: 12.5px;
+    }
+
+    .fe-rec-add-btn {
+        padding: 3px 8px;
+        font-size: 11px;
     }
 }

@@ -148,8 +148,8 @@
 }
 
 .kpi-card {
-    min-width: 160px;
-    padding: 20px;
+    min-width: 130px;
+    padding: 16px;
     scroll-snap-align: center;
     display: flex;
     flex-direction: column;

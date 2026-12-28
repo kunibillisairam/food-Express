@@ -306,6 +306,42 @@ const Payment = ({ setView }) => {
         );
     }
 
+    if (cart.length === 0 && !loading) {
+        return (
+            <div className="page-container fade-in" style={{ textAlign: 'center', padding: '3rem 1.25rem' }}>
+                <div style={{
+                    maxWidth: '420px',
+                    margin: '0 auto',
+                    background: '#FFFFFF',
+                    border: '1px solid #EFE8DF',
+                    borderRadius: '14px',
+                    padding: '28px 20px'
+                }}>
+                    <h2 style={{ margin: '0 0 8px', color: '#222222', fontSize: '19px' }}>Your cart is empty</h2>
+                    <p style={{ margin: '0 0 18px', color: '#777777', fontSize: '13px' }}>
+                        Add items to your cart before proceeding to payment.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => setView('home')}
+                        style={{
+                            background: '#F47721',
+                            color: '#FFFFFF',
+                            border: 'none',
+                            borderRadius: '8px',
+                            padding: '10px 22px',
+                            fontWeight: 600,
+                            fontSize: '13.5px',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        Browse Menu
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <>
             <AnimatePresence>

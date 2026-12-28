@@ -130,10 +130,9 @@ const Profile = ({ setView }) => {
                         <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: '#222222' }}>
                             {user.username}
                         </h1>
-                        <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>
-                            {user.phone ? `+91 ${user.phone}` : ''}
-                            {user.phone && user.email ? ' • ' : ''}
-                            {user.email || ''}
+                        <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px', display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
+                            {user.phone && <span style={{ whiteSpace: 'nowrap' }}>+91 {user.phone}</span>}
+                            {user.email && <span style={{ wordBreak: 'break-all' }}>{user.email}</span>}
                         </div>
                     </div>
                 </div>

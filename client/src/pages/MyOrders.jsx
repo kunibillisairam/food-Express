@@ -201,47 +201,47 @@ const MyOrders = ({ setView }) => {
                             </span>
                             <div style={{ marginTop: '0.5rem', fontWeight: 'bold', fontSize: '1.2rem' }}>₹{order.totalAmount}</div>
                         </div>
+                    </div>
 
-                        {(order.status !== 'Cancelled' && order.status !== 'Delivered') && (
-                            <div style={{ marginTop: '1.5rem', display: 'flex', gap: '1rem', justifyContent: 'flex-end', borderTop: '1px dashed #eee', paddingTop: '1rem' }}>
+                    {(order.status !== 'Cancelled' && order.status !== 'Delivered') && (
+                        <div style={{ margin: '0.75rem 0 1rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'flex-end', borderTop: '1px dashed #eee', paddingTop: '0.75rem' }}>
+                            <button
+                                onClick={() => setView('quantum-tracker', order._id)}
+                                style={{
+                                    background: 'linear-gradient(45deg, #00f260, #0575e6)',
+                                    color: 'white',
+                                    border: 'none',
+                                    padding: '0.55rem 1rem',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer',
+                                    fontWeight: 'bold',
+                                    fontSize: '0.85rem'
+                                }}>
+                                🚀 Track
+                            </button>
+
+                            {order.status === 'Pending' && (
                                 <button
-                                    onClick={() => setView('quantum-tracker', order._id)}
+                                    onClick={() => handleCancel(order._id, order.totalAmount)}
+                                    disabled={cancellingId === order._id}
                                     style={{
-                                        background: 'linear-gradient(45deg, #00f260, #0575e6)',
+                                        background: cancellingId === order._id ? '#7f8c8d' : '#ff4757',
                                         color: 'white',
                                         border: 'none',
-                                        padding: '0.6rem 1.2rem',
+                                        padding: '0.55rem 1rem',
                                         borderRadius: '8px',
-                                        cursor: 'pointer',
+                                        cursor: cancellingId === order._id ? 'not-allowed' : 'pointer',
                                         fontWeight: 'bold',
-                                        fontSize: '0.9rem'
+                                        fontSize: '0.85rem',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '5px'
                                     }}>
-                                    🚀 Track
+                                    {cancellingId === order._id ? 'Cancelling...' : 'Cancel Order'}
                                 </button>
-
-                                {order.status === 'Pending' && (
-                                    <button
-                                        onClick={() => handleCancel(order._id, order.totalAmount)}
-                                        disabled={cancellingId === order._id}
-                                        style={{
-                                            background: cancellingId === order._id ? '#7f8c8d' : '#ff4757',
-                                            color: 'white',
-                                            border: 'none',
-                                            padding: '0.6rem 1.2rem',
-                                            borderRadius: '8px',
-                                            cursor: cancellingId === order._id ? 'not-allowed' : 'pointer',
-                                            fontWeight: 'bold',
-                                            fontSize: '0.9rem',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '5px'
-                                        }}>
-                                        {cancellingId === order._id ? 'Cancelling...' : 'Cancel Order'}
-                                    </button>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                            )}
+                        </div>
+                    )}
 
                     <div className="order-items-grid">
                         {order.items.map((item, idx) => (

@@ -271,6 +271,9 @@ body {
 }
 
 @media (max-width: 768px) {
+  .explore-section {
+    padding: 4px 0 !important;
+  }
   .fe-hero-inner {
     flex-direction: column;
     min-height: auto;
@@ -288,13 +291,17 @@ body {
   }
   .food-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 12px !important;
+    gap: 10px !important;
   }
 }
 
 @media (max-width: 480px) {
+  .explore-section {
+    padding: 2px 0 !important;
+  }
   .food-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
   }
 }
 

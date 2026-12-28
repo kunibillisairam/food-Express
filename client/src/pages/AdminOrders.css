@@ -129,7 +129,8 @@
 
 .top-bar-search {
     position: relative;
-    width: 350px;
+    width: 100%;
+    max-width: 350px;
 }
 
 .top-search-input {
