@@ -34,9 +34,9 @@ const AppDownloadSection = () => {
         <section className="app-promo-section">
             <div className="app-promo-container">
                 <motion.div
-                    initial={{ opacity: 0, y: 30 }}
+                    initial={{ opacity: 1, y: 0 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.8 }}
+                    transition={{ duration: 0.25 }}
                     className="app-promo-content"
                 >
                     <div className="app-promo-text">

@@ -1,10 +1,13 @@
 .company-page {
     width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
     min-height: 100vh;
     color: #333;
     background: white;
     padding-bottom: 4rem;
     font-family: 'Inter', sans-serif;
+    box-sizing: border-box;
     animation: fadeIn 0.8s ease-out;
 }
 
@@ -64,9 +67,11 @@
 }
 
 .hero-subtitle {
-    font-size: 1.5rem;
-    font-weight: 300;
-    opacity: 0.9;
+    font-size: 1.35rem;
+    font-weight: 400;
+    color: #FFFFFF;
+    opacity: 0.96;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 /* Sections */
@@ -103,15 +108,20 @@
 /* Story Grid */
 .story-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 4rem;
     align-items: center;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .story-text {
     font-size: 1.1rem;
     line-height: 1.8;
     color: #636e72;
+    min-width: 0;
+    width: 100%;
+    overflow-wrap: break-word;
 }
 
 .story-text p {
@@ -242,17 +252,94 @@
 
 /* Responsive */
 @media (max-width: 768px) {
+    .company-hero {
+        height: auto;
+        min-height: 220px;
+        padding: 2rem 1rem;
+        border-bottom-left-radius: 26px;
+        border-bottom-right-radius: 26px;
+    }
+
+    .hero-content {
+        padding: 0.5rem;
+        max-width: 100%;
+    }
+
     .hero-title {
-        font-size: 2.5rem;
+        font-size: 2rem;
+        margin-bottom: 0.6rem;
+    }
+
+    .hero-subtitle {
+        font-size: 0.98rem;
+        line-height: 1.45;
+    }
+
+    .company-section {
+        margin: 2rem auto;
+        padding: 0 0.85rem;
+        box-sizing: border-box;
+    }
+
+    .section-header {
+        margin-bottom: 1.5rem;
+    }
+
+    .section-title {
+        font-size: 1.7rem;
     }
 
     .story-grid {
-        grid-template-columns: 1fr;
-        gap: 2rem;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.5rem;
+    }
+
+    .story-text {
+        font-size: 0.95rem;
+        line-height: 1.6;
+    }
+
+    .story-stats {
+        gap: 1rem;
+        margin-top: 1.25rem;
+        flex-wrap: wrap;
+        justify-content: space-around;
+    }
+
+    .stat-number {
+        font-size: 1.8rem;
+    }
+
+    .stat-label {
+        font-size: 0.78rem;
+        color: #636e72;
     }
 
     .story-img-wrapper {
         transform: rotate(0);
+        margin-top: 0;
+        max-width: 100%;
+    }
+
+    .values-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    .value-card {
+        padding: 1.25rem;
+    }
+
+    .contact-strip {
+        padding: 2rem 1rem;
         margin-top: 2rem;
+    }
+
+    .contact-info {
+        gap: 1rem;
+    }
+
+    .contact-item {
+        font-size: 0.95rem;
     }
 }

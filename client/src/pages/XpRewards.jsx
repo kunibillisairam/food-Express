@@ -226,7 +226,7 @@ const XpRewards = ({ setView }) => {
                             />
                         </div>
 
-                        <div style={{ flex: '0 0 auto', padding: '10px 16px', background: '#FFF2E5', border: '1px solid #F4C7A1', borderRadius: '10px', textAlign: 'center', minWidth: '130px' }}>
+                        <div style={{ flex: '1 1 130px', padding: '10px 16px', background: '#FFF2E5', border: '1px solid #F4C7A1', borderRadius: '10px', textAlign: 'center', minWidth: '120px' }}>
                             <div style={{ fontSize: '11px', color: '#9a3412', fontWeight: 600 }}>You Receive</div>
                             <div style={{ fontSize: '20px', fontWeight: 800, color: '#F47721' }}>₹{parsedInput >= MIN_REDEEM_XP ? rupeePreview : 0}</div>
                         </div>
@@ -236,6 +236,8 @@ const XpRewards = ({ setView }) => {
                             className="fe-primary-btn"
                             disabled={!canConvert}
                             style={{
+                                flex: '1 1 180px',
+                                justifyContent: 'center',
                                 height: '44px',
                                 padding: '0 20px',
                                 opacity: canConvert ? 1 : 0.55,

@@ -776,16 +776,16 @@
     }
 
     .fe-restaurant-name {
-        font-size: 13px;
+        font-size: 12px;
     }
 
     .fe-restaurant-meta {
-        font-size: 11px;
+        font-size: 10.5px;
         gap: 4px;
     }
 
     .fe-restaurant-cuisine {
-        font-size: 10.5px;
+        font-size: 10px;
     }
 
     .fe-restaurant-location {
