@@ -1981,7 +1981,7 @@ body {
 }
 
 .btn-tagline {
-  font-size: 0.55rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   display: block;
@@ -2052,7 +2052,10 @@ body {
 }
 
 .floating-logo {
-  width: 40px;
+  width: 48px;
+  height: 48px;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
   animation: float 4s ease-in-out infinite;
 }
 
@@ -2171,7 +2174,7 @@ body {
   }
 
   .btn-tagline {
-    font-size: 0.48rem !important;
+    font-size: 0.75rem !important;
   }
 
   .btn-main-text {

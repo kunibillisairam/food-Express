@@ -125,9 +125,11 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
     const [visibleCount, setVisibleCount] = useState(8);
     const sentinelRef = useRef(null);
 
-    // Dynamic Menu Data
+    // Dynamic Menu Data (pre-seeded so category pills render immediately with zero CLS)
     const [foodItems, setFoodItems] = useState([]);
-    const [derivedCategories, setDerivedCategories] = useState(["All"]);
+    const [derivedCategories, setDerivedCategories] = useState([
+        "All", "Biryani", "Burger", "Dessert", "Kebab", "Mushroom", "Noodles", "Pizza", "Rice", "Starters"
+    ]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
