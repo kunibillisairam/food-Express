@@ -1,6 +1,6 @@
-import React, { useContext, useMemo, useState } from 'react';
+import React, { useContext, useMemo, useState, useEffect } from 'react';
 import { AuthContext } from '../context/AuthContext';
-import { FiAward, FiArrowRight, FiZap, FiCreditCard, FiTrendingUp, FiTrendingDown } from 'react-icons/fi';
+import { FiAward, FiArrowRight, FiZap, FiCreditCard, FiTrendingUp, FiTrendingDown, FiChevronDown, FiChevronUp, FiShoppingBag } from 'react-icons/fi';
 import axios from 'axios';
 import API_BASE_URL from '../config';
 import { toast } from 'react-hot-toast';
@@ -26,8 +26,50 @@ const XpRewards = ({ setView }) => {
         maxConvertible >= MIN_REDEEM_XP ? String(Math.min(MIN_REDEEM_XP, maxConvertible)) : String(MIN_REDEEM_XP)
     );
     const [converting, setConverting] = useState(false);
+    const [orders, setOrders] = useState([]);
+    const [expandedKey, setExpandedKey] = useState(null);
 
     const xpHistory = useMemo(() => buildXpHistoryList(user), [user]);
+
+    // Fetch user's real orders so clicking an XP history item shows why & which order credited it
+    useEffect(() => {
+        if (!user?.username) return;
+        axios.get(`${API_BASE_URL}/api/orders/user/${encodeURIComponent(user.username)}`)
+            .then(res => setOrders(Array.isArray(res.data) ? res.data : []))
+            .catch(() => setOrders([]));
+    }, [user?.username]);
+
+    // Match an XP history row to its corresponding Order (by orderId or closest timestamp + earnedXp)
+    const findRelatedOrder = (item) => {
+        if (!Array.isArray(orders) || orders.length === 0) return null;
+
+        // 1. Direct orderId match inside description (e.g. "#123456")
+        const idMatch = (item.description || '').match(/#?(\d{5,})/);
+        if (idMatch) {
+            const byId = orders.find(o => String(o.orderId || '') === idMatch[1]);
+            if (byId) return byId;
+        }
+
+        // 2. For earned XP rows, match closest order timestamp within 15 minutes (preferring same earnedXp)
+        if (item.date && (item.type === 'Earned' || /order/i.test(item.description || ''))) {
+            const txTime = new Date(item.date).getTime();
+            const candidates = orders
+                .map(o => {
+                    const orderTime = new Date(o.createdAt).getTime();
+                    const diffMs = Math.abs(txTime - orderTime);
+                    return { order: o, diffMs, xpMatch: Number(o.earnedXp) === Number(item.xp) };
+                })
+                .filter(c => Number.isFinite(c.diffMs) && c.diffMs <= 15 * 60 * 1000)
+                .sort((a, b) => {
+                    if (a.xpMatch !== b.xpMatch) return a.xpMatch ? -1 : 1;
+                    return a.diffMs - b.diffMs;
+                });
+
+            if (candidates.length > 0) return candidates[0].order;
+        }
+
+        return null;
+    };
 
     if (!user) {
         return (
@@ -246,40 +288,149 @@ const XpRewards = ({ setView }) => {
                     </div>
                 ) : (
                     xpHistory.map((item, idx) => {
+                        const rowKey = item.id || idx;
                         const isDeduction = item.type === 'Redeemed' || item.type === 'Deducted';
+                        const isExpanded = expandedKey === rowKey;
+                        const relatedOrder = isExpanded ? findRelatedOrder(item) : null;
+                        const reasonText = isDeduction
+                            ? (/convert/i.test(item.description || '')
+                                ? `Converted ${item.xp} XP into ₹${item.xp / XP_PER_RUPEE} wallet cash (rate: 10 XP = ₹1).`
+                                : `Used ${item.xp} XP as a discount or adjustment on your account.`)
+                            : `Credited for placing an eligible FoodExpress order (orders ≥ ₹100 earn 10 XP base + 5 XP per extra ₹50).`;
+
                         return (
-                            <div key={item.id || idx} className="fe-txn-row">
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                    <div
-                                        style={{
-                                            width: '34px',
-                                            height: '34px',
-                                            borderRadius: '10px',
-                                            background: isDeduction ? '#fef2f2' : '#eef2ff',
-                                            color: isDeduction ? '#dc2626' : '#4f46e5',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            flexShrink: 0,
-                                        }}
-                                    >
-                                        {isDeduction ? <FiTrendingDown size={16} /> : <FiTrendingUp size={16} />}
-                                    </div>
-                                    <div>
-                                        <div className="fe-txn-desc">{item.description}</div>
-                                        <div className="txn-date" style={{ fontSize: '12px', color: '#888' }}>
-                                            {item.date ? item.date.toLocaleString() : '—'}
+                            <div
+                                key={rowKey}
+                                style={{
+                                    borderBottom: '1px solid #F2ECE4',
+                                    transition: 'background-color 0.15s',
+                                }}
+                            >
+                                <div
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => setExpandedKey(isExpanded ? null : rowKey)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            setExpandedKey(isExpanded ? null : rowKey);
+                                        }
+                                    }}
+                                    className="fe-txn-row"
+                                    style={{
+                                        borderBottom: 'none',
+                                        cursor: 'pointer',
+                                        padding: '12px 6px',
+                                        borderRadius: '8px',
+                                        background: isExpanded ? '#FFF9F2' : 'transparent',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                        <div
+                                            style={{
+                                                width: '34px',
+                                                height: '34px',
+                                                borderRadius: '10px',
+                                                background: isDeduction ? '#fef2f2' : '#eef2ff',
+                                                color: isDeduction ? '#dc2626' : '#4f46e5',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                flexShrink: 0,
+                                            }}
+                                        >
+                                            {isDeduction ? <FiTrendingDown size={16} /> : <FiTrendingUp size={16} />}
+                                        </div>
+                                        <div>
+                                            <div className="fe-txn-desc" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <span>{item.description}</span>
+                                                {isExpanded
+                                                    ? <FiChevronUp size={14} color="#F47721" />
+                                                    : <FiChevronDown size={14} color="#999999" />}
+                                            </div>
+                                            <div className="txn-date" style={{ fontSize: '12px', color: '#888' }}>
+                                                {item.date ? item.date.toLocaleString() : '—'} • Click for details
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                                <div style={{ textAlign: 'right' }}>
-                                    <div className={`fe-txn-amount ${isDeduction ? 'debit' : 'credit'}`}>
-                                        {isDeduction ? '-' : '+'} {item.xp} XP
+                                    <div style={{ textAlign: 'right' }}>
+                                        <div className={`fe-txn-amount ${isDeduction ? 'debit' : 'credit'}`}>
+                                            {isDeduction ? '-' : '+'} {item.xp} XP
+                                        </div>
+                                        <span className={`fe-txn-badge ${isDeduction ? 'debit' : 'credit'}`}>
+                                            {item.type.toUpperCase()}
+                                        </span>
                                     </div>
-                                    <span className={`fe-txn-badge ${isDeduction ? 'debit' : 'credit'}`}>
-                                        {item.type.toUpperCase()}
-                                    </span>
                                 </div>
+
+                                {isExpanded && (
+                                    <div
+                                        style={{
+                                            margin: '0 6px 12px 44px',
+                                            padding: '12px 14px',
+                                            background: '#FFF9F2',
+                                            border: '1px solid #EFE8DF',
+                                            borderRadius: '10px',
+                                            fontSize: '12.5px',
+                                            color: '#444444',
+                                        }}
+                                    >
+                                        <div style={{ marginBottom: relatedOrder ? '10px' : '0' }}>
+                                            <strong style={{ color: '#222222' }}>Reason: </strong>
+                                            <span>{reasonText}</span>
+                                        </div>
+
+                                        {relatedOrder ? (
+                                            <div style={{ borderTop: '1px dashed #E6D8C8', paddingTop: '10px' }}>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '8px', marginBottom: '6px' }}>
+                                                    <span style={{ fontWeight: 700, color: '#222222', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                        <FiShoppingBag color="#F47721" size={13} />
+                                                        Order #{relatedOrder.orderId || String(relatedOrder._id || '').slice(-6)}
+                                                    </span>
+                                                    <span style={{ fontSize: '11px', fontWeight: 700, color: relatedOrder.status === 'Delivered' ? '#299B55' : relatedOrder.status === 'Cancelled' ? '#D94B4B' : '#F47721' }}>
+                                                        {relatedOrder.status || 'Placed'}
+                                                    </span>
+                                                </div>
+                                                <div style={{ color: '#555555', marginBottom: '6px' }}>
+                                                    <strong>Items: </strong>
+                                                    {Array.isArray(relatedOrder.items) && relatedOrder.items.length > 0
+                                                        ? relatedOrder.items.map(i => `${i.name} ×${i.quantity || 1}`).join(', ')
+                                                        : '—'}
+                                                </div>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                                    <span>
+                                                        <strong>Order Total: </strong>₹{relatedOrder.totalAmount} •{' '}
+                                                        <span style={{ color: '#777777' }}>
+                                                            {relatedOrder.createdAt ? new Date(relatedOrder.createdAt).toLocaleString() : '—'}
+                                                        </span>
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setView('my-orders');
+                                                        }}
+                                                        style={{
+                                                            background: 'none',
+                                                            border: 'none',
+                                                            color: '#F47721',
+                                                            fontSize: '12px',
+                                                            fontWeight: 700,
+                                                            cursor: 'pointer',
+                                                            padding: 0,
+                                                        }}
+                                                    >
+                                                        View in Orders →
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ) : !isDeduction ? (
+                                            <div style={{ marginTop: '6px', color: '#777777', fontSize: '12px' }}>
+                                                No exact matching order was linked to this older credit entry.
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                )}
                             </div>
                         );
                     })
