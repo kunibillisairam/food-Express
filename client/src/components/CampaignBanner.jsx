@@ -19,7 +19,7 @@ export default function CampaignBanner() {
             setLoading(false);
         } catch (error) {
             console.error('Error fetching campaigns:', error);
-            setCampaigns([]); // Ensure it's always an array
+            setCampaigns([]);
             setLoading(false);
         }
     };
@@ -28,52 +28,39 @@ export default function CampaignBanner() {
         if (campaigns.length > 1) {
             const interval = setInterval(() => {
                 setCurrentIndex((prev) => (prev + 1) % campaigns.length);
-            }, 5000); // Auto-rotate every 5 seconds
+            }, 5000);
             return () => clearInterval(interval);
         }
     }, [campaigns.length]);
 
-    if (loading || campaigns.length === 0) {
-        return null;
-    }
-
-    const currentCampaign = campaigns[currentIndex];
+    const currentCampaign = (!loading && campaigns.length > 0)
+        ? campaigns[currentIndex]
+        : {
+            _id: 'default-healthy',
+            title: 'Healthy food',
+            description: 'Salads and healthy meals',
+            discountPercentage: 20,
+        };
 
     return (
-        <div className="campaign-banner-wrapper">
+        <div className="fe-green-banner-wrap">
             <AnimatePresence mode="wait">
                 <motion.div
                     key={currentCampaign._id}
-                    className="campaign-banner"
-                    initial={{ opacity: 0, y: -20 }}
+                    className="fe-green-banner"
+                    initial={{ opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 20 }}
-                    transition={{ duration: 0.5 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    transition={{ duration: 0.25 }}
                 >
-                    <div className="campaign-content">
-                        <span className="campaign-emoji">{currentCampaign.emoji}</span>
-                        <div className="campaign-text">
-                            <h3 className="campaign-title">{currentCampaign.title}</h3>
-                            <p className="campaign-description">{currentCampaign.description}</p>
-                        </div>
-                        {currentCampaign.discountPercentage > 0 && (
-                            <div className="campaign-badge">
-                                {currentCampaign.discountPercentage}% OFF
-                            </div>
-                        )}
+                    <div className="fe-green-banner-text">
+                        <h3 className="fe-green-banner-title">{currentCampaign.title}</h3>
+                        <p className="fe-green-banner-desc">{currentCampaign.description}</p>
                     </div>
-
-                    {campaigns.length > 1 && (
-                        <div className="campaign-dots">
-                            {campaigns.map((_, index) => (
-                                <button
-                                    key={index}
-                                    className={`campaign-dot ${index === currentIndex ? 'active' : ''}`}
-                                    onClick={() => setCurrentIndex(index)}
-                                    aria-label={`Go to campaign ${index + 1}`}
-                                />
-                            ))}
-                        </div>
+                    {currentCampaign.discountPercentage > 0 && (
+                        <span className="fe-green-banner-pill">
+                            {currentCampaign.discountPercentage}% off
+                        </span>
                     )}
                 </motion.div>
             </AnimatePresence>

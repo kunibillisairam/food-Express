@@ -426,106 +426,83 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     />
                 </div>
 
-                {/* Top Categories (Existing Section Preserved) */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                    <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#222222', margin: 0 }}>Top Categories</h2>
-                    {activeCategory !== 'All' && (
-                        <button
-                            type="button"
-                            onClick={() => { setCategory('All'); setSearchTerm(''); setRecFilter('all'); }}
-                            style={{ background: 'none', border: 'none', color: '#F47721', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
-                        >
-                            View all →
-                        </button>
-                    )}
+                {/* Top Categories — Clean Pill Chips matching mockup */}
+                <div className="fe-section-header" style={{ marginTop: '4px', marginBottom: '10px', alignItems: 'center' }}>
+                    <h2 className="fe-section-title">Top categories</h2>
+                    <button
+                        type="button"
+                        className="fe-section-action"
+                        onClick={() => { setCategory('All'); setSearchTerm(''); setRecFilter('all'); }}
+                    >
+                        See all
+                    </button>
                 </div>
 
-                <div className="fe-categories-grid">
+                <div className="fe-cat-pills" role="tablist" aria-label="Food categories">
                     {derivedCategories.map(cat => (
                         <button
                             key={cat}
                             type="button"
-                            className={`fe-cat-card ${activeCategory === cat ? 'active' : ''}`}
+                            role="tab"
+                            aria-selected={activeCategory === cat}
+                            className={`fe-cat-pill ${activeCategory === cat ? 'active' : ''}`}
                             onClick={() => {
                                 setCategory(cat);
                                 setSearchTerm('');
                             }}
                         >
-                            <div className="fe-cat-img-box">
-                                <img
-                                    src={getCategoryImage(cat)}
-                                    alt={cat}
-                                    width="64"
-                                    height="64"
-                                    loading="eager"
-                                    decoding="async"
-                                    onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/hero_food.png'; }}
-                                />
-                            </div>
-                            <span className="fe-cat-label">{cat}</span>
+                            {cat}
                         </button>
                     ))}
                 </div>
 
-                {/* 1. Today's Bestsellers */}
+                {/* 1. Popular Near You — Clean 2-col Mobile / 3-col Tablet / 4-col Laptop Dish Cards */}
                 {showDiscoverySections && bestsellerItems.length > 0 && (
-                    <section className="fe-home-section" aria-label="Today's Bestsellers">
-                        <div className="fe-section-header">
-                            <div className="fe-section-title-group">
-                                <h2 className="fe-section-title">Today&apos;s Bestsellers</h2>
-                                <p className="fe-section-subtitle">Most loved dishes ordered right now</p>
-                            </div>
+                    <section className="fe-home-section" aria-label="Popular near you">
+                        <div className="fe-section-header" style={{ alignItems: 'center' }}>
+                            <h2 className="fe-section-title">Popular near you</h2>
+                            <button
+                                type="button"
+                                className="fe-section-action"
+                                onClick={() => {
+                                    const el = document.getElementById('recommended-section');
+                                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }}
+                            >
+                                See all
+                            </button>
                         </div>
 
-                        <div className="fe-hscroll">
-                            {bestsellerItems.map((item) => {
-                                const veg = isVegItem(item);
-                                const badgeText = item.offer || item.offerTag?.text || 'Bestseller';
-                                return (
-                                    <article
-                                        key={`best-${item.id ?? item._id}`}
-                                        className="fe-bestseller-card"
-                                        onClick={() => setView('food-details', item)}
-                                    >
-                                        <div className="fe-bestseller-img-wrap">
-                                            <img
-                                                src={item.imageUrl || item.image || '/images/veg_pizza.png'}
-                                                alt={item.name}
-                                                loading="lazy"
-                                                decoding="async"
-                                                onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/veg_pizza.png'; }}
-                                            />
-                                            <span className="fe-bestseller-badge">{badgeText}</span>
-                                        </div>
-                                        <div className="fe-bestseller-body">
-                                            <div className="fe-bestseller-title-row">
-                                                <span
-                                                    className={`fe-diet-dot ${veg ? '' : 'nonveg'}`}
-                                                    title={veg ? 'Vegetarian' : 'Non-Vegetarian'}
-                                                />
-                                                <h3 className="fe-bestseller-name">{item.name}</h3>
-                                            </div>
-                                            <div className="fe-card-rating-row">
-                                                <FaStar className="fe-card-star" aria-hidden="true" />
-                                                <span className="fe-card-rating-val">{getItemRating(item).toFixed(1)}</span>
-                                                <span className="fe-card-time">
-                                                    <FiClock aria-hidden="true" /> {getItemTime(item)}
-                                                </span>
-                                            </div>
-                                            <div className="fe-bestseller-footer">
-                                                <span className="fe-bestseller-price">₹{item.price}</span>
-                                                <button
-                                                    type="button"
-                                                    className="fe-mini-add-btn"
-                                                    onClick={(e) => handleQuickAdd(e, item)}
-                                                >
-                                                    ADD +
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </article>
-                                );
-                            })}
+                        <div className="fe-popular-dish-grid">
+                            {bestsellerItems.slice(0, 8).map((item) => (
+                                <article
+                                    key={`best-${item.id ?? item._id}`}
+                                    className="fe-popular-dish-card"
+                                    onClick={() => setView('food-details', item)}
+                                >
+                                    <div className="fe-popular-dish-photo">
+                                        <img
+                                            src={item.imageUrl || item.image || '/images/veg_pizza.png'}
+                                            alt={item.name}
+                                            loading="eager"
+                                            decoding="async"
+                                            onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/veg_pizza.png'; }}
+                                        />
+                                    </div>
+                                    <h3 className="fe-popular-dish-name">{item.name}</h3>
+                                    <div className="fe-popular-dish-foot">
+                                        <span className="fe-popular-dish-price">₹{item.price}</span>
+                                        <button
+                                            type="button"
+                                            className="fe-plus-btn"
+                                            aria-label={`Add ${item.name} to cart`}
+                                            onClick={(e) => handleQuickAdd(e, item)}
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </article>
+                            ))}
                         </div>
                     </section>
                 )}
@@ -720,7 +697,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     <section className="fe-home-section" aria-label="Popular Near You">
                         <div className="fe-section-header">
                             <div className="fe-section-title-group">
-                                <h2 className="fe-section-title">Popular Near You</h2>
+                                <h2 className="fe-section-title">Top Kitchens Near You</h2>
                                 <p className="fe-section-subtitle">Top-rated kitchens delivering fast in your area</p>
                             </div>
                         </div>

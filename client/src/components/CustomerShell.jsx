@@ -38,6 +38,14 @@ const CustomerShell = ({
         { id: 'support', label: 'Support', icon: FiHeadphones },
     ];
 
+    const bottomNavItems = [
+        { id: 'home', label: 'Home', icon: FiHome },
+        { id: 'my-orders', label: 'Orders', icon: FiShoppingBag },
+        { id: 'offers', label: 'Offers', icon: FiTag },
+        { id: 'favorites', label: 'Favorites', icon: FiHeart },
+        { id: 'profile', label: 'Profile', icon: FiUser },
+    ];
+
     const handleNav = (id) => {
         setMobileOpen(false);
         setView(id);
@@ -170,56 +178,50 @@ const CustomerShell = ({
                             type="button"
                             className="fe-location"
                             onClick={() => setShowLocationPicker(true)}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: '4px 6px', borderRadius: '8px', fontFamily: 'inherit' }}
                         >
                             <FiMapPin className="fe-location-icon" />
                             <div>
                                 <div className="fe-location-label">Delivery to</div>
                                 <div className="fe-location-val">
-                                    {displayAddress.slice(0, 28)}
+                                    {displayAddress.slice(0, 28)} ▾
                                 </div>
                             </div>
                         </button>
                     </div>
 
                     <div className="fe-search-wrap">
+                        <FiSearch className="fe-search-icon" />
                         <input
                             type="text"
-                            placeholder="Search for dishes, categories..."
+                            placeholder="Search dishes, categories"
                             value={searchTerm}
                             onChange={(e) => {
                                 if (setSearchTerm) setSearchTerm(e.target.value);
                                 if (view !== 'home') setView('home');
                             }}
                         />
-                        <FiSearch className="fe-search-icon" />
                     </div>
 
                     <div className="fe-topbar-right">
                         {user && (
                             <button
                                 type="button"
+                                className="fe-xp-pill"
                                 onClick={() => setView('xp')}
                                 title="View XP & convert to wallet cash"
-                                style={{
-                                    background: 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)',
-                                    color: '#00f2fe',
-                                    border: 'none',
-                                    borderRadius: '999px',
-                                    padding: '6px 12px',
-                                    fontSize: '12px',
-                                    fontWeight: 700,
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    cursor: 'pointer',
-                                    whiteSpace: 'nowrap',
-                                }}
                             >
                                 <FiAward size={14} />
                                 <span>{user.xp || 0} XP</span>
                             </button>
                         )}
+                        <button
+                            type="button"
+                            className="fe-icon-btn"
+                            aria-label="Notifications"
+                            onClick={() => setView(user ? 'my-orders' : 'login')}
+                        >
+                            <FiBell />
+                        </button>
                         <button
                             type="button"
                             className="fe-icon-btn fe-cart-btn"
@@ -228,14 +230,6 @@ const CustomerShell = ({
                         >
                             <FiShoppingCart />
                             {totalItems > 0 && <span className="fe-cart-count">{totalItems}</span>}
-                        </button>
-                        <button
-                            type="button"
-                            className="fe-icon-btn"
-                            aria-label="Notifications"
-                            onClick={() => setView(user ? 'my-orders' : 'login')}
-                        >
-                            <FiBell />
                         </button>
                         <button
                             type="button"
@@ -257,6 +251,27 @@ const CustomerShell = ({
                     {children}
                 </main>
             </div>
+
+            {/* Mobile Bottom Navigation Bar */}
+            <nav className="fe-bottom-nav" aria-label="Mobile navigation">
+                {bottomNavItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = view === item.id;
+                    return (
+                        <button
+                            key={item.id}
+                            type="button"
+                            className={`fe-bottom-nav-item ${isActive ? 'active' : ''}`}
+                            onClick={() => handleNav(item.id)}
+                        >
+                            <span className="fe-bottom-nav-pill">
+                                <Icon className="fe-bottom-nav-icon" />
+                            </span>
+                            <span className="fe-bottom-nav-label">{item.label}</span>
+                        </button>
+                    );
+                })}
+            </nav>
 
             <LocationPickerModal
                 isOpen={showLocationPicker}

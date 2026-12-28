@@ -115,13 +115,14 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
                 <div className="food-img-container" onClick={() => onOpenDetails ? onOpenDetails(item) : setCategory(item.category)}>
                     <img
                         ref={imgRef}
-                        src={item.imageUrl || item.image}
+                        src={item.imageUrl || item.image || '/images/veg_pizza.png'}
                         alt={item.name}
                         className="food-img"
                         width="400"
                         height="400"
                         loading="lazy"
                         decoding="async"
+                        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/veg_pizza.png'; }}
                     />
 
                     {/* Favorite Button */}
