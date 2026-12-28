@@ -201,7 +201,7 @@
     background: #FFFFFF;
     color: #F47721;
     border: 1.5px solid #F47721;
-    border-radius: 7px;
+    border-radius: 8px;
     padding: 5px 14px;
     font-size: 12px;
     font-weight: 700;
@@ -347,7 +347,7 @@
     background: #FFFFFF;
     color: #222222;
     border: none;
-    border-radius: 7px;
+    border-radius: 8px;
     padding: 5px 11px;
     font-size: 11.5px;
     font-weight: 700;
@@ -426,7 +426,7 @@
 .fe-reorder-img {
     width: 68px;
     height: 68px;
-    border-radius: 9px;
+    border-radius: 8px;
     object-fit: cover;
     background: #FFF2E5;
     flex-shrink: 0;
@@ -895,7 +895,7 @@
     display: flex;
     align-items: stretch;
     background: #FDECE0;
-    border-radius: 18px;
+    border-radius: 14px;
     overflow: hidden;
     margin-bottom: 16px;
     min-height: 240px;
@@ -1111,7 +1111,7 @@
 .fe-popular-dish-card {
     background: #FFFFFF;
     border: 1px solid #EFE8DF;
-    border-radius: 16px;
+    border-radius: 12px;
     padding: 10px;
     display: flex;
     flex-direction: column;
