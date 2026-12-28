@@ -343,8 +343,13 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
     }, [foodItems, activeCategory, searchTerm, recFilter, getItemRating]);
 
     const handleAdd = useCallback((item) => {
+        if (!user) {
+            toast('Please login or create an account to add items', { icon: '🔒' });
+            setView('login');
+            return;
+        }
         addToCart(item);
-    }, [addToCart]);
+    }, [addToCart, user, setView]);
 
     const handleQuickAdd = (e, item, isReorder = false) => {
         e.stopPropagation();

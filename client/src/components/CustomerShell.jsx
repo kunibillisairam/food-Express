@@ -48,6 +48,12 @@ const CustomerShell = ({
 
     const handleNav = (id) => {
         setMobileOpen(false);
+        const protectedViews = ['my-orders', 'favorites', 'wallet', 'xp', 'profile'];
+        if (protectedViews.includes(id) && !user) {
+            toast('Please login or create an account to continue', { icon: '🔒' });
+            setView('login');
+            return;
+        }
         setView(id);
     };
 
@@ -67,7 +73,7 @@ const CustomerShell = ({
     const handleLogout = () => {
         if (window.confirm('Are you sure you want to logout?')) {
             logout();
-            setView('login');
+            setView('home');
         }
     };
 

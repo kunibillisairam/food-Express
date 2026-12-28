@@ -301,13 +301,70 @@ mongoose.connect(MONGO_URI)
         console.log('MongoDB Connected');
         // Seed Admin
         createDefaultAdmin();
+        ensurePhonePartialIndex();
         seedMenuData(); // Seed Menu Data
         // Start Campaign Scheduler
         startCampaignScheduler();
     })
     .catch(err => console.error('MongoDB Connection Error:', err));
 
+// Fix legacy phone_1 sparse index that blocks multiple Google users with phone: null
+async function ensurePhonePartialIndex() {
+    try {
+        const col = User.collection;
+        // Remove phone: null or phone: '' from existing users so index stays clean
+        await col.updateMany(
+            { $or: [{ phone: null }, { phone: '' }] },
+            { $unset: { phone: '' } }
+        );
+        const indexes = await col.indexes();
+        const phoneIdx = indexes.find(i => i.name === 'phone_1');
+        if (phoneIdx && !phoneIdx.partialFilterExpression) {
+            await col.dropIndex('phone_1');
+            console.log('🔧 Dropped legacy phone_1 index');
+        }
+        await col.createIndex(
+            { phone: 1 },
+            {
+                unique: true,
+                partialFilterExpression: { phone: { $type: 'string', $gt: '' } }
+            }
+        );
+        console.log('✅ Verified partial unique index on users.phone');
+    } catch (err) {
+        console.warn('⚠️ ensurePhonePartialIndex warning:', err.message);
+    }
+}
+
 // Seed Default Admin
+// Fix legacy phone_1 sparse index that blocks multiple Google users with phone: null
+async function ensurePhonePartialIndex() {
+    try {
+        const col = User.collection;
+        // Remove phone: null or phone: '' from existing users so index stays clean
+        await col.updateMany(
+            { $or: [{ phone: null }, { phone: '' }] },
+            { $unset: { phone: '' } }
+        );
+        const indexes = await col.indexes();
+        const phoneIdx = indexes.find(i => i.name === 'phone_1');
+        if (phoneIdx && !phoneIdx.partialFilterExpression) {
+            await col.dropIndex('phone_1');
+            console.log('🔧 Dropped legacy phone_1 index');
+        }
+        await col.createIndex(
+            { phone: 1 },
+            {
+                unique: true,
+                partialFilterExpression: { phone: { $type: 'string', $gt: '' } }
+            }
+        );
+        console.log('✅ Verified partial unique index on users.phone');
+    } catch (err) {
+        console.warn('⚠️ ensurePhonePartialIndex warning:', err.message);
+    }
+}
+
 // Seed Default Admin
 async function createDefaultAdmin() {
     try {
@@ -2265,16 +2322,16 @@ app.post('/api/auth/signup', async (req, res) => {
 
         console.log(`[Signup Attempt] User: ${username}, Email: ${email}, Phone: ${phone}`);
 
-        // Check if user exists (by username, email, or phone)
-        const existingUser = await User.findOne({
-            $or: [{ username }, { email }, { phone }]
-        });
+        // Check if user exists (by username, email, or phone if provided)
+        const lookup = [{ username }, { email }];
+        if (phone) lookup.push({ phone });
+        const existingUser = await User.findOne({ $or: lookup });
 
         if (existingUser) {
             let field = 'User';
             if (existingUser.username === username) field = 'Username';
             else if (existingUser.email === email) field = 'Email';
-            else if (existingUser.phone === phone) field = 'Phone number';
+            else if (phone && existingUser.phone === phone) field = 'Phone number';
             return res.status(400).json({ message: `${field} already registered` });
         }
 
@@ -2299,7 +2356,7 @@ app.post('/api/auth/signup', async (req, res) => {
             username,
             email,
             password, // Will be hashed by mongoose middleware
-            phone,
+            ...(phone ? { phone } : {}),
             firebaseUid,
             referralCode: myReferralCode,
             referredBy: referredBy
@@ -2312,7 +2369,12 @@ app.post('/api/auth/signup', async (req, res) => {
             firebaseSynced: Boolean(firebaseUid)
         });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        if (err.code === 11000) {
+            const key = Object.keys(err.keyPattern || {})[0] || 'Account';
+            const label = key.charAt(0).toUpperCase() + key.slice(1);
+            return res.status(400).json({ message: `${label} is already registered.` });
+        }
+        res.status(500).json({ message: err.message || 'Signup failed', error: err.message });
     }
 });
 
@@ -2468,6 +2530,20 @@ app.post('/api/auth/google', async (req, res) => {
         return res.status(201).json({ success: true, user: newUser, isNewUser: true });
     } catch (err) {
         console.error('[Google Auth] Error:', err);
+        if (err.code === 11000) {
+            const key = Object.keys(err.keyPattern || {})[0] || 'Account';
+            if (key === 'phone') {
+                return res.status(500).json({
+                    success: false,
+                    message: 'Account setup hit a phone index conflict. Please try again in a moment.'
+                });
+            }
+            const label = key.charAt(0).toUpperCase() + key.slice(1);
+            return res.status(400).json({
+                success: false,
+                message: `${label} is already registered. Please login instead.`
+            });
+        }
         res.status(500).json({ success: false, message: err.message || 'Google sign-in failed' });
     }
 });

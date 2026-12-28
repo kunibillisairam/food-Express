@@ -174,7 +174,11 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
                         <span className="food-category">{item.category}</span>
                         <span className="food-price">₹{item.price}</span>
                     </div>
-                    <button className="add-btn" onClick={(e) => {
+                    <button className="add-btn" onClick={() => {
+                        if (!user) {
+                            handleAdd(item);
+                            return;
+                        }
                         const rect = imgRef.current.getBoundingClientRect();
                         triggerFly(rect, item.imageUrl || item.image);
                         handleAdd(item);

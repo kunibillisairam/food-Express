@@ -37,6 +37,11 @@ const FoodDetails = ({ item, setView }) => {
         : '4.6';
 
     const handleAddToCart = () => {
+        if (!user) {
+            toast('Please login or create an account to add items', { icon: '🔒' });
+            setView('login');
+            return;
+        }
         for (let i = 0; i < qty; i++) {
             addToCart(item);
         }

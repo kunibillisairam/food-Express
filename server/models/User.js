@@ -36,7 +36,7 @@ const userSchema = new mongoose.Schema({
     username: { type: String, required: true, unique: true },
     email: { type: String, required: true, unique: true, sparse: true },
     password: { type: String, required: true },
-    phone: { type: String, unique: true, sparse: true },
+    phone: { type: String, default: undefined },
     address: { type: String, default: '' },
     savedAddresses: { type: [savedAddressSchema], default: [] },
     walletBalance: { type: Number, default: 0 },
@@ -69,6 +69,16 @@ const userSchema = new mongoose.Schema({
     // Favorites
     favorites: { type: [Number], default: [] }
 }, { timestamps: true });
+
+// Partial unique index: enforces uniqueness ONLY when phone is a non-empty string
+// Allows unlimited Google Sign-In users without a phone number (fixes E11000 phone: null)
+userSchema.index(
+    { phone: 1 },
+    {
+        unique: true,
+        partialFilterExpression: { phone: { $type: 'string', $gt: '' } }
+    }
+);
 
 // Password Hashing Middleware
 userSchema.pre('save', async function () {

@@ -10,6 +10,11 @@ const Hero = ({ setView, featuredItems = [] }) => {
     const { user } = useContext(AuthContext);
 
     const handleOrderBurger = async () => {
+        if (!user) {
+            toast('Please login or create an account to order', { icon: '🔒' });
+            if (setView) setView('login');
+            return;
+        }
         const menuBurger = featuredItems.find(item =>
             /classic cheese burger/i.test(item.name || '')
         ) || featuredItems.find(item =>
