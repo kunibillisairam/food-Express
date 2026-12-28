@@ -8,13 +8,13 @@
     min-height: 100vh;
     width: 100%;
     max-width: 100vw;
-    overflow-x: hidden;
+    overflow-x: clip;
     background: #FFF9F2;
     color: #222222;
     font-family: 'Poppins', 'Outfit', sans-serif;
 }
 
-/* --- Sidebar (full on Laptop >= 1025px, compact icon rail on Tablet 768-1024px) --- */
+/* --- Sidebar (fixed on Laptop >= 1025px, compact icon rail on Tablet 768-1024px) --- */
 .fe-sidebar {
     width: 192px;
     flex-shrink: 0;
@@ -23,8 +23,9 @@
     padding: 14px 12px;
     display: flex;
     flex-direction: column;
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
     height: 100vh;
     box-sizing: border-box;
     z-index: 40;
@@ -198,8 +199,9 @@
 .fe-workspace {
     flex: 1;
     min-width: 0;
-    max-width: 100%;
-    overflow-x: hidden;
+    margin-left: 192px;
+    max-width: calc(100% - 192px);
+    overflow-x: clip;
     display: flex;
     flex-direction: column;
 }
@@ -437,6 +439,11 @@
         align-items: center;
     }
 
+    .fe-workspace {
+        margin-left: 78px;
+        max-width: calc(100% - 78px);
+    }
+
     .fe-sidebar-logo {
         justify-content: center;
         padding: 4px 0 12px;
@@ -488,6 +495,11 @@
 @media (max-width: 767px) {
     .fe-sidebar {
         display: none;
+    }
+
+    .fe-workspace {
+        margin-left: 0;
+        max-width: 100%;
     }
 
     .fe-sidebar-backdrop {
