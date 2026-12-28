@@ -774,7 +774,33 @@
     border-radius: 18px;
     overflow: hidden;
     margin-bottom: 16px;
-    min-height: 250px;
+    min-height: 240px;
+}
+
+/* Laptop & Desktop: cap hero banner to ~40% of viewport height (mobile UI untouched) */
+@media (min-width: 1024px) {
+    .fe-hero-card {
+        height: 40vh;
+        min-height: 230px;
+        max-height: 300px;
+    }
+
+    .fe-hero-content {
+        padding: 20px 32px;
+        gap: 10px;
+    }
+
+    .fe-hero-heading {
+        font-size: 32px;
+    }
+
+    .fe-hero-media {
+        height: 100%;
+    }
+
+    .fe-hero-media img {
+        object-position: center;
+    }
 }
 
 .fe-hero-content {
