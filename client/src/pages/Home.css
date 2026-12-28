@@ -709,12 +709,19 @@
     gap: 16px;
 }
 
-.fe-footer-bottom-links a {
+.fe-footer-bottom-links a,
+.fe-footer-bottom-links button {
     color: #777777;
     text-decoration: none;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
 }
 
-.fe-footer-bottom-links a:hover {
+.fe-footer-bottom-links a:hover,
+.fe-footer-bottom-links button:hover {
     color: #F47721;
 }
 
@@ -766,7 +773,7 @@
     }
 
     .fe-restaurant-offer-overlay {
-        font-size: 10px;
+        font-size: 12px;
         padding: 14px 7px 5px;
     }
 
@@ -776,20 +783,20 @@
     }
 
     .fe-restaurant-name {
-        font-size: 12px;
+        font-size: 12.5px;
     }
 
     .fe-restaurant-meta {
-        font-size: 10.5px;
+        font-size: 11px;
         gap: 4px;
     }
 
     .fe-restaurant-cuisine {
-        font-size: 10px;
+        font-size: 12px;
     }
 
     .fe-restaurant-location {
-        font-size: 10px;
+        font-size: 11px;
     }
 
     /* Compact Footer on mobile & tablet */
@@ -1046,6 +1053,7 @@
     align-items: center;
     gap: 8px;
     overflow-x: auto;
+    min-height: 48px;
     padding: 2px 16px 6px 2px;
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -1198,11 +1206,11 @@
     }
 
     .fe-popular-dish-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .food-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 }
 

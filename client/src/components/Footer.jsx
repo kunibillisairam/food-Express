@@ -57,10 +57,10 @@ const Footer = ({ setView }) => {
                 <div className="fe-footer-col">
                     <h4>Legal</h4>
                     <ul>
-                        <li><a href="#terms" onClick={(e) => { e.preventDefault(); navigate('company'); }}>Terms &amp; Conditions</a></li>
-                        <li><a href="#privacy" onClick={(e) => { e.preventDefault(); navigate('company'); }}>Privacy Policy</a></li>
-                        <li><a href="#refund" onClick={(e) => { e.preventDefault(); navigate('company'); }}>Refund Policy</a></li>
-                        <li><a href="#cookies" onClick={(e) => { e.preventDefault(); navigate('company'); }}>Cookie Policy</a></li>
+                        <li><button type="button" onClick={() => navigate('company')}>Terms &amp; Conditions</button></li>
+                        <li><button type="button" onClick={() => navigate('company')}>Privacy Policy</button></li>
+                        <li><button type="button" onClick={() => navigate('company')}>Refund Policy</button></li>
+                        <li><button type="button" onClick={() => navigate('company')}>Cookie Policy</button></li>
                     </ul>
                 </div>
             </div>
@@ -68,9 +68,9 @@ const Footer = ({ setView }) => {
             <div className="fe-footer-bottom-bar">
                 <span>&copy; 2026 FoodExpress. All rights reserved.</span>
                 <div className="fe-footer-bottom-links">
-                    <a href="#terms" onClick={(e) => { e.preventDefault(); navigate('company'); }}>Terms</a>
-                    <a href="#privacy" onClick={(e) => { e.preventDefault(); navigate('company'); }}>Privacy</a>
-                    <a href="#support" onClick={(e) => { e.preventDefault(); navigate('support'); }}>Support</a>
+                    <button type="button" onClick={() => navigate('company')}>Terms</button>
+                    <button type="button" onClick={() => navigate('company')}>Privacy</button>
+                    <button type="button" onClick={() => navigate('support')}>Support</button>
                 </div>
             </div>
         </footer>

@@ -199,6 +199,7 @@ const CustomerShell = ({
                         <FiSearch className="fe-search-icon" />
                         <input
                             type="text"
+                            aria-label="Search dishes and categories"
                             placeholder="Search dishes, categories"
                             value={searchTerm}
                             onChange={(e) => {
