@@ -5,6 +5,15 @@ const transactionSchema = new mongoose.Schema({
     type: { type: String, enum: ['Credit', 'Debit', 'Reset'], required: true },
     amount: { type: Number, required: true },
     description: String,
+    category: { type: String, enum: ['wallet', 'xp'], default: 'wallet' },
+    date: { type: Date, default: Date.now }
+});
+
+const xpHistorySchema = new mongoose.Schema({
+    type: { type: String, enum: ['Earned', 'Redeemed', 'Deducted', 'Refunded', 'Reset'], required: true },
+    xp: { type: Number, required: true },
+    description: String,
+    rupeeValue: { type: Number, default: 0 },
     date: { type: Date, default: Date.now }
 });
 
@@ -35,6 +44,7 @@ const userSchema = new mongoose.Schema({
     xp: { type: Number, default: 0 },
     rank: { type: String, default: 'Cadet' },
     transactions: [transactionSchema],
+    xpHistory: { type: [xpHistorySchema], default: [] },
     usedCoupons: { type: [String], default: [] },
     hasUsedFirstOrderBurgerOffer: { type: Boolean, default: false },
     role: { type: String, default: 'user' },

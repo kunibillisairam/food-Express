@@ -805,14 +805,16 @@ app.put('/api/orders/:id/cancel', async (req, res) => {
                 user.xp = Math.max(0, (user.xp || 0) - (order.earnedXp || 0));
                 user.credits = Math.max(0, (user.credits || 0) - (order.earnedCredits || 0));
 
-                // Refund used credits if any
+                // Refund used credits if any (log to xpHistory, NOT wallet transactions)
                 if (order.xpUsed > 0) {
                     const refundCredits = order.xpUsed / 10;
                     user.credits += refundCredits;
-                    user.transactions.push({
-                        type: 'Credit',
-                        amount: refundCredits,
-                        description: `Refunded ${refundCredits} CR (XP Usage) for cancelled order ${order._id}`
+                    user.xpHistory.push({
+                        type: 'Refunded',
+                        xp: order.xpUsed,
+                        description: `Refunded ${order.xpUsed} XP for cancelled order ${order._id}`,
+                        rupeeValue: refundCredits,
+                        date: new Date()
                     });
                 }
 
@@ -822,18 +824,22 @@ app.put('/api/orders/:id/cancel', async (req, res) => {
                     user.transactions.push({
                         type: 'Credit',
                         amount: order.totalAmount,
-                        description: `Refund for cancelled order ${order._id}`
+                        category: 'wallet',
+                        description: `Refund for cancelled order ${order._id}`,
+                        date: new Date()
                     });
                 }
 
                 user.rank = calculateRank(user.xp);
 
-                // Add debit transaction for deducted rewards
-                if (order.earnedCredits > 0) {
-                    user.transactions.push({
-                        type: 'Debit',
-                        amount: order.earnedCredits,
-                        description: `Deducted ${order.earnedCredits} CR rewards for cancelled order`
+                // Log deducted rewards to xpHistory (NOT wallet transactions)
+                if ((order.earnedXp || 0) > 0 || (order.earnedCredits || 0) > 0) {
+                    user.xpHistory.push({
+                        type: 'Deducted',
+                        xp: order.earnedXp || Math.round((order.earnedCredits || 0) * 10),
+                        description: `Deducted ${order.earnedXp || Math.round((order.earnedCredits || 0) * 10)} XP for cancelled order ${order._id}`,
+                        rupeeValue: order.earnedCredits || 0,
+                        date: new Date()
                     });
                 }
                 await user.save();
@@ -876,14 +882,16 @@ app.put('/api/orders/:id/status', async (req, res) => {
                 user.xp = Math.max(0, (user.xp || 0) - (order.earnedXp || 0));
                 user.credits = Math.max(0, (user.credits || 0) - (order.earnedCredits || 0));
 
-                // Refund used credits if any
+                // Refund used credits if any (log to xpHistory, NOT wallet transactions)
                 if (order.xpUsed > 0) {
                     const refundCredits = order.xpUsed / 10;
                     user.credits += refundCredits;
-                    user.transactions.push({
-                        type: 'Credit',
-                        amount: refundCredits,
-                        description: `Refunded ${refundCredits} CR (XP Usage) for cancelled order ${order._id}`
+                    user.xpHistory.push({
+                        type: 'Refunded',
+                        xp: order.xpUsed,
+                        description: `Refunded ${order.xpUsed} XP for cancelled order ${order._id}`,
+                        rupeeValue: refundCredits,
+                        date: new Date()
                     });
                 }
 
@@ -893,17 +901,21 @@ app.put('/api/orders/:id/status', async (req, res) => {
                     user.transactions.push({
                         type: 'Credit',
                         amount: order.totalAmount,
-                        description: `Refund for cancelled order ${order._id}`
+                        category: 'wallet',
+                        description: `Refund for cancelled order ${order._id}`,
+                        date: new Date()
                     });
                 }
 
                 user.rank = calculateRank(user.xp);
 
-                if (order.earnedCredits > 0) {
-                    user.transactions.push({
-                        type: 'Debit',
-                        amount: order.earnedCredits,
-                        description: `Deducted ${order.earnedCredits} CR rewards for cancelled order`
+                if ((order.earnedXp || 0) > 0 || (order.earnedCredits || 0) > 0) {
+                    user.xpHistory.push({
+                        type: 'Deducted',
+                        xp: order.earnedXp || Math.round((order.earnedCredits || 0) * 10),
+                        description: `Deducted ${order.earnedXp || Math.round((order.earnedCredits || 0) * 10)} XP for cancelled order ${order._id}`,
+                        rupeeValue: order.earnedCredits || 0,
+                        date: new Date()
                     });
                 }
                 await user.save();
@@ -1053,10 +1065,12 @@ app.post('/api/orders', async (req, res) => {
                     user.xp = Math.max(0, (user.xp || 0) - xpDeducted);
                     finalAmount -= discountToApply;
 
-                    user.transactions.push({
-                        type: 'Debit',
-                        amount: discountToApply,
-                        description: `Used ${discountToApply} CR for discount on order`
+                    user.xpHistory.push({
+                        type: 'Redeemed',
+                        xp: xpDeducted,
+                        description: `Used ${xpDeducted} XP for discount on order`,
+                        rupeeValue: discountToApply,
+                        date: new Date()
                     });
                 }
             }
@@ -1073,12 +1087,14 @@ app.post('/api/orders', async (req, res) => {
             user.credits = (user.credits || 0) + earnedCredits;
             user.rank = calculateRank(user.xp);
 
-            // Add transaction for rewards
-            if (earnedCredits > 0) {
-                user.transactions.push({
-                    type: 'Credit',
-                    amount: earnedCredits,
-                    description: `Earned ${earnedCredits} CR from Order XP`
+            // Log XP earned to xpHistory (NOT wallet transactions)
+            if (earnedXp > 0) {
+                user.xpHistory.push({
+                    type: 'Earned',
+                    xp: earnedXp,
+                    description: `Earned ${earnedXp} XP from order`,
+                    rupeeValue: earnedCredits,
+                    date: new Date()
                 });
             }
 
@@ -2141,27 +2157,46 @@ app.get('/api/analytics/dashboard', async (req, res) => {
     }
 });
 
-// POST /api/users/redeem-xp - Redeem XP for Wallet Balance
+// POST /api/users/redeem-xp - Redeem XP for Wallet Balance (min 30 XP; 10 XP = ₹1)
 app.post('/api/users/redeem-xp', async (req, res) => {
     try {
         const { username, xpAmount } = req.body;
+        const parsedXp = Math.floor(Number(xpAmount));
+
+        if (!Number.isFinite(parsedXp) || parsedXp < 30) {
+            return res.status(400).json({ message: 'Minimum 30 XP is required to convert into wallet money.' });
+        }
+
         const user = await User.findOne({ username });
 
         if (!user) return res.status(404).json({ message: 'User not found' });
-        if ((user.xp || 0) < xpAmount) return res.status(400).json({ message: 'Insufficient XP' });
+        if ((user.xp || 0) < parsedXp) return res.status(400).json({ message: 'Insufficient XP balance.' });
 
-        // Rate: 10 XP = 1 Credit (Rupee)
-        const redeemAmount = Math.floor(xpAmount / 10);
-        if (redeemAmount < 1) return res.status(400).json({ message: 'Minimum 10 XP required to redeem ₹1.' });
+        // Rate: 10 XP = ₹1 (only redeem multiples of 10 so no XP is wasted)
+        const xpToDeduct = Math.floor(parsedXp / 10) * 10;
+        const redeemAmount = xpToDeduct / 10;
+        if (xpToDeduct < 30 || redeemAmount < 3) {
+            return res.status(400).json({ message: 'Minimum 30 XP is required to redeem ₹3.' });
+        }
 
-        user.xp -= (redeemAmount * 10);
+        user.xp -= xpToDeduct;
         user.walletBalance = (user.walletBalance || 0) + redeemAmount;
 
+        const now = new Date();
         user.transactions.push({
             type: 'Credit',
             amount: redeemAmount,
-            description: `Redeemed ${redeemAmount * 10} XP`,
-            date: new Date()
+            category: 'wallet',
+            description: `Converted ${xpToDeduct} XP to Wallet`,
+            date: now
+        });
+
+        user.xpHistory.push({
+            type: 'Redeemed',
+            xp: xpToDeduct,
+            description: `Converted ${xpToDeduct} XP into ₹${redeemAmount} wallet cash`,
+            rupeeValue: redeemAmount,
+            date: now
         });
 
         // Recalculate Rank
@@ -2173,7 +2208,11 @@ app.post('/api/users/redeem-xp', async (req, res) => {
             newBalance: user.walletBalance,
             newXp: user.xp,
             newRank: user.rank,
-            message: `Successfully redeemed ₹${redeemAmount}!`
+            redeemedXp: xpToDeduct,
+            creditedAmount: redeemAmount,
+            transactions: user.transactions,
+            xpHistory: user.xpHistory,
+            message: `Converted ${xpToDeduct} XP into ₹${redeemAmount} added to your wallet!`
         });
 
     } catch (err) {

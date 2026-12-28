@@ -1,7 +1,8 @@
 import React, { useContext, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
-import { FiCreditCard, FiPlus, FiX } from 'react-icons/fi';
+import { FiCreditCard, FiPlus, FiX, FiAward } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
+import { isWalletMoneyTransaction } from '../utils/rewardFilters';
 import './CustomerPages.css';
 
 const QUICK_AMOUNTS = [100, 200, 500, 1000];
@@ -28,7 +29,7 @@ const Wallet = ({ setView }) => {
     }
 
     const transactions = Array.isArray(user.transactions)
-        ? [...user.transactions].reverse()
+        ? [...user.transactions].filter(isWalletMoneyTransaction).reverse()
         : [];
 
     const handleRechargeSubmit = (e) => {
@@ -72,24 +73,34 @@ const Wallet = ({ setView }) => {
                 </div>
 
                 <div>
-                    <button
-                        type="button"
-                        className="fe-primary-btn"
-                        onClick={() => setShowAddModal(true)}
-                    >
-                        <FiPlus /> Add Money
-                    </button>
-                    <p style={{ fontSize: '12px', color: '#777777', marginTop: '8px', maxWidth: '220px' }}>
-                        Earned credits: <strong>{user.credits || 0} CR</strong> • XP: <strong>{user.xp || 0}</strong>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                        <button
+                            type="button"
+                            className="fe-primary-btn"
+                            onClick={() => setShowAddModal(true)}
+                        >
+                            <FiPlus /> Add Money
+                        </button>
+                        <button
+                            type="button"
+                            className="fe-secondary-btn"
+                            onClick={() => setView('xp')}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                        >
+                            <FiAward size={15} /> Convert XP ({user.xp || 0} XP)
+                        </button>
+                    </div>
+                    <p style={{ fontSize: '12px', color: '#777777', marginTop: '8px', maxWidth: '300px' }}>
+                        Showing wallet money (₹) history only. View earned XP &amp; convert (min 30 XP) on the XP &amp; Rewards page.
                     </p>
                 </div>
             </div>
 
             <div className="fe-txn-panel">
-                <h2>Recent Transactions</h2>
+                <h2>Wallet Money History</h2>
                 {transactions.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '28px 10px', color: '#777777', fontSize: '13px' }}>
-                        No transactions yet. Order rewards and wallet activity will appear here.
+                        No wallet money transactions yet. Wallet credits, top-ups, refunds, and XP-to-cash conversions will appear here.
                     </div>
                 ) : (
                     transactions.map((txn, idx) => {

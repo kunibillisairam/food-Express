@@ -88,8 +88,10 @@ const Hero = ({ setView, featuredItems = [] }) => {
                         alt="Delicious burger from FoodExpress"
                         width="480"
                         height="285"
+                        loading="eager"
                         fetchPriority="high"
                         decoding="async"
+                        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/hero_food.png'; }}
                         style={{ objectFit: 'cover', objectPosition: 'center', width: '100%', height: '100%' }}
                     />
                 </div>

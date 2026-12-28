@@ -37,20 +37,20 @@ const Footer = ({ setView }) => {
                 <div className="fe-footer-col">
                     <h4>Company</h4>
                     <ul>
-                        <li><a href="#about">About Us</a></li>
+                        <li><button type="button" onClick={() => navigate('company')}>About Us</button></li>
                         <li><button type="button" onClick={() => navigate('company')}>Our Story</button></li>
                         <li><button type="button" onClick={() => navigate('offers')}>Exclusive Offers</button></li>
-                        <li><a href="#contact">Contact</a></li>
+                        <li><button type="button" onClick={() => navigate('support')}>Contact</button></li>
                     </ul>
                 </div>
 
                 <div className="fe-footer-col">
                     <h4>Help &amp; Support</h4>
                     <ul>
-                        <li><a href="#contact">Help &amp; Support</a></li>
+                        <li><button type="button" onClick={() => navigate('support')}>Help &amp; Support</button></li>
                         <li><button type="button" onClick={() => navigate('my-orders')}>Track Your Order</button></li>
                         <li><button type="button" onClick={() => navigate('cart')}>View Cart</button></li>
-                        <li><a href="mailto:support@foodexpress.com">support@foodexpress.com</a></li>
+                        <li><a href="mailto:support@foodexpress.app">support@foodexpress.app</a></li>
                     </ul>
                 </div>
 
@@ -70,7 +70,7 @@ const Footer = ({ setView }) => {
                 <div className="fe-footer-bottom-links">
                     <a href="#terms" onClick={(e) => { e.preventDefault(); navigate('company'); }}>Terms</a>
                     <a href="#privacy" onClick={(e) => { e.preventDefault(); navigate('company'); }}>Privacy</a>
-                    <a href="#contact">Support</a>
+                    <a href="#support" onClick={(e) => { e.preventDefault(); navigate('support'); }}>Support</a>
                 </div>
             </div>
         </footer>

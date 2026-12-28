@@ -4,7 +4,7 @@ import { CartContext } from '../context/CartContext';
 import {
     FiHome, FiShoppingBag, FiHeart, FiTag, FiCreditCard,
     FiUser, FiHeadphones, FiLogOut, FiGift, FiSearch,
-    FiBell, FiMapPin, FiShoppingCart, FiMenu, FiX, FiShield
+    FiBell, FiMapPin, FiShoppingCart, FiMenu, FiX, FiShield, FiAward
 } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
 import LocationPickerModal from './LocationPickerModal';
@@ -33,6 +33,7 @@ const CustomerShell = ({
         { id: 'favorites', label: 'Favorites', icon: FiHeart },
         { id: 'offers', label: 'Offers', icon: FiTag },
         { id: 'wallet', label: 'Wallet', icon: FiCreditCard },
+        { id: 'xp', label: 'XP & Rewards', icon: FiAward },
         { id: 'profile', label: 'Profile', icon: FiUser },
         { id: 'support', label: 'Support', icon: FiHeadphones },
     ];
@@ -51,8 +52,7 @@ const CustomerShell = ({
             navigator.clipboard.writeText(user.referralCode);
             toast.success(`Referral code copied: ${user.referralCode}`);
         } else {
-            sessionStorage.setItem('profileInitialTab', 'rewards');
-            setView('profile');
+            setView('xp');
         }
     };
 
@@ -196,6 +196,30 @@ const CustomerShell = ({
                     </div>
 
                     <div className="fe-topbar-right">
+                        {user && (
+                            <button
+                                type="button"
+                                onClick={() => setView('xp')}
+                                title="View XP & convert to wallet cash"
+                                style={{
+                                    background: 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)',
+                                    color: '#00f2fe',
+                                    border: 'none',
+                                    borderRadius: '999px',
+                                    padding: '6px 12px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    cursor: 'pointer',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                <FiAward size={14} />
+                                <span>{user.xp || 0} XP</span>
+                            </button>
+                        )}
                         <button
                             type="button"
                             className="fe-icon-btn fe-cart-btn"

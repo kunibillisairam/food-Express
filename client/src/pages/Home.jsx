@@ -328,9 +328,10 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
 
     // Recommended For You filter logic memoized
     const filteredFood = useMemo(() => {
+        const normalizedSearch = String(searchTerm || '').toLowerCase();
         return foodItems.filter(item => {
             const matchesCategory = activeCategory === 'All' || item.category === activeCategory;
-            const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
+            const matchesSearch = String(item.name || '').toLowerCase().includes(normalizedSearch);
             if (!matchesCategory || !matchesSearch) return false;
 
             if (recFilter === 'veg') return isVegItem(item);
@@ -456,8 +457,9 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                                     alt={cat}
                                     width="64"
                                     height="64"
-                                    loading="lazy"
+                                    loading="eager"
                                     decoding="async"
+                                    onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/hero_food.png'; }}
                                 />
                             </div>
                             <span className="fe-cat-label">{cat}</span>
@@ -487,10 +489,11 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                                     >
                                         <div className="fe-bestseller-img-wrap">
                                             <img
-                                                src={item.imageUrl || item.image}
+                                                src={item.imageUrl || item.image || '/images/veg_pizza.png'}
                                                 alt={item.name}
                                                 loading="lazy"
                                                 decoding="async"
+                                                onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/veg_pizza.png'; }}
                                             />
                                             <span className="fe-bestseller-badge">{badgeText}</span>
                                         </div>

@@ -289,6 +289,15 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    const syncLocalUser = (updates) => {
+        setUser(prev => {
+            if (!prev) return prev;
+            const next = { ...prev, ...updates };
+            localStorage.setItem('user', JSON.stringify(next));
+            return next;
+        });
+    };
+
     return (
         <AuthContext.Provider value={{
             user,
@@ -297,6 +306,7 @@ export const AuthProvider = ({ children }) => {
             signup,
             logout,
             updateUser,
+            syncLocalUser,
             forgotPassword,
             verifyOtp,
             resetPassword,

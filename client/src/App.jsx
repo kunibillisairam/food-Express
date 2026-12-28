@@ -7,6 +7,7 @@ const FoodDetails = React.lazy(() => import('./pages/FoodDetails'));
 const Offers = React.lazy(() => import('./pages/Offers'));
 const Favorites = React.lazy(() => import('./pages/Favorites'));
 const Wallet = React.lazy(() => import('./pages/Wallet'));
+const XpRewards = React.lazy(() => import('./pages/XpRewards'));
 const Support = React.lazy(() => import('./pages/Support'));
 const Home = React.lazy(() => import('./pages/Home'));
 const Cart = React.lazy(() => import('./pages/Cart'));
@@ -185,6 +186,7 @@ const Main = () => {
             case 'offers': return <Offers setView={handleViewChange} />;
             case 'favorites': return <Favorites setView={handleViewChange} />;
             case 'wallet': return <Wallet setView={handleViewChange} />;
+            case 'xp': return <XpRewards setView={handleViewChange} />;
             case 'support': return <Support setView={handleViewChange} />;
             case 'payment': return <Payment setView={handleViewChange} />;
             case 'success': return <Success setView={handleViewChange} />;
@@ -199,7 +201,15 @@ const Main = () => {
             case 'campaign-manager': return <CampaignManager setView={handleViewChange} />;
             case 'admin-menu': return <AdminMenuManager setView={handleViewChange} />;
             case 'company': return <Company />;
-            default: return <Home activeCategory={category} setCategory={setCategory} setView={handleViewChange} />;
+            default: return (
+              <Home
+                activeCategory={category}
+                setCategory={setCategory}
+                setView={handleViewChange}
+                searchTerm={searchTerm}
+                setSearchTerm={setSearchTerm}
+              />
+            );
           }
         })()}
       </React.Suspense>
