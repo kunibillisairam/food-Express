@@ -9,7 +9,16 @@ import {
 } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
 import LocationPickerModal from './LocationPickerModal';
+import {
+    fetchSavedAddresses,
+    setDefaultSavedAddress,
+    readCachedAddresses,
+    writeCachedAddresses,
+} from '../services/addressApi';
 import './CustomerShell.css';
+
+const cleanAddrText = (text) =>
+    String(text || '').replace(/\bNear\s+Near\s+/gi, 'Near ').trim();
 
 const CustomerShell = ({
     view,
@@ -18,16 +27,65 @@ const CustomerShell = ({
     setSearchTerm,
     children
 }) => {
-    const { user, logout, updateUser } = useContext(AuthContext);
+    const { user, logout, syncLocalUser } = useContext(AuthContext);
     const { cart } = useContext(CartContext);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [showLocationPicker, setShowLocationPicker] = useState(false);
     const [showAddrDropdown, setShowAddrDropdown] = useState(false);
     const [guestAddress, setGuestAddress] = useState(() => localStorage.getItem('selectedDeliveryAddress') || '');
+    const [savedAddresses, setSavedAddresses] = useState(() => readCachedAddresses(user) || []);
+    const [loadingAddresses, setLoadingAddresses] = useState(false);
+    const [switchingAddrId, setSwitchingAddrId] = useState(null);
     const addrDropdownRef = useRef(null);
 
-    const savedAddresses = Array.isArray(user?.savedAddresses) ? user.savedAddresses : [];
-    const displayAddress = user?.address || guestAddress || 'Select address';
+    const defaultAddr = savedAddresses.find((a) => a.isDefault) || savedAddresses[0] || null;
+    const displayAddress = cleanAddrText(
+        user?.address || defaultAddr?.formattedAddress || guestAddress || 'Select address'
+    );
+
+    const syncAddressesFromBackend = React.useCallback(async (retryCount = 0) => {
+        if (!user) {
+            setSavedAddresses([]);
+            return;
+        }
+        const cached = readCachedAddresses(user);
+        if (cached) {
+            setSavedAddresses(cached);
+        } else {
+            setLoadingAddresses(true);
+        }
+        try {
+            const list = await fetchSavedAddresses();
+            setSavedAddresses(list);
+            writeCachedAddresses(user, list);
+        } catch (err) {
+            if (err.response?.status === 401 && retryCount < 1 && localStorage.getItem('authToken')) {
+                setTimeout(() => syncAddressesFromBackend(retryCount + 1), 350);
+            }
+        } finally {
+            setLoadingAddresses(false);
+        }
+    }, [user]);
+
+    // Sync real MongoDB addresses whenever user logs in / changes
+    useEffect(() => {
+        if (!user) {
+            setSavedAddresses([]);
+            return;
+        }
+        syncAddressesFromBackend();
+    }, [user?._id, user?.username, user?.authToken]);
+
+    // Live-sync when SavedAddressesManager (Profile / Checkout) adds, edits, deletes, or sets default
+    useEffect(() => {
+        const handleExternalUpdate = (e) => {
+            if (Array.isArray(e.detail)) {
+                setSavedAddresses(e.detail);
+            }
+        };
+        window.addEventListener('fe-addresses-updated', handleExternalUpdate);
+        return () => window.removeEventListener('fe-addresses-updated', handleExternalUpdate);
+    }, []);
 
     // Close address dropdown on outside click or Escape key
     useEffect(() => {
@@ -48,25 +106,37 @@ const CustomerShell = ({
         };
     }, [showAddrDropdown]);
 
-    const handleQuickSelectAddress = async (addr) => {
-        const updatedList = savedAddresses.map((a) => ({
-            ...a,
-            isDefault: a.id === addr.id,
-        }));
-        localStorage.setItem('selectedDeliveryAddress', addr.fullAddress);
-        setGuestAddress(addr.fullAddress);
-        setShowAddrDropdown(false);
-        if (user) {
-            try {
-                await updateUser({
-                    address: addr.fullAddress,
-                    savedAddresses: updatedList,
-                });
-            } catch {
-                // Local state already updated via guestAddress
-            }
+    const handleToggleAddrDropdown = () => {
+        const nextOpen = !showAddrDropdown;
+        setShowAddrDropdown(nextOpen);
+        if (nextOpen && user) {
+            syncAddressesFromBackend();
         }
-        toast.success(`Delivering to ${addr.type || 'Selected address'}`);
+    };
+
+    const handleQuickSelectAddress = async (addr) => {
+        const addrId = addr._id;
+        const formatted = cleanAddrText(addr.formattedAddress);
+        if (!addrId) return;
+
+        setSwitchingAddrId(addrId);
+        try {
+            const res = await setDefaultSavedAddress(addrId);
+            const updatedList = Array.isArray(res.addresses) ? res.addresses : [];
+            setSavedAddresses(updatedList);
+            writeCachedAddresses(user, updatedList);
+            localStorage.setItem('selectedDeliveryAddress', formatted);
+            setGuestAddress(formatted);
+            if (syncLocalUser) {
+                syncLocalUser({ address: formatted });
+            }
+            setShowAddrDropdown(false);
+            toast.success(`Delivering to ${addr.addressType || 'selected address'}`);
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to switch address.');
+        } finally {
+            setSwitchingAddrId(null);
+        }
     };
 
     const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
@@ -230,7 +300,7 @@ const CustomerShell = ({
                                 className="fe-location"
                                 aria-expanded={showAddrDropdown}
                                 aria-haspopup="listbox"
-                                onClick={() => setShowAddrDropdown((prev) => !prev)}
+                                onClick={handleToggleAddrDropdown}
                             >
                                 <FiMapPin className="fe-location-icon" />
                                 <div>
@@ -245,17 +315,25 @@ const CustomerShell = ({
                             {showAddrDropdown && (
                                 <div className="fe-addr-dropdown" role="listbox" aria-label="Saved delivery addresses">
                                     <div className="fe-addr-dropdown-header">Choose delivery address</div>
-                                    {savedAddresses.length > 0 ? (
+                                    {loadingAddresses && savedAddresses.length === 0 ? (
+                                        <div className="fe-addr-dropdown-empty">
+                                            Loading saved addresses...
+                                        </div>
+                                    ) : savedAddresses.length > 0 ? (
                                         <div className="fe-addr-dropdown-list">
                                             {savedAddresses.map((addr) => {
-                                                const isActive = addr.fullAddress === user?.address || (!user?.address && addr.isDefault);
-                                                const TypeIcon = addr.type === 'Work' ? FiBriefcase : addr.type === 'Home' ? FiHome : FiMapPin;
+                                                const addrId = addr._id;
+                                                const addrType = addr.addressType || 'Home';
+                                                const addrLine = cleanAddrText(addr.formattedAddress);
+                                                const isActive = Boolean(addr.isDefault);
+                                                const TypeIcon = addrType === 'Work' ? FiBriefcase : addrType === 'Home' ? FiHome : FiMapPin;
                                                 return (
                                                     <button
-                                                        key={addr.id || addr.fullAddress}
+                                                        key={addrId || addrLine}
                                                         type="button"
                                                         role="option"
                                                         aria-selected={isActive}
+                                                        disabled={switchingAddrId === addrId}
                                                         className={`fe-addr-dropdown-item ${isActive ? 'active' : ''}`}
                                                         onClick={() => handleQuickSelectAddress(addr)}
                                                     >
@@ -264,11 +342,11 @@ const CustomerShell = ({
                                                         </span>
                                                         <span className="fe-addr-dropdown-text">
                                                             <span className="fe-addr-dropdown-type">
-                                                                {addr.type || 'Address'}
-                                                                {addr.receiverName ? ` • ${addr.receiverName}` : ''}
+                                                                {addrType}
+                                                                {addr.fullName ? ` • ${addr.fullName}` : ''}
                                                             </span>
                                                             <span className="fe-addr-dropdown-line">
-                                                                {addr.fullAddress}
+                                                                {addrLine}
                                                             </span>
                                                         </span>
                                                         {isActive && <FiCheck className="fe-addr-dropdown-check" size={16} />}
@@ -387,7 +465,10 @@ const CustomerShell = ({
             <LocationPickerModal
                 isOpen={showLocationPicker}
                 onClose={() => setShowLocationPicker(false)}
-                onAddressSaved={(addr) => setGuestAddress(addr)}
+                onAddressSaved={(addr) => {
+                    setGuestAddress(addr);
+                    if (user) syncAddressesFromBackend();
+                }}
             />
         </div>
     );

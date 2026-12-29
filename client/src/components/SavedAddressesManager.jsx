@@ -113,6 +113,17 @@ const SavedAddressesManager = ({
         loadAddresses();
     }, [user?._id, user?.username, user?.authToken]);
 
+    // Keep Profile/Checkout list live-synced when default changes from top navbar dropdown
+    useEffect(() => {
+        const handleExternalUpdate = (e) => {
+            if (Array.isArray(e.detail)) {
+                setAddresses(e.detail);
+            }
+        };
+        window.addEventListener('fe-addresses-updated', handleExternalUpdate);
+        return () => window.removeEventListener('fe-addresses-updated', handleExternalUpdate);
+    }, []);
+
     const syncUserDefaultAddress = (list) => {
         const def = list.find((a) => a.isDefault) || list[0] || null;
         if (syncLocalUser) {

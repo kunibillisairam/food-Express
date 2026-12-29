@@ -37,6 +37,11 @@ export const writeCachedAddresses = (user, addresses) => {
     } catch {
         // Ignore storage quota errors
     }
+    try {
+        window.dispatchEvent(new CustomEvent('fe-addresses-updated', { detail: addresses }));
+    } catch {
+        // Ignore in non-browser environments
+    }
 };
 
 export const clearCachedAddresses = (user) => {
