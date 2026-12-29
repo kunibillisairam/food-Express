@@ -34,7 +34,7 @@ const MapClickHandler = ({ onPick }) => {
     return null;
 };
 
-const LocationPickerModal = ({ isOpen, onClose, onAddressSaved }) => {
+const LocationPickerModal = ({ isOpen, onClose, onAddressSaved, onLocationPicked = null }) => {
     const { user, updateUser } = useContext(AuthContext);
 
     const [step, setStep] = useState('map'); // 'map' | 'details'
@@ -50,6 +50,7 @@ const LocationPickerModal = ({ isOpen, onClose, onAddressSaved }) => {
     const [geocoding, setGeocoding] = useState(false);
     const [locationError, setLocationError] = useState('');
     const [resolvedAddress, setResolvedAddress] = useState('');
+    const [resolvedAddressDetails, setResolvedAddressDetails] = useState(null);
 
     // Address Details form
     const [fullAddress, setFullAddress] = useState('');
@@ -77,6 +78,7 @@ const LocationPickerModal = ({ isOpen, onClose, onAddressSaved }) => {
             const data = await res.json();
             const display = data?.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
             setResolvedAddress(display);
+            setResolvedAddressDetails(data?.address || null);
             setFullAddress(display);
         } catch {
             setResolvedAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
@@ -179,12 +181,25 @@ const LocationPickerModal = ({ isOpen, onClose, onAddressSaved }) => {
         setMapCenter([lat, lng]);
         setHasPickedLocation(true);
         setResolvedAddress(place.display_name);
+        setResolvedAddressDetails(place.address || null);
         setFullAddress(place.display_name);
     };
 
     const handleConfirmLocation = () => {
         if (!hasPickedLocation || !coords) {
             toast.error('Please pick a location on the map or use Current Location first.');
+            return;
+        }
+        // When opened from AddressFormModal ("Pick on Map"), immediately return the picked location
+        // instead of opening a second "Enter Address Details" form.
+        if (typeof onLocationPicked === 'function') {
+            onLocationPicked({
+                lat: coords[0],
+                lng: coords[1],
+                displayName: resolvedAddress,
+                addressDetails: resolvedAddressDetails || {}
+            });
+            onClose();
             return;
         }
         setStep('details');

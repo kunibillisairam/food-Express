@@ -109,25 +109,36 @@ const AddressFormModal = ({ isOpen, onClose, onSave, initialAddress = null, user
         });
     };
 
-    const handleMapPicked = (formatted, entry) => {
+    const handleMapPicked = ({ lat, lng, displayName, addressDetails }) => {
         setShowMap(false);
-        if (entry) {
-            const parts = String(formatted || '').split(',').map((s) => s.trim()).filter(Boolean);
-            const pinMatch = String(formatted || '').match(/\b(\d{6})\b/);
-            setForm((prev) => ({
-                ...prev,
-                houseFlatBuilding: entry.houseNo || prev.houseFlatBuilding,
-                areaStreetLocality: entry.building
-                    ? `${entry.building}, ${parts.slice(1, 3).join(', ')}`.replace(/, $/, '')
-                    : (parts.slice(0, 2).join(', ') || prev.areaStreetLocality),
-                landmark: entry.landmark || prev.landmark,
-                city: prev.city || (parts.length >= 3 ? parts[parts.length - 3] : ''),
-                state: prev.state || (parts.length >= 2 ? parts[parts.length - 2].replace(/\d+/g, '').trim() : ''),
-                pincode: prev.pincode || (pinMatch ? pinMatch[1] : ''),
-                lat: entry.lat ?? prev.lat,
-                lng: entry.lng ?? prev.lng,
-            }));
-        }
+        const ad = addressDetails || {};
+        const parts = String(displayName || '').split(',').map((s) => s.trim()).filter(Boolean);
+        const pinMatch = String(displayName || '').match(/\b(\d{6})\b/);
+
+        const autoHouse = [ad.house_number, ad.building, ad.amenity].filter(Boolean).join(', ');
+        const autoArea = [ad.road, ad.neighbourhood, ad.suburb || ad.quarter].filter(Boolean).join(', ');
+        const autoCity = ad.city || ad.town || ad.village || ad.state_district || (parts.length >= 3 ? parts[parts.length - 3] : '');
+        const autoState = ad.state || (parts.length >= 2 ? parts[parts.length - 2].replace(/\d+/g, '').trim() : '');
+        const autoPin = ad.postcode ? String(ad.postcode).replace(/\D/g, '').slice(0, 6) : (pinMatch ? pinMatch[1] : '');
+
+        setForm((prev) => ({
+            ...prev,
+            houseFlatBuilding: autoHouse || prev.houseFlatBuilding,
+            areaStreetLocality: autoArea || parts.slice(0, 2).join(', ') || prev.areaStreetLocality,
+            city: autoCity || prev.city,
+            state: autoState || prev.state,
+            pincode: autoPin || prev.pincode,
+            lat: lat ?? prev.lat,
+            lng: lng ?? prev.lng,
+        }));
+        setErrors((prev) => ({
+            ...prev,
+            areaStreetLocality: '',
+            city: '',
+            state: '',
+            pincode: '',
+            ...(autoHouse ? { houseFlatBuilding: '' } : {})
+        }));
     };
 
     return (
@@ -312,7 +323,7 @@ const AddressFormModal = ({ isOpen, onClose, onSave, initialAddress = null, user
                 <LocationPickerModal
                     isOpen={showMap}
                     onClose={() => setShowMap(false)}
-                    onAddressSaved={handleMapPicked}
+                    onLocationPicked={handleMapPicked}
                 />
             )}
         </>

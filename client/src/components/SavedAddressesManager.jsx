@@ -39,7 +39,7 @@ const SavedAddressesManager = ({
     const [confirmDelete, setConfirmDelete] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
-    const loadAddresses = useCallback(async () => {
+    const loadAddresses = useCallback(async (retryCount = 0) => {
         if (!user) {
             setAddresses([]);
             setLoading(false);
@@ -56,6 +56,11 @@ const SavedAddressesManager = ({
                 onSelectAddress(def);
             }
         } catch (err) {
+            // Auto-retry once if authToken arrived shortly after initial page load
+            if (err.response?.status === 401 && retryCount < 1 && localStorage.getItem('authToken')) {
+                setTimeout(() => loadAddresses(retryCount + 1), 350);
+                return;
+            }
             const msg = err.response?.data?.message || 'Could not load saved addresses. Please try again.';
             setError(msg);
         } finally {
@@ -65,7 +70,7 @@ const SavedAddressesManager = ({
 
     useEffect(() => {
         loadAddresses();
-    }, [user?._id, user?.username]);
+    }, [user?._id, user?.username, user?.authToken]);
 
     const syncUserDefaultAddress = (list) => {
         const def = list.find((a) => a.isDefault) || list[0] || null;

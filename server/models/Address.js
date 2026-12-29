@@ -86,7 +86,7 @@ addressSchema.methods.formatAddress = function () {
     const parts = [
         this.houseFlatBuilding,
         this.areaStreetLocality,
-        this.landmark ? `Near ${this.landmark}` : '',
+        this.landmark ? (/^near\b/i.test(this.landmark.trim()) ? this.landmark.trim() : `Near ${this.landmark.trim()}`) : '',
         this.city,
         this.state ? `${this.state}${this.pincode ? ` - ${this.pincode}` : ''}` : this.pincode
     ].filter(Boolean);
