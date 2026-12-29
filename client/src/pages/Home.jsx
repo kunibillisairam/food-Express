@@ -170,21 +170,41 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         fetchMenu();
     }, []);
 
-    // Fetch ratings summary
+    // Fetch ratings summary (keyed by both numeric id and lowercase foodName)
     useEffect(() => {
         const fetchRatings = async () => {
             try {
                 const res = await axios.get(`${API_BASE_URL}/api/reviews/summary`);
                 const ratingMap = {};
-                res.data.forEach(item => {
-                    ratingMap[item._id] = item.averageRating;
-                });
+                if (Array.isArray(res.data)) {
+                    res.data.forEach(item => {
+                        if (item._id !== undefined && item._id !== null && item._id !== '') {
+                            ratingMap[item._id] = item.averageRating;
+                        }
+                        if (item.foodName) {
+                            ratingMap[item.foodName.toLowerCase()] = item.averageRating;
+                        }
+                    });
+                }
                 setRatings(ratingMap);
             } catch (err) {
                 console.error("Failed to fetch ratings", err);
             }
         };
         fetchRatings();
+
+        const handleRatingsUpdated = (e) => {
+            const { foodId, foodName, averageRating } = e.detail || {};
+            if (!averageRating) return;
+            setRatings(prev => {
+                const next = { ...prev };
+                if (foodId > 0) next[foodId] = averageRating;
+                if (foodName) next[String(foodName).trim().toLowerCase()] = averageRating;
+                return next;
+            });
+        };
+        window.addEventListener('fe-ratings-updated', handleRatingsUpdated);
+        return () => window.removeEventListener('fe-ratings-updated', handleRatingsUpdated);
     }, []);
 
     // Fetch active coupons for Exclusive Offers strip
@@ -264,7 +284,8 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
     const showAppSection = !isStandalone && (localStorage.getItem('pwa_installed') !== 'true');
 
     const getItemRating = useCallback((item) => {
-        const apiRating = ratings[item.id] || ratings[item._id] || 0;
+        const nameKey = String(item?.name || '').trim().toLowerCase();
+        const apiRating = ratings[item.id] || ratings[item._id] || (nameKey ? ratings[nameKey] : 0) || item.averageRating || 0;
         if (apiRating > 0) return Number(apiRating);
         if (item.rating > 0) return Number(item.rating);
         const stableKey = item.id ?? item._id ?? item.name;
@@ -622,7 +643,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                                             item={item}
                                             handleAdd={handleAdd}
                                             setCategory={setCategory}
-                                            rating={ratings[item.id] || ratings[item._id] || 0}
+                                            rating={ratings[item.id] || ratings[item._id] || ratings[String(item.name || '').trim().toLowerCase()] || item.averageRating || 0}
                                             onOpenDetails={(food) => setView('food-details', food)}
                                         />
                                     ))
@@ -676,6 +697,8 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                                         alt={item.name}
                                         className="fe-reorder-img"
                                         loading="lazy"
+                                        decoding="async"
+                                        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/veg_pizza.png'; }}
                                     />
                                     <div className="fe-reorder-info">
                                         <h3 className="fe-reorder-name">{item.name}</h3>
@@ -699,47 +722,55 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     </section>
                 )}
 
-                {/* 5. Popular Near You */}
+                {/* 5. Explore by Kitchen (real menu-backed stats, no fabricated ratings/times) */}
                 {showDiscoverySections && (
-                    <section className="fe-home-section" aria-label="Popular Near You">
+                    <section className="fe-home-section" aria-label="Explore by Kitchen">
                         <div className="fe-section-header">
                             <div className="fe-section-title-group">
-                                <h2 className="fe-section-title">Top Kitchens Near You</h2>
-                                <p className="fe-section-subtitle">Top-rated kitchens delivering fast in your area</p>
+                                <h2 className="fe-section-title">Explore by Kitchen</h2>
+                                <p className="fe-section-subtitle">Freshly prepared dishes grouped by your favorite cuisines</p>
                             </div>
                         </div>
 
                         <div className="fe-restaurants-grid">
-                            {POPULAR_RESTAURANTS.map((rest) => (
-                                <article
-                                    key={rest.id}
-                                    className="fe-restaurant-card"
-                                    onClick={() => handleRestaurantClick(rest)}
-                                >
-                                    <div className="fe-restaurant-img-wrap">
-                                        <img
-                                            src={rest.image}
-                                            alt={rest.name}
-                                            loading="lazy"
-                                            decoding="async"
-                                        />
-                                        <span className="fe-restaurant-offer-overlay">{rest.offer}</span>
-                                    </div>
-                                    <div className="fe-restaurant-body">
-                                        <h3 className="fe-restaurant-name">{rest.name}</h3>
-                                        <div className="fe-restaurant-meta">
-                                            <FaStar className="fe-card-star" aria-hidden="true" />
-                                            <span>{rest.rating.toFixed(1)}</span>
-                                            <span className="fe-restaurant-meta-dot">•</span>
-                                            <span>{rest.time}</span>
+                            {POPULAR_RESTAURANTS.map((rest) => {
+                                const matching = foodItems.filter(
+                                    (f) => (f.category || '').toLowerCase() === rest.category.toLowerCase()
+                                );
+                                const minPrice = matching.length > 0
+                                    ? Math.min(...matching.map((f) => Number(f.price) || 0).filter((p) => p > 0))
+                                    : null;
+                                const countLabel = matching.length > 0
+                                    ? `${matching.length} ${matching.length === 1 ? 'dish' : 'dishes'}`
+                                    : 'View menu';
+                                const priceBadge = minPrice ? `Starting at ₹${minPrice}` : 'Explore menu';
+
+                                return (
+                                    <article
+                                        key={rest.id}
+                                        className="fe-restaurant-card"
+                                        onClick={() => handleRestaurantClick(rest)}
+                                    >
+                                        <div className="fe-restaurant-img-wrap">
+                                            <img
+                                                src={rest.image}
+                                                alt={rest.name}
+                                                loading="lazy"
+                                                decoding="async"
+                                                onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/hero_food.png'; }}
+                                            />
+                                            <span className="fe-restaurant-offer-overlay">{priceBadge}</span>
                                         </div>
-                                        <div className="fe-restaurant-cuisine">{rest.cuisine}</div>
-                                        <div className="fe-restaurant-location">
-                                            <FiMapPin aria-hidden="true" /> {rest.distance}
+                                        <div className="fe-restaurant-body">
+                                            <h3 className="fe-restaurant-name">{rest.name}</h3>
+                                            <div className="fe-restaurant-cuisine">{rest.cuisine}</div>
+                                            <div className="fe-restaurant-location" style={{ color: '#C2520A', fontWeight: 600 }}>
+                                                {countLabel} →
+                                            </div>
                                         </div>
-                                    </div>
-                                </article>
-                            ))}
+                                    </article>
+                                );
+                            })}
                         </div>
                     </section>
                 )}
