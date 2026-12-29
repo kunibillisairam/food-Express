@@ -1,10 +1,11 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useState, useEffect, useRef } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { CartContext } from '../context/CartContext';
 import {
     FiHome, FiShoppingBag, FiHeart, FiTag, FiCreditCard,
     FiUser, FiHeadphones, FiLogOut, FiGift, FiSearch,
-    FiBell, FiMapPin, FiShoppingCart, FiMenu, FiX, FiShield, FiAward
+    FiBell, FiMapPin, FiShoppingCart, FiMenu, FiX, FiShield, FiAward,
+    FiCheck, FiPlus, FiChevronDown, FiBriefcase
 } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
 import LocationPickerModal from './LocationPickerModal';
@@ -17,13 +18,56 @@ const CustomerShell = ({
     setSearchTerm,
     children
 }) => {
-    const { user, logout } = useContext(AuthContext);
+    const { user, logout, updateUser } = useContext(AuthContext);
     const { cart } = useContext(CartContext);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [showLocationPicker, setShowLocationPicker] = useState(false);
+    const [showAddrDropdown, setShowAddrDropdown] = useState(false);
     const [guestAddress, setGuestAddress] = useState(() => localStorage.getItem('selectedDeliveryAddress') || '');
+    const addrDropdownRef = useRef(null);
 
+    const savedAddresses = Array.isArray(user?.savedAddresses) ? user.savedAddresses : [];
     const displayAddress = user?.address || guestAddress || 'Select address';
+
+    // Close address dropdown on outside click or Escape key
+    useEffect(() => {
+        if (!showAddrDropdown) return;
+        const onClickOutside = (e) => {
+            if (addrDropdownRef.current && !addrDropdownRef.current.contains(e.target)) {
+                setShowAddrDropdown(false);
+            }
+        };
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setShowAddrDropdown(false);
+        };
+        document.addEventListener('mousedown', onClickOutside);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', onClickOutside);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [showAddrDropdown]);
+
+    const handleQuickSelectAddress = async (addr) => {
+        const updatedList = savedAddresses.map((a) => ({
+            ...a,
+            isDefault: a.id === addr.id,
+        }));
+        localStorage.setItem('selectedDeliveryAddress', addr.fullAddress);
+        setGuestAddress(addr.fullAddress);
+        setShowAddrDropdown(false);
+        if (user) {
+            try {
+                await updateUser({
+                    address: addr.fullAddress,
+                    savedAddresses: updatedList,
+                });
+            } catch {
+                // Local state already updated via guestAddress
+            }
+        }
+        toast.success(`Delivering to ${addr.type || 'Selected address'}`);
+    };
 
     const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
 
@@ -180,19 +224,79 @@ const CustomerShell = ({
                         >
                             <FiMenu />
                         </button>
-                        <button
-                            type="button"
-                            className="fe-location"
-                            onClick={() => setShowLocationPicker(true)}
-                        >
-                            <FiMapPin className="fe-location-icon" />
-                            <div>
-                                <div className="fe-location-label">Delivery to</div>
-                                <div className="fe-location-val">
-                                    {displayAddress.slice(0, 28)} ▾
+                        <div className="fe-location-dropdown-wrap" ref={addrDropdownRef}>
+                            <button
+                                type="button"
+                                className="fe-location"
+                                aria-expanded={showAddrDropdown}
+                                aria-haspopup="listbox"
+                                onClick={() => setShowAddrDropdown((prev) => !prev)}
+                            >
+                                <FiMapPin className="fe-location-icon" />
+                                <div>
+                                    <div className="fe-location-label">Delivery to</div>
+                                    <div className="fe-location-val">
+                                        {displayAddress.slice(0, 28)}
+                                        <FiChevronDown className={`fe-location-chevron ${showAddrDropdown ? 'open' : ''}`} />
+                                    </div>
                                 </div>
-                            </div>
-                        </button>
+                            </button>
+
+                            {showAddrDropdown && (
+                                <div className="fe-addr-dropdown" role="listbox" aria-label="Saved delivery addresses">
+                                    <div className="fe-addr-dropdown-header">Choose delivery address</div>
+                                    {savedAddresses.length > 0 ? (
+                                        <div className="fe-addr-dropdown-list">
+                                            {savedAddresses.map((addr) => {
+                                                const isActive = addr.fullAddress === user?.address || (!user?.address && addr.isDefault);
+                                                const TypeIcon = addr.type === 'Work' ? FiBriefcase : addr.type === 'Home' ? FiHome : FiMapPin;
+                                                return (
+                                                    <button
+                                                        key={addr.id || addr.fullAddress}
+                                                        type="button"
+                                                        role="option"
+                                                        aria-selected={isActive}
+                                                        className={`fe-addr-dropdown-item ${isActive ? 'active' : ''}`}
+                                                        onClick={() => handleQuickSelectAddress(addr)}
+                                                    >
+                                                        <span className="fe-addr-dropdown-icon">
+                                                            <TypeIcon size={15} />
+                                                        </span>
+                                                        <span className="fe-addr-dropdown-text">
+                                                            <span className="fe-addr-dropdown-type">
+                                                                {addr.type || 'Address'}
+                                                                {addr.receiverName ? ` • ${addr.receiverName}` : ''}
+                                                            </span>
+                                                            <span className="fe-addr-dropdown-line">
+                                                                {addr.fullAddress}
+                                                            </span>
+                                                        </span>
+                                                        {isActive && <FiCheck className="fe-addr-dropdown-check" size={16} />}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <div className="fe-addr-dropdown-empty">
+                                            No saved addresses yet. Add one below to switch instantly.
+                                        </div>
+                                    )}
+                                    <div className="fe-addr-dropdown-footer">
+                                        <button
+                                            type="button"
+                                            className="fe-addr-dropdown-add"
+                                            onClick={() => {
+                                                setShowAddrDropdown(false);
+                                                setShowLocationPicker(true);
+                                            }}
+                                        >
+                                            <FiPlus size={15} />
+                                            <span>Add / Pick New Address</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     </div>
 
                     <div className="fe-search-wrap">
