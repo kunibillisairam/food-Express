@@ -3,28 +3,78 @@ import { AuthProvider, AuthContext } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import Navbar from './components/Navbar';
 import CustomerShell from './components/CustomerShell';
-const FoodDetails = React.lazy(() => import('./pages/FoodDetails'));
-const Offers = React.lazy(() => import('./pages/Offers'));
-const Favorites = React.lazy(() => import('./pages/Favorites'));
-const Wallet = React.lazy(() => import('./pages/Wallet'));
-const XpRewards = React.lazy(() => import('./pages/XpRewards'));
-const Support = React.lazy(() => import('./pages/Support'));
-const Home = React.lazy(() => import('./pages/Home'));
-const Cart = React.lazy(() => import('./pages/Cart'));
-const Payment = React.lazy(() => import('./pages/Payment'));
-const Success = React.lazy(() => import('./pages/Success'));
+import FoodDetails from './pages/FoodDetails';
+import Offers from './pages/Offers';
+import Favorites from './pages/Favorites';
+import Wallet from './pages/Wallet';
+import XpRewards from './pages/XpRewards';
+import Support from './pages/Support';
+import Home from './pages/Home';
+import Cart from './pages/Cart';
+import Payment from './pages/Payment';
+import Success from './pages/Success';
 import Login from './pages/Login';
-const Signup = React.lazy(() => import('./pages/Signup'));
+import Signup from './pages/Signup';
+import MyOrders from './pages/MyOrders';
+import Profile from './pages/Profile';
+import Company from './pages/Company';
 const AdminOrders = React.lazy(() => import('./pages/AdminOrders'));
 const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard'));
-const MyOrders = React.lazy(() => import('./pages/MyOrders'));
-const Profile = React.lazy(() => import('./pages/Profile'));
 const DeliveryTracker = React.lazy(() => import('./pages/DeliveryTracker'));
 const Fabricator = React.lazy(() => import('./pages/Fabricator'));
 const DeliveryDashboard = React.lazy(() => import('./pages/DeliveryDashboard'));
 const CampaignManager = React.lazy(() => import('./pages/CampaignManager'));
 const AdminMenuManager = React.lazy(() => import('./pages/AdminMenuManager'));
-const Company = React.lazy(() => import('./pages/Company'));
+
+class RouteErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+  componentDidCatch(error) {
+    console.error('[RouteErrorBoundary]', error);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: '48px 20px', textAlign: 'center', maxWidth: '460px', margin: '0 auto' }}>
+          <h2 style={{ margin: '0 0 8px', color: '#222222' }}>Something went wrong loading this page</h2>
+          <p style={{ margin: '0 0 18px', color: '#666666', fontSize: '14px' }}>
+            Please return to the home page or refresh once.
+          </p>
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false });
+                if (this.props.onGoHome) this.props.onGoHome();
+              }}
+              style={{ border: 'none', background: '#C2520A', color: '#FFFFFF', padding: '10px 18px', borderRadius: '10px', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Go Home
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              style={{ border: '1px solid #DDD2C5', background: '#FFFFFF', color: '#333333', padding: '10px 18px', borderRadius: '10px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Refresh
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 import Footer from './components/Footer';
 import StarfieldBackground from './components/StarfieldBackground';
@@ -146,15 +196,19 @@ const Main = () => {
       : (currentHash || 'home');
     window.history.replaceState({ view: initialView }, '', initialView === 'home' ? window.location.pathname : `#${initialView}`);
 
-    const handlePopState = (event) => {
-      const requested = event.state?.view || window.location.hash.replace('#', '') || 'home';
+    const syncFromLocation = (event) => {
+      const requested = (event && event.state?.view) || window.location.hash.replace('#', '') || 'home';
       const safeView = (ADMIN_VIEWS.includes(requested) && !getStoredIsAdmin()) ? 'home' : requested;
       setView(safeView);
       window.scrollTo(0, 0);
     };
 
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('hashchange', syncFromLocation);
+    };
   }, []);
 
   // Strict route guard: never allow non-admin or logged-out users to stay on an admin view
@@ -192,62 +246,52 @@ const Main = () => {
   };
 
   const renderView = () => {
+    const homeEl = (
+      <Home
+        activeCategory={category}
+        setCategory={setCategory}
+        setView={handleViewChange}
+        searchTerm={searchTerm}
+        setSearchTerm={setSearchTerm}
+      />
+    );
+
     return (
-      <React.Suspense fallback={
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh', flexDirection: 'column', gap: '15px' }}>
-          <div className="spinner-mini" style={{ width: '40px', height: '40px', border: '3px solid rgba(255, 71, 87, 0.1)', borderTopColor: '#ff4757', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
-          <div style={{ color: '#ff4757', fontWeight: 'bold', fontSize: '0.9rem', letterSpacing: '1px' }}>LOADING NEURAL GRID...</div>
-        </div>
-      }>
-        {(() => {
-          switch (view) {
-            case 'home': return (
-              <Home
-                activeCategory={category}
-                setCategory={setCategory}
-                setView={handleViewChange}
-                searchTerm={searchTerm}
-                setSearchTerm={setSearchTerm}
-              />
-            );
-            case 'cart': return <Cart setView={handleViewChange} />;
-            case 'food-details': return <FoodDetails item={selectedFoodItem} setView={handleViewChange} />;
-            case 'offers': return <Offers setView={handleViewChange} />;
-            case 'favorites': return <Favorites setView={handleViewChange} />;
-            case 'wallet': return <Wallet setView={handleViewChange} />;
-            case 'xp': return <XpRewards setView={handleViewChange} />;
-            case 'support': return <Support setView={handleViewChange} />;
-            case 'payment': return <Payment setView={handleViewChange} />;
-            case 'success': return <Success setView={handleViewChange} />;
-            case 'admin-orders': return user?.role === 'admin'
-              ? <AdminOrders setView={handleViewChange} />
-              : <Home activeCategory={category} setCategory={setCategory} setView={handleViewChange} searchTerm={searchTerm} setSearchTerm={setSearchTerm} />;
-            case 'my-orders': return <MyOrders setView={handleViewChange} />;
-            case 'profile': return <Profile setView={handleViewChange} />;
-            case 'login': return <Login setView={handleViewChange} />;
-            case 'signup': return <Signup setView={handleViewChange} />;
-            case 'quantum-tracker': return <DeliveryTracker setView={handleViewChange} orderId={selectedOrderId} />;
-            case 'fabricator': return <Fabricator setView={handleViewChange} />;
-            case 'delivery-partner': return <DeliveryDashboard setView={handleViewChange} />;
-            case 'campaign-manager': return user?.role === 'admin'
-              ? <CampaignManager setView={handleViewChange} />
-              : <Home activeCategory={category} setCategory={setCategory} setView={handleViewChange} searchTerm={searchTerm} setSearchTerm={setSearchTerm} />;
-            case 'admin-menu': return user?.role === 'admin'
-              ? <AdminMenuManager setView={handleViewChange} />
-              : <Home activeCategory={category} setCategory={setCategory} setView={handleViewChange} searchTerm={searchTerm} setSearchTerm={setSearchTerm} />;
-            case 'company': return <Company />;
-            default: return (
-              <Home
-                activeCategory={category}
-                setCategory={setCategory}
-                setView={handleViewChange}
-                searchTerm={searchTerm}
-                setSearchTerm={setSearchTerm}
-              />
-            );
-          }
-        })()}
-      </React.Suspense>
+      <RouteErrorBoundary resetKey={view} onGoHome={() => handleViewChange('home')}>
+        <React.Suspense fallback={
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh', flexDirection: 'column', gap: '15px' }}>
+            <div className="spinner-mini" style={{ width: '40px', height: '40px', border: '3px solid rgba(194, 82, 10, 0.15)', borderTopColor: '#C2520A', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+            <div style={{ color: '#C2520A', fontWeight: 'bold', fontSize: '0.9rem' }}>Loading...</div>
+          </div>
+        }>
+          {(() => {
+            switch (view) {
+              case 'home': return homeEl;
+              case 'cart': return <Cart setView={handleViewChange} />;
+              case 'food-details': return selectedFoodItem ? <FoodDetails item={selectedFoodItem} setView={handleViewChange} /> : homeEl;
+              case 'offers': return <Offers setView={handleViewChange} />;
+              case 'favorites': return <Favorites setView={handleViewChange} />;
+              case 'wallet': return <Wallet setView={handleViewChange} />;
+              case 'xp': return <XpRewards setView={handleViewChange} />;
+              case 'support': return <Support setView={handleViewChange} />;
+              case 'payment': return <Payment setView={handleViewChange} />;
+              case 'success': return <Success setView={handleViewChange} />;
+              case 'admin-orders': return user?.role === 'admin' ? <AdminOrders setView={handleViewChange} /> : homeEl;
+              case 'my-orders': return <MyOrders setView={handleViewChange} />;
+              case 'profile': return <Profile setView={handleViewChange} />;
+              case 'login': return <Login setView={handleViewChange} />;
+              case 'signup': return <Signup setView={handleViewChange} />;
+              case 'quantum-tracker': return <DeliveryTracker setView={handleViewChange} orderId={selectedOrderId} />;
+              case 'fabricator': return <Fabricator setView={handleViewChange} />;
+              case 'delivery-partner': return <DeliveryDashboard setView={handleViewChange} />;
+              case 'campaign-manager': return user?.role === 'admin' ? <CampaignManager setView={handleViewChange} /> : homeEl;
+              case 'admin-menu': return user?.role === 'admin' ? <AdminMenuManager setView={handleViewChange} /> : homeEl;
+              case 'company': return <Company />;
+              default: return homeEl;
+            }
+          })()}
+        </React.Suspense>
+      </RouteErrorBoundary>
     );
   };
 
