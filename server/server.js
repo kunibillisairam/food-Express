@@ -2185,7 +2185,12 @@ app.get('/api/reviews/:foodId', async (req, res) => {
         }
 
         if (clauses.length === 0) return res.json([]);
-        const reviews = await Review.find({ $or: clauses }).sort({ updatedAt: -1, createdAt: -1 }).lean();
+        const limitVal = Number(req.query.limit);
+        let query = Review.find({ $or: clauses }).sort({ rating: -1, updatedAt: -1, createdAt: -1 });
+        if (Number.isFinite(limitVal) && limitVal > 0) {
+            query = query.limit(Math.min(limitVal, 50));
+        }
+        const reviews = await query.lean();
         res.json(reviews);
     } catch (err) {
         res.status(500).json({ error: err.message });
