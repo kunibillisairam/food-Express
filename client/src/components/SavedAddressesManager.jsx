@@ -21,6 +21,9 @@ const getTypeIcon = (type) => {
     return FiHome;
 };
 
+const cleanFormattedAddress = (text) =>
+    String(text || '').replace(/\bNear\s+Near\s+/gi, 'Near ').trim();
+
 const SavedAddressesManager = ({
     mode = 'profile', // 'profile' | 'checkout'
     selectedAddressId = null,
@@ -33,12 +36,12 @@ const SavedAddressesManager = ({
     const [addresses, setAddresses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [expandedId, setExpandedId] = useState(null);
     const [showFormModal, setShowFormModal] = useState(false);
     const [editingAddress, setEditingAddress] = useState(null);
     const [saving, setSaving] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(null);
     const [deleting, setDeleting] = useState(false);
-    const [expandedId, setExpandedId] = useState(null);
 
     const loadAddresses = useCallback(async (retryCount = 0) => {
         if (!user) {
@@ -162,13 +165,13 @@ const SavedAddressesManager = ({
 
                 <button
                     type="button"
-                    className="fe-addr-add-btn"
+                    className={`fe-addr-add-btn ${addresses.length === 0 ? 'solid' : ''}`}
                     onClick={() => {
                         setEditingAddress(null);
                         setShowFormModal(true);
                     }}
                 >
-                    <FiPlus size={14} /> Add New
+                    <FiPlus size={15} /> Add New Address
                 </button>
             </div>
 
@@ -206,41 +209,45 @@ const SavedAddressesManager = ({
                     </button>
                 </div>
             ) : (
-                <div className="fe-addr-list">
+                <div className="fe-addr-compact-list">
                     {addresses.map((addr) => {
                         const TypeIcon = getTypeIcon(addr.addressType);
                         const isSelected = mode === 'checkout' && selectedAddressId === addr._id;
                         const isExpanded = expandedId === addr._id;
+                        const cleanFull = cleanFormattedAddress(addr.formattedAddress);
+                        const shortLine = addr.houseFlatBuilding && addr.areaStreetLocality
+                            ? `${addr.houseFlatBuilding}, ${addr.areaStreetLocality}`
+                            : cleanFull;
+
                         return (
                             <article
                                 key={addr._id}
                                 className={`fe-addr-row-card ${isSelected ? 'is-selected' : ''} ${isExpanded ? 'is-expanded' : ''}`}
                             >
-                                {/* Compact Single-Row Summary (click to expand / collapse) */}
+                                {/* Single-row collapsed summary — click to expand full address & actions */}
                                 <button
                                     type="button"
                                     className="fe-addr-summary-row"
                                     aria-expanded={isExpanded}
-                                    onClick={() => setExpandedId(isExpanded ? null : addr._id)}
+                                    onClick={() => setExpandedId((prev) => (prev === addr._id ? null : addr._id))}
                                 >
-                                    <span className="fe-addr-type-badge compact">
+                                    <span className="fe-addr-type-badge">
                                         <TypeIcon size={13} /> {addr.addressType}
                                     </span>
 
-                                    {addr.isDefault && (
-                                        <span className="fe-addr-default-pill compact">
-                                            <FiStar size={10} /> Default
-                                        </span>
-                                    )}
-
-                                    <span className="fe-addr-one-line">
-                                        {addr.formattedAddress}
+                                    <span className="fe-addr-single-line" title={cleanFull}>
+                                        {shortLine}
                                     </span>
 
                                     <span className="fe-addr-summary-right">
+                                        {addr.isDefault && (
+                                            <span className="fe-addr-default-pill">
+                                                <FiStar size={10} /> Default
+                                            </span>
+                                        )}
                                         {isSelected && (
-                                            <span className="fe-addr-selected-dot">
-                                                <FiCheck size={12} /> Selected
+                                            <span className="fe-addr-selected-dot" title="Selected for delivery">
+                                                <FiCheck size={12} />
                                             </span>
                                         )}
                                         <FiChevronDown
@@ -250,12 +257,12 @@ const SavedAddressesManager = ({
                                     </span>
                                 </button>
 
-                                {/* Expanded Full Details & Interactive Actions (shown ONLY on click) */}
+                                {/* Expanded details & interactive actions (hidden until user clicks the row) */}
                                 {isExpanded && (
-                                    <div className="fe-addr-expanded">
+                                    <div className="fe-addr-expanded-panel">
                                         <div className="fe-addr-body">
                                             <div className="fe-addr-name">{addr.fullName}</div>
-                                            <div className="fe-addr-text">{addr.formattedAddress}</div>
+                                            <div className="fe-addr-text">{cleanFull}</div>
                                             {addr.landmark && (
                                                 <div className="fe-addr-phone">Landmark: {addr.landmark}</div>
                                             )}
@@ -314,20 +321,6 @@ const SavedAddressesManager = ({
                         );
                     })}
                 </div>
-            )}
-
-            {!loading && addresses.length > 0 && mode === 'profile' && (
-                <button
-                    type="button"
-                    className="fe-addr-add-btn solid"
-                    style={{ width: '100%', justifyContent: 'center', padding: '10px 16px', marginTop: '2px' }}
-                    onClick={() => {
-                        setEditingAddress(null);
-                        setShowFormModal(true);
-                    }}
-                >
-                    <FiPlus size={15} /> Add New Address
-                </button>
             )}
 
             <AddressFormModal

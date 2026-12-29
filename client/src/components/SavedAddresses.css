@@ -563,9 +563,11 @@
 }
 
 /* =========================================================
-   Compact Single-Row Collapsible Address Accordion
+   Compact Single-Row Accordion Address Cards
+   (Saves screen space in Profile & Checkout until clicked)
    ========================================================= */
-.fe-addr-list {
+
+.fe-addr-compact-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -590,12 +592,12 @@
 
 .fe-addr-summary-row {
     width: 100%;
+    border: none;
+    background: transparent;
+    padding: 11px 14px;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 11px 14px;
-    border: none;
-    background: transparent;
     cursor: pointer;
     font-family: inherit;
     text-align: left;
@@ -603,27 +605,15 @@
 }
 
 .fe-addr-summary-row:hover {
-    background: #FFF9F2;
+    background: #FFFAF5;
 }
 
-.fe-addr-type-badge.compact {
-    padding: 3px 9px;
-    font-size: 11.5px;
-    flex-shrink: 0;
-}
-
-.fe-addr-default-pill.compact {
-    padding: 2px 7px;
-    font-size: 10px;
-    flex-shrink: 0;
-}
-
-.fe-addr-one-line {
+.fe-addr-single-line {
     flex: 1;
     min-width: 0;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 500;
-    color: #333333;
+    color: #2A2A2A;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -632,20 +622,19 @@
 .fe-addr-summary-right {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex-shrink: 0;
 }
 
 .fe-addr-selected-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #1F6E43;
+    color: #FFFFFF;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    font-size: 11px;
-    font-weight: 700;
-    color: #1F6E43;
-    background: #E8F5ED;
-    padding: 2px 8px;
-    border-radius: 999px;
+    justify-content: center;
 }
 
 .fe-addr-chevron {
@@ -659,22 +648,22 @@
     color: #C2520A;
 }
 
-.fe-addr-expanded {
-    padding: 4px 14px 13px;
-    border-top: 1px dashed #EFE5DA;
+.fe-addr-expanded-panel {
+    padding: 0 14px 12px;
+    border-top: 1px solid #F3ECE3;
+    padding-top: 10px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    background: #FFFCF9;
+    gap: 8px;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 600px) {
     .fe-addr-summary-row {
-        padding: 10px 12px;
-        gap: 7px;
+        padding: 10px 11px;
+        gap: 8px;
     }
 
-    .fe-addr-default-pill.compact {
-        display: none;
+    .fe-addr-single-line {
+        font-size: 12.5px;
     }
 }
