@@ -195,7 +195,7 @@ const Login = ({ setView }) => {
                             {loading ? <div className="spinner-mini"></div> : 'Send OTP'}
                         </button>
                         <div className="auth-footer" style={{ marginTop: '15px' }}>
-                            <span className="link-text" onClick={() => setAuthMode('login')}>Back to Login</span>
+                            <button type="button" className="link-text" style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer' }} onClick={() => setAuthMode('login')}>Back to Login</button>
                         </div>
                     </form>
                 );
@@ -221,8 +221,8 @@ const Login = ({ setView }) => {
                             {loading ? <div className="spinner-mini"></div> : 'Verify OTP'}
                         </button>
                         <div className="auth-footer" style={{ marginTop: '15px', display: 'flex', justifyContent: 'space-between' }}>
-                            <span className="link-text" onClick={handleResendOtp}>Resend OTP</span>
-                            <span className="link-text" onClick={() => setAuthMode('login')}>Back to Login</span>
+                            <button type="button" className="link-text" style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer' }} onClick={handleResendOtp}>Resend OTP</button>
+                            <button type="button" className="link-text" style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer' }} onClick={() => setAuthMode('login')}>Back to Login</button>
                         </div>
                     </form>
                 );
@@ -266,7 +266,7 @@ const Login = ({ setView }) => {
                             {loading ? <div className="spinner-mini"></div> : 'Reset Password'}
                         </button>
                         <div className="auth-footer" style={{ marginTop: '15px' }}>
-                            <span className="link-text" onClick={() => setAuthMode('login')}>Back to Login</span>
+                            <button type="button" className="link-text" style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer' }} onClick={() => setAuthMode('login')}>Back to Login</button>
                         </div>
                     </form>
                 );
@@ -421,7 +421,11 @@ const Login = ({ setView }) => {
                                     <FcGoogle size={22} />
                                     <span>{googleLoading ? 'Signing in...' : 'Google'}</span>
                                 </button>
-                                <button type="button" className="social-btn">
+                                <button
+                                    type="button"
+                                    className="social-btn"
+                                    onClick={() => toast('Mobile OTP login is coming soon! Please use Email or Google Sign-In.', { icon: '📱' })}
+                                >
                                     <FaMobileAlt size={20} color="#fff" />
                                     <span>Mobile OTP</span>
                                 </button>

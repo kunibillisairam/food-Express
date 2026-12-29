@@ -28,7 +28,7 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
 
     const isFavorite = user?.favorites?.includes(item.id);
     const isVeg = /veg|paneer|mushroom|cake|ice cream|spring roll|noodles|rice|pizza/i.test(`${item.name} ${item.category}`) &&
-        !/chicken|mutton|egg|kavaabu/i.test(`${item.name} ${item.category}`);
+        !/\b(chicken|mutton|egg|kavaabu)\b/i.test(`${item.name} ${item.category}`);
     const stableKey = item.id ?? item._id ?? item.name;
     const displayRating = rating > 0
         ? Number(rating)

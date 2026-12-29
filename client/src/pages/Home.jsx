@@ -102,7 +102,7 @@ const getStableIndex = (key, length) => {
 const isVegItem = (item) => {
     const text = `${item?.name || ''} ${item?.category || ''}`;
     return /veg|paneer|mushroom|cake|ice cream|spring roll|noodles|rice|pizza/i.test(text) &&
-        !/chicken|mutton|egg|kavaabu/i.test(text);
+        !/\b(chicken|mutton|egg|kavaabu)\b/i.test(text);
 };
 
 const FILTER_OPTIONS = [
@@ -746,7 +746,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
 
                 <React.Suspense fallback={null}>
                     {showAppSection && <AppDownloadSection />}
-                    <AboutUs />
+                    <AboutUs setView={setView} />
                 </React.Suspense>
 
                 {/* 6. Footer */}

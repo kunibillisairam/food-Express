@@ -1352,6 +1352,10 @@ body {
   .payment-actions-mobile .action-btn {
     flex: 1 !important;
   }
+
+  .fe-payment-container {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important;
+  }
 }
 
 .spinner-mini {

@@ -388,7 +388,7 @@ const Payment = ({ setView }) => {
             </AnimatePresence>
 
             <div className="page-container fade-in">
-                <div className="cart-container" style={{ maxWidth: '960px', margin: '1.5rem auto' }}>
+                <div className="cart-container fe-payment-container" style={{ maxWidth: '960px', margin: '1.5rem auto' }}>
                     <h2 className="page-title">Checkout &amp; Payment</h2>
 
                     {/* Delivery Address Selection (Zomato-inspired flow) */}

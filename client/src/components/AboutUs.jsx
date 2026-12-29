@@ -1,6 +1,6 @@
 import React from 'react';
 
-const AboutUs = () => {
+const AboutUs = ({ setView }) => {
     return (
         <section className="about-us-section" id="about">
             <div className="about-content">
@@ -17,7 +17,7 @@ const AboutUs = () => {
                         highest-quality ingredients. We believe food is not just fuel, but an experience
                         that brings people together.
                     </p>
-                    <button className="read-more-btn">Read Our Full Story</button>
+                    <button type="button" className="read-more-btn" onClick={() => setView && setView('company')}>Read Our Full Story</button>
                 </div>
                 <div className="about-image-container">
                     <img

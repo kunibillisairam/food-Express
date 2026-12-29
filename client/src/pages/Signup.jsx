@@ -305,7 +305,11 @@ const Signup = ({ setView }) => {
                             <FcGoogle size={22} />
                             <span>{googleLoading ? 'Signing in...' : 'Google'}</span>
                         </button>
-                        <button type="button" className="social-btn">
+                        <button
+                            type="button"
+                            className="social-btn"
+                            onClick={() => toast('Mobile OTP signup is coming soon! Please use Email or Google Sign-In.', { icon: '📱' })}
+                        >
                             <FaMobileAlt size={20} color="#fff" />
                             <span>Mobile OTP</span>
                         </button>
@@ -313,7 +317,7 @@ const Signup = ({ setView }) => {
 
                     <div className="auth-footer">
                         Already have an account?
-                        <span className="link-text" onClick={() => setView('login')}>Login</span>
+                        <button type="button" className="link-text" style={{ background: 'none', border: 'none', padding: '0 0 0 4px', font: 'inherit', cursor: 'pointer' }} onClick={() => setView('login')}>Login</button>
                     </div>
                 </div>
             </div>

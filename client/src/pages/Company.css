@@ -118,7 +118,7 @@
 .story-text {
     font-size: 1.1rem;
     line-height: 1.8;
-    color: #636e72;
+    color: #4a5568;
     min-width: 0;
     width: 100%;
     overflow-wrap: break-word;
@@ -213,7 +213,7 @@
 }
 
 .value-desc {
-    color: #636e72;
+    color: #4a5568;
     line-height: 1.6;
 }
 

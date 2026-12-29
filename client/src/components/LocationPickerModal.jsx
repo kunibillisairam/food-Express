@@ -65,6 +65,16 @@ const LocationPickerModal = ({ isOpen, onClose, onAddressSaved, onLocationPicked
     const searchTimerRef = useRef(null);
     const savedAddresses = Array.isArray(user?.savedAddresses) ? user.savedAddresses : [];
 
+    // Close modal cleanly on Escape key
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, onClose]);
+
     // Reverse geocode coordinates -> human readable address using OpenStreetMap Nominatim
     const reverseGeocode = async (lat, lng) => {
         setGeocoding(true);
@@ -284,7 +294,13 @@ const LocationPickerModal = ({ isOpen, onClose, onAddressSaved, onLocationPicked
 
     return (
         <div className="fe-loc-backdrop" onClick={onClose}>
-            <div className="fe-loc-modal" onClick={(e) => e.stopPropagation()}>
+            <div
+                className="fe-loc-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-label={step === 'map' ? 'Select Delivery Location' : 'Enter Address Details'}
+                onClick={(e) => e.stopPropagation()}
+            >
                 <div className="fe-loc-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         {step === 'details' && (
