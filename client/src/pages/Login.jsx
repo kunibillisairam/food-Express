@@ -399,6 +399,24 @@ const Login = ({ setView }) => {
                 </div>
 
                 <div className="auth-glass-card">
+                    <button
+                        type="button"
+                        onClick={() => setView('home')}
+                        style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#C2520A',
+                            fontSize: '13px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            padding: '0 0 10px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                        }}
+                    >
+                        ← Back to Home
+                    </button>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '14px' }}>
                         <img src="/logo.png" alt="FoodExpress" width="32" height="32" style={{ borderRadius: '8px' }} />
                         <span style={{ fontSize: '18px', fontWeight: 700, color: '#222222' }}>Food<span style={{ color: '#F47721' }}>Express</span></span>

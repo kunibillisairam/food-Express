@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { FiSmartphone, FiGift, FiZap, FiDownload } from 'react-icons/fi';
+import { toast } from 'react-hot-toast';
 
 const AppDownloadSection = () => {
     const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -26,7 +27,10 @@ const AppDownloadSection = () => {
                 setDeferredPrompt(null);
             });
         } else {
-            alert("To install: Open this site in Chrome and click 'Add to Home Screen' in settings.");
+            toast("Open this site in Chrome and tap 'Add to Home Screen' in browser menu to install.", {
+                icon: '📱',
+                duration: 4500,
+            });
         }
     };
 

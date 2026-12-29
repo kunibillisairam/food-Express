@@ -683,6 +683,8 @@
     cursor: pointer;
     font-family: inherit;
     text-align: left;
+    overflow-wrap: anywhere;
+    word-break: break-word;
     transition: color 0.15s ease;
 }
 

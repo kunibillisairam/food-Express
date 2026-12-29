@@ -30,8 +30,8 @@ const AboutUs = ({ setView }) => {
                         decoding="async"
                     />
                     <div className="experience-badge">
-                        <span className="years">10+</span>
-                        <span className="text">Years of<br />Experience</span>
+                        <span className="years">2024</span>
+                        <span className="text">Freshly<br />Crafted</span>
                     </div>
                 </div>
             </div>

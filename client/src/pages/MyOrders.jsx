@@ -151,10 +151,14 @@ const MyOrders = ({ setView }) => {
 
     if (!user && !loading) {
         return (
-            <div className="page-container fade-in" style={{ textAlign: 'center', padding: '5rem 2rem' }}>
-                <h2 style={{ color: '#ff4757' }}>Please Log In</h2>
-                <p style={{ marginBottom: '2rem' }}>You need to be logged in to view your order history.</p>
-                <button className="nav-btn" onClick={() => setView('login')}>Login Now</button>
+            <div className="fe-page-wrap">
+                <div className="fe-empty-panel">
+                    <h2>Sign in to view Orders</h2>
+                    <p>You need to be logged in to track active orders and view your order history.</p>
+                    <button type="button" className="fe-primary-btn" onClick={() => setView('login')}>
+                        Login
+                    </button>
+                </div>
             </div>
         );
     }

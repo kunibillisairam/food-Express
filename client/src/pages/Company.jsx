@@ -84,13 +84,13 @@ const Company = () => {
                     <h2 className="contact-title">Get in Touch</h2>
                     <div className="contact-info">
                         <div className="contact-item">
-                            <span>📍</span> 123 Food Street, Hyderabad, India
+                            <span>📍</span> Hyderabad, Telangana, India
                         </div>
                         <div className="contact-item">
-                            <span>📧</span> hello@foodexpress.com
+                            <span>📧</span> support@foodexpress.app
                         </div>
                         <div className="contact-item">
-                            <span>📞</span> +91 987 654 3210
+                            <span>🕘</span> Daily: 9:00 AM – 11:00 PM IST
                         </div>
                     </div>
                 </div>

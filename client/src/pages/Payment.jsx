@@ -636,7 +636,7 @@ const Payment = ({ setView }) => {
                                         gap: '5px'
                                     }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                            <span style={{ fontSize: '0.7rem', color: '#00f2fe', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '1px' }}>InterGalactic Rewards</span>
+                                            <span style={{ fontSize: '0.7rem', color: '#00f2fe', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '1px' }}>FoodExpress Rewards</span>
                                             <span style={{ fontSize: '0.7rem', color: 'white', opacity: 0.6 }}>PROMO ACTIVE</span>
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
