@@ -11,6 +11,10 @@ import {
     updateSavedAddress,
     setDefaultSavedAddress,
     deleteSavedAddress,
+    readCachedAddresses,
+    writeCachedAddresses,
+    shouldShowLocalCacheNotice,
+    markLocalCacheNoticeShown,
 } from '../services/addressApi';
 import AddressFormModal from './AddressFormModal';
 import './SavedAddresses.css';
@@ -33,8 +37,11 @@ const SavedAddressesManager = ({
     subtitle = 'Manage your delivery locations for faster checkout',
 }) => {
     const { user, syncLocalUser } = useContext(AuthContext);
-    const [addresses, setAddresses] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [addresses, setAddresses] = useState(() => readCachedAddresses(user) || []);
+    const [loading, setLoading] = useState(() => {
+        if (!user) return false;
+        return readCachedAddresses(user) === null;
+    });
     const [error, setError] = useState('');
     const [expandedId, setExpandedId] = useState(null);
     const [showFormModal, setShowFormModal] = useState(false);
@@ -49,15 +56,42 @@ const SavedAddressesManager = ({
             setLoading(false);
             return;
         }
-        setLoading(true);
+
+        // 1. Instant display from local device cache (zero loading wait)
+        const cached = readCachedAddresses(user);
+        if (cached) {
+            setAddresses(cached);
+            setLoading(false);
+            if (onAddressesLoaded) onAddressesLoaded(cached);
+            if (mode === 'checkout' && onSelectAddress && cached.length > 0 && !selectedAddressId) {
+                const def = cached.find((a) => a.isDefault) || cached[0];
+                onSelectAddress(def);
+            }
+        } else {
+            setLoading(true);
+        }
+
+        // 2. Silently sync latest from MongoDB in the background
         setError('');
         try {
             const list = await fetchSavedAddresses();
+            const hadLocalCache = cached !== null && cached.length > 0;
+
             setAddresses(list);
+            writeCachedAddresses(user, list);
             if (onAddressesLoaded) onAddressesLoaded(list);
             if (mode === 'checkout' && onSelectAddress && list.length > 0 && !selectedAddressId) {
                 const def = list.find((a) => a.isDefault) || list[0];
                 onSelectAddress(def);
+            }
+
+            // One-time popup when DB addresses are saved onto the user's device for instant loading
+            if (!hadLocalCache && list.length > 0 && shouldShowLocalCacheNotice(user)) {
+                markLocalCacheNoticeShown(user);
+                toast.success('Saved addresses synced to your device for instant loading!', {
+                    id: 'fe-addr-local-sync',
+                    duration: 4000,
+                });
             }
         } catch (err) {
             // Auto-retry once if authToken arrived shortly after initial page load
@@ -65,8 +99,11 @@ const SavedAddressesManager = ({
                 setTimeout(() => loadAddresses(retryCount + 1), 350);
                 return;
             }
-            const msg = err.response?.data?.message || 'Could not load saved addresses. Please try again.';
-            setError(msg);
+            // Only show error banner if we have nothing cached to show
+            if (!cached) {
+                const msg = err.response?.data?.message || 'Could not load saved addresses. Please try again.';
+                setError(msg);
+            }
         } finally {
             setLoading(false);
         }
@@ -96,6 +133,7 @@ const SavedAddressesManager = ({
             }
             const updatedList = Array.isArray(res.addresses) ? res.addresses : [];
             setAddresses(updatedList);
+            writeCachedAddresses(user, updatedList);
             syncUserDefaultAddress(updatedList);
             if (onAddressesLoaded) onAddressesLoaded(updatedList);
             if (mode === 'checkout' && onSelectAddress && res.address) {
@@ -115,6 +153,7 @@ const SavedAddressesManager = ({
             const res = await setDefaultSavedAddress(addr._id);
             const updatedList = Array.isArray(res.addresses) ? res.addresses : [];
             setAddresses(updatedList);
+            writeCachedAddresses(user, updatedList);
             syncUserDefaultAddress(updatedList);
             if (onAddressesLoaded) onAddressesLoaded(updatedList);
             toast.success(`${addr.addressType} address set as default`);
@@ -130,6 +169,7 @@ const SavedAddressesManager = ({
             const res = await deleteSavedAddress(confirmDelete._id);
             const updatedList = Array.isArray(res.addresses) ? res.addresses : [];
             setAddresses(updatedList);
+            writeCachedAddresses(user, updatedList);
             syncUserDefaultAddress(updatedList);
             if (onAddressesLoaded) onAddressesLoaded(updatedList);
 

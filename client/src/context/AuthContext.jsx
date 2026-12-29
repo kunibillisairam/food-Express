@@ -2,6 +2,7 @@ import React, { createContext, useState, useEffect } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import API_BASE_URL from '../config';
+import { clearCachedAddresses } from '../services/addressApi';
 
 export const AuthContext = createContext();
 
@@ -246,6 +247,7 @@ export const AuthProvider = ({ children }) => {
         const prevToken = localStorage.getItem('fcmToken');
 
         // 1. Immediately clear local session so UI transitions to Login in < 1 ms (no white screen)
+        clearCachedAddresses(user);
         localStorage.removeItem('fcmToken');
         localStorage.removeItem('authToken');
         localStorage.removeItem('user');
