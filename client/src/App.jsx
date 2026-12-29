@@ -13,7 +13,7 @@ const Home = React.lazy(() => import('./pages/Home'));
 const Cart = React.lazy(() => import('./pages/Cart'));
 const Payment = React.lazy(() => import('./pages/Payment'));
 const Success = React.lazy(() => import('./pages/Success'));
-const Login = React.lazy(() => import('./pages/Login'));
+import Login from './pages/Login';
 const Signup = React.lazy(() => import('./pages/Signup'));
 const AdminOrders = React.lazy(() => import('./pages/AdminOrders'));
 const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard'));
@@ -115,8 +115,22 @@ const Main = () => {
   }, []);
 
 
+  const ADMIN_VIEWS = ['admin-orders', 'campaign-manager', 'admin-menu'];
+  const getStoredIsAdmin = () => {
+    try {
+      const raw = localStorage.getItem('user');
+      if (!raw) return false;
+      return JSON.parse(raw)?.role === 'admin';
+    } catch {
+      return false;
+    }
+  };
+
   const [view, setView] = useState(() => {
     const hash = window.location.hash.replace('#', '');
+    if (ADMIN_VIEWS.includes(hash) && !getStoredIsAdmin()) {
+      return 'home';
+    }
     return hash || 'home';
   });
   const [category, setCategory] = useState('All');
@@ -127,12 +141,15 @@ const Main = () => {
   // Sync browser history so laptop/desktop Back button navigates within the app first
   useEffect(() => {
     const currentHash = window.location.hash.replace('#', '');
-    const initialView = currentHash || 'home';
+    const initialView = (ADMIN_VIEWS.includes(currentHash) && !getStoredIsAdmin())
+      ? 'home'
+      : (currentHash || 'home');
     window.history.replaceState({ view: initialView }, '', initialView === 'home' ? window.location.pathname : `#${initialView}`);
 
     const handlePopState = (event) => {
-      const nextView = event.state?.view || window.location.hash.replace('#', '') || 'home';
-      setView(nextView);
+      const requested = event.state?.view || window.location.hash.replace('#', '') || 'home';
+      const safeView = (ADMIN_VIEWS.includes(requested) && !getStoredIsAdmin()) ? 'home' : requested;
+      setView(safeView);
       window.scrollTo(0, 0);
     };
 
@@ -140,7 +157,19 @@ const Main = () => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Strict route guard: never allow non-admin or logged-out users to stay on an admin view
+  useEffect(() => {
+    if (ADMIN_VIEWS.includes(view) && user?.role !== 'admin') {
+      window.history.replaceState({ view: 'home' }, '', window.location.pathname);
+      setView('home');
+    }
+  }, [view, user]);
+
   const handleViewChange = (targetView, payload = null) => {
+    if (ADMIN_VIEWS.includes(targetView) && user?.role !== 'admin') {
+      targetView = 'home';
+    }
+
     if (targetView === 'food-details' && payload) {
       setSelectedFoodItem(payload);
     } else if (payload) {
@@ -190,7 +219,9 @@ const Main = () => {
             case 'support': return <Support setView={handleViewChange} />;
             case 'payment': return <Payment setView={handleViewChange} />;
             case 'success': return <Success setView={handleViewChange} />;
-            case 'admin-orders': return <AdminOrders setView={handleViewChange} />;
+            case 'admin-orders': return user?.role === 'admin'
+              ? <AdminOrders setView={handleViewChange} />
+              : <Home activeCategory={category} setCategory={setCategory} setView={handleViewChange} searchTerm={searchTerm} setSearchTerm={setSearchTerm} />;
             case 'my-orders': return <MyOrders setView={handleViewChange} />;
             case 'profile': return <Profile setView={handleViewChange} />;
             case 'login': return <Login setView={handleViewChange} />;
@@ -198,8 +229,12 @@ const Main = () => {
             case 'quantum-tracker': return <DeliveryTracker setView={handleViewChange} orderId={selectedOrderId} />;
             case 'fabricator': return <Fabricator setView={handleViewChange} />;
             case 'delivery-partner': return <DeliveryDashboard setView={handleViewChange} />;
-            case 'campaign-manager': return <CampaignManager setView={handleViewChange} />;
-            case 'admin-menu': return <AdminMenuManager setView={handleViewChange} />;
+            case 'campaign-manager': return user?.role === 'admin'
+              ? <CampaignManager setView={handleViewChange} />
+              : <Home activeCategory={category} setCategory={setCategory} setView={handleViewChange} searchTerm={searchTerm} setSearchTerm={setSearchTerm} />;
+            case 'admin-menu': return user?.role === 'admin'
+              ? <AdminMenuManager setView={handleViewChange} />
+              : <Home activeCategory={category} setCategory={setCategory} setView={handleViewChange} searchTerm={searchTerm} setSearchTerm={setSearchTerm} />;
             case 'company': return <Company />;
             default: return (
               <Home
@@ -217,12 +252,12 @@ const Main = () => {
   };
 
   const isAuthView = view === 'login' || view === 'signup';
-  const isAdminView = view === 'admin-orders' || view === 'campaign-manager' || view === 'admin-menu';
+  const isAdminView = user?.role === 'admin' && ADMIN_VIEWS.includes(view);
 
   if (isAuthView) {
     return (
       <div className={`app-container view-${view}`} style={{ minHeight: '100vh', width: '100%', background: '#FFF9F2', color: '#222222' }}>
-        {renderView()}
+        {view === 'login' ? <Login setView={handleViewChange} /> : renderView()}
       </div>
     );
   }

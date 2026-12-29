@@ -240,25 +240,25 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-    const logout = async () => {
-        // 1. Send stored FCM token to backend logout API
-        try {
-            const token = localStorage.getItem('fcmToken');
-            if (user && token) {
-                await axios.post(`${API_BASE_URL}/api/users/logout`, {
-                    username: user.username,
-                    token
-                });
-            }
-        } catch (err) {
-            console.warn("Backend logout notification failed", err.message);
-        }
+    const logout = () => {
+        const prevUsername = user?.username;
+        const prevToken = localStorage.getItem('fcmToken');
 
-        // 2. Clear token from localStorage
+        // 1. Immediately clear local session so UI transitions to Login in < 1 ms (no white screen)
         localStorage.removeItem('fcmToken');
         localStorage.removeItem('authToken');
-        setUser(null);
         localStorage.removeItem('user');
+        setUser(null);
+
+        // 2. Notify backend in the background (non-blocking)
+        if (prevUsername && prevToken) {
+            axios.post(`${API_BASE_URL}/api/users/logout`, {
+                username: prevUsername,
+                token: prevToken
+            }).catch((err) => {
+                console.warn("Backend logout notification failed", err.message);
+            });
+        }
     };
 
     const updateUser = async (updates) => {
