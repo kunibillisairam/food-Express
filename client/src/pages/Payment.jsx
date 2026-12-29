@@ -7,6 +7,8 @@ import PaymentProcessing from '../components/PaymentProcessing';
 import { AnimatePresence } from 'framer-motion';
 import useSound from '../hooks/useSound';
 import LocationPickerModal from '../components/LocationPickerModal';
+import SavedAddressesManager from '../components/SavedAddressesManager';
+import { toast } from 'react-hot-toast';
 
 const Payment = ({ setView }) => {
     const {
@@ -90,7 +92,8 @@ const Payment = ({ setView }) => {
         }
     };
 
-    // State for address if missing
+    // State for Saved Address Selection (MongoDB-backed)
+    const [selectedAddress, setSelectedAddress] = useState(null);
     const [missingAddress, setMissingAddress] = useState('');
     const [showAddressPrompt, setShowAddressPrompt] = useState(false);
     const [walletError, setWalletError] = useState('');
@@ -104,9 +107,11 @@ const Payment = ({ setView }) => {
     const finalAmount = Math.max(0, totalAmount + deliveryFee + platformFee - effectiveDiscount - xpDiscount);
 
     const handleConfirm = async () => {
-        // Validation: Check Address
-        if ((!user || !user.address) && !missingAddress) {
-            setShowAddressPrompt(true);
+        // Validation: Require a selected saved address (or legacy/guest address)
+        if (!selectedAddress && (!user || !user.address) && !missingAddress) {
+            toast.error('Please select or add a delivery address before placing your order.');
+            const addrEl = document.getElementById('checkout-address-section');
+            if (addrEl) addrEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
 
@@ -154,8 +159,24 @@ const Payment = ({ setView }) => {
         setErrors({});
 
         try {
-            // Save address if we just collected it
-            let addressToUse = user?.address;
+            // Use selected saved address snapshot (never mutable reference)
+            let addressToUse = selectedAddress?.formattedAddress || user?.address || '';
+            let addressSnapshot = selectedAddress ? {
+                addressId: selectedAddress._id,
+                fullName: selectedAddress.fullName,
+                mobileNumber: selectedAddress.mobileNumber,
+                houseFlatBuilding: selectedAddress.houseFlatBuilding,
+                areaStreetLocality: selectedAddress.areaStreetLocality,
+                landmark: selectedAddress.landmark || '',
+                city: selectedAddress.city,
+                state: selectedAddress.state,
+                pincode: selectedAddress.pincode,
+                addressType: selectedAddress.addressType || 'Home',
+                deliveryInstructions: selectedAddress.deliveryInstructions || '',
+                lat: selectedAddress.lat ?? null,
+                lng: selectedAddress.lng ?? null,
+                formattedAddress: selectedAddress.formattedAddress
+            } : null;
             if (!addressToUse && missingAddress) {
                 updateUser({ address: missingAddress });
                 addressToUse = missingAddress;
@@ -194,12 +215,17 @@ const Payment = ({ setView }) => {
                 status: 'Pending',
                 paymentMethod: method,
                 address: addressToUse || 'No Address Provided',
+                addressId: selectedAddress?._id || undefined,
+                addressSnapshot: addressSnapshot || undefined,
                 couponCode: effectiveCoupon,
                 useXp: useXp,
                 senderToken: senderToken // Pass current device token to exclude it from push
             };
 
-            const response = await axios.post(`${API_BASE_URL}/api/orders`, orderData);
+            const authToken = localStorage.getItem('authToken') || '';
+            const response = await axios.post(`${API_BASE_URL}/api/orders`, orderData, {
+                headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
+            });
 
             // Update rewards state for animation
             if (response.data) {
@@ -362,8 +388,34 @@ const Payment = ({ setView }) => {
             </AnimatePresence>
 
             <div className="page-container fade-in">
-                <div className="cart-container" style={{ maxWidth: '800px', margin: '2rem auto' }}>
-                    <h2 className="page-title">Payment & Offers</h2>
+                <div className="cart-container" style={{ maxWidth: '960px', margin: '1.5rem auto' }}>
+                    <h2 className="page-title">Checkout &amp; Payment</h2>
+
+                    {/* Delivery Address Selection (Zomato-inspired flow) */}
+                    {user && (
+                        <div
+                            id="checkout-address-section"
+                            style={{
+                                background: '#FFFFFF',
+                                border: '1px solid #EFE8DF',
+                                borderRadius: '16px',
+                                padding: '18px 20px',
+                                marginBottom: '22px',
+                            }}
+                        >
+                            <SavedAddressesManager
+                                mode="checkout"
+                                selectedAddressId={selectedAddress?._id || null}
+                                onSelectAddress={(addr) => setSelectedAddress(addr)}
+                                heading="Delivery Address"
+                                subtitle={
+                                    selectedAddress
+                                        ? `Delivering to ${selectedAddress.addressType} (${selectedAddress.fullName})`
+                                        : 'Select a saved address or add a new one to continue'
+                                }
+                            />
+                        </div>
+                    )}
 
                     <div className="payment-grid">
                         {/* Left Col: Payment Methods */}

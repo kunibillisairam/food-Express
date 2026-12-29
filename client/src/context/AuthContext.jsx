@@ -17,6 +17,9 @@ export const AuthProvider = ({ children }) => {
             axios.get(`${API_BASE_URL}/api/users/${parsedUser.username}`)
                 .then(res => {
                     const freshUser = res.data;
+                    if (freshUser?.authToken) {
+                        localStorage.setItem('authToken', freshUser.authToken);
+                    }
                     setUser(freshUser);
                     localStorage.setItem('user', JSON.stringify(freshUser));
                     console.log("✅ User data synced with server");
@@ -57,6 +60,9 @@ export const AuthProvider = ({ children }) => {
             });
             if (res.data.success) {
                 const loggedInUser = res.data.user;
+                if (res.data.authToken) {
+                    localStorage.setItem('authToken', res.data.authToken);
+                }
 
                 setUser(loggedInUser);
                 localStorage.setItem('user', JSON.stringify(loggedInUser));
@@ -105,6 +111,9 @@ export const AuthProvider = ({ children }) => {
 
             if (res.data.success) {
                 const loggedInUser = res.data.user;
+                if (res.data.authToken) {
+                    localStorage.setItem('authToken', res.data.authToken);
+                }
                 setUser(loggedInUser);
                 localStorage.setItem('user', JSON.stringify(loggedInUser));
 
@@ -247,6 +256,7 @@ export const AuthProvider = ({ children }) => {
 
         // 2. Clear token from localStorage
         localStorage.removeItem('fcmToken');
+        localStorage.removeItem('authToken');
         setUser(null);
         localStorage.removeItem('user');
     };

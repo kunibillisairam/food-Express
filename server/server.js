@@ -70,6 +70,9 @@ const Review = require('./models/Review');
 const Campaign = require('./models/Campaign');
 const Coupon = require('./models/Coupon');
 const Menu = require('./models/Menu'); // Added Menu Model
+const Address = require('./models/Address');
+const addressRoutes = require('./routes/addressRoutes');
+const { createAuthToken, verifyAuthToken } = require('./utils/authToken');
 const { startCampaignScheduler, sendCampaignNotification, INDIAN_FESTIVALS } = require('./campaignScheduler');
 
 // --- SEED DATA FOR MENU ---
@@ -724,7 +727,8 @@ app.put('/api/users/:id', async (req, res) => {
             });
         }
 
-        res.json({ success: true, user });
+        const authToken = createAuthToken(user);
+        res.json({ success: true, user, authToken });
     } catch (err) {
         // Handle MongoDB duplicate key error specifically
         if (err.code === 11000) {
@@ -838,7 +842,8 @@ app.post('/api/admin/users/:id/transaction', async (req, res) => {
             });
         }
 
-        res.json({ success: true, user });
+        const authToken = createAuthToken(user);
+        res.json({ success: true, user, authToken });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -1069,10 +1074,13 @@ app.get('/api/offers/first-burger-eligibility/:username', async (req, res) => {
     }
 });
 
+// Mount secure Saved Addresses CRUD API
+app.use('/api/addresses', addressRoutes);
+
 // POST /api/orders
 app.post('/api/orders', async (req, res) => {
     try {
-        const { userName, items, totalAmount, couponCode, address, paymentMethod, useXp, senderToken } = req.body;
+        const { userName, items, totalAmount, couponCode, address, addressId, addressSnapshot: bodySnapshot, paymentMethod, useXp, senderToken } = req.body;
         console.log(`[Order] Received order from ${userName}, Address: ${address}, Method: ${paymentMethod}, Use XP: ${useXp}`);
 
         const randomOrderId = Math.floor(100000 + Math.random() * 900000).toString();
@@ -1214,11 +1222,68 @@ app.post('/api/orders', async (req, res) => {
 
 
 
+        // Build immutable delivery address snapshot (never linked by mutable reference)
+        let resolvedAddress = typeof address === 'string' ? address : '';
+        let resolvedSnapshot = null;
+
+        if (addressId && mongoose.Types.ObjectId.isValid(addressId) && user) {
+            const authHeader = req.headers.authorization || '';
+            const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+            const tokenPayload = verifyAuthToken(bearer);
+            const ownerId = tokenPayload ? tokenPayload.uid : String(user._id);
+
+            const savedAddr = await Address.findOne({ _id: addressId, userId: ownerId });
+            if (!savedAddr) {
+                return res.status(403).json({ message: 'Selected delivery address does not belong to your account.' });
+            }
+
+            resolvedAddress = savedAddr.formattedAddress || savedAddr.formatAddress();
+            resolvedSnapshot = {
+                addressId: String(savedAddr._id),
+                fullName: savedAddr.fullName,
+                mobileNumber: savedAddr.mobileNumber,
+                houseFlatBuilding: savedAddr.houseFlatBuilding,
+                areaStreetLocality: savedAddr.areaStreetLocality,
+                landmark: savedAddr.landmark || '',
+                city: savedAddr.city,
+                state: savedAddr.state,
+                pincode: savedAddr.pincode,
+                addressType: savedAddr.addressType || 'Home',
+                deliveryInstructions: savedAddr.deliveryInstructions || '',
+                lat: savedAddr.lat ?? null,
+                lng: savedAddr.lng ?? null,
+                formattedAddress: resolvedAddress
+            };
+        } else if (bodySnapshot && typeof bodySnapshot === 'object') {
+            resolvedSnapshot = {
+                addressId: bodySnapshot.addressId || null,
+                fullName: String(bodySnapshot.fullName || ''),
+                mobileNumber: String(bodySnapshot.mobileNumber || ''),
+                houseFlatBuilding: String(bodySnapshot.houseFlatBuilding || ''),
+                areaStreetLocality: String(bodySnapshot.areaStreetLocality || ''),
+                landmark: String(bodySnapshot.landmark || ''),
+                city: String(bodySnapshot.city || ''),
+                state: String(bodySnapshot.state || ''),
+                pincode: String(bodySnapshot.pincode || ''),
+                addressType: ['Home', 'Work', 'Other'].includes(bodySnapshot.addressType) ? bodySnapshot.addressType : 'Home',
+                deliveryInstructions: String(bodySnapshot.deliveryInstructions || ''),
+                lat: Number.isFinite(Number(bodySnapshot.lat)) ? Number(bodySnapshot.lat) : null,
+                lng: Number.isFinite(Number(bodySnapshot.lng)) ? Number(bodySnapshot.lng) : null,
+                formattedAddress: String(bodySnapshot.formattedAddress || resolvedAddress)
+            };
+            if (!resolvedAddress) resolvedAddress = resolvedSnapshot.formattedAddress;
+        }
+
+        if (!resolvedAddress) {
+            return res.status(400).json({ message: 'Delivery address is required to place an order.' });
+        }
+
         const newOrder = new Order({
             userName,
             items,
             totalAmount: finalAmount,
-            address,
+            address: resolvedAddress,
+            ...(resolvedSnapshot ? { addressSnapshot: resolvedSnapshot } : {}),
             paymentMethod,
             earnedXp,
             earnedCredits,
@@ -2449,7 +2514,8 @@ app.post('/api/auth/login', async (req, res) => {
             return res.status(400).json({ message: 'Invalid credentials' });
         }
 
-        res.json({ success: true, user });
+        const authToken = createAuthToken(user);
+        res.json({ success: true, user, authToken });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -2495,7 +2561,8 @@ app.post('/api/auth/google', async (req, res) => {
                 user.firebaseUid = firebaseUid;
                 await user.save();
             }
-            return res.json({ success: true, user, isNewUser: false });
+            const authToken = createAuthToken(user);
+            return res.json({ success: true, user, authToken, isNewUser: false });
         }
 
         // Create a unique username from displayName or email prefix
@@ -2527,7 +2594,8 @@ app.post('/api/auth/google', async (req, res) => {
         });
 
         await newUser.save();
-        return res.status(201).json({ success: true, user: newUser, isNewUser: true });
+        const authToken = createAuthToken(newUser);
+        return res.status(201).json({ success: true, user: newUser, authToken, isNewUser: true });
     } catch (err) {
         console.error('[Google Auth] Error:', err);
         if (err.code === 11000) {
@@ -2670,7 +2738,8 @@ app.get('/api/users/:username', async (req, res) => {
         if (!user) {
             return res.status(404).json({ message: 'User not found' });
         }
-        res.json(user);
+        const authToken = createAuthToken(user);
+        res.json({ ...user.toObject(), authToken });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -2797,7 +2866,8 @@ app.put('/api/users/:username', async (req, res) => {
         if (!user) {
             return res.status(404).json({ message: 'User not found' });
         }
-        res.json(user);
+        const authToken = createAuthToken(user);
+        res.json({ ...user.toObject(), authToken });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

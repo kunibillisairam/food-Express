@@ -7,6 +7,7 @@ import {
 import { FaRocket } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
 import LocationPickerModal from '../components/LocationPickerModal';
+import SavedAddressesManager from '../components/SavedAddressesManager';
 import MobileNotificationDebug from '../components/MobileNotificationDebug';
 import './CustomerPages.css';
 
@@ -165,7 +166,7 @@ const Profile = ({ setView }) => {
                 </button>
             </div>
 
-            {/* Delivery Address Card (opens interactive LocationPickerModal with map) */}
+            {/* Saved Addresses Management System (MongoDB-backed CRUD) */}
             <div
                 style={{
                     background: '#FFFFFF',
@@ -175,61 +176,22 @@ const Profile = ({ setView }) => {
                     marginBottom: '20px',
                 }}
             >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#FFF2E5', color: '#F47721', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <FiMapPin size={18} />
-                        </div>
-                        <div>
-                            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#222222' }}>Delivery Address</h2>
-                            <div style={{ fontSize: '12px', color: '#777777' }}>Pick your exact location on the map</div>
-                        </div>
-                    </div>
-
+                <SavedAddressesManager
+                    mode="profile"
+                    heading="Delivery Addresses"
+                    subtitle="Add, edit, delete, and set your default delivery address"
+                />
+                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #F3ECE3', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                    <span style={{ fontSize: '12.5px', color: '#666666' }}>Prefer pinning your live GPS location on the map?</span>
                     <button
                         type="button"
-                        className="fe-primary-btn"
+                        className="fe-secondary-btn"
                         onClick={() => setShowLocationPicker(true)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                     >
-                        <FiCrosshair size={15} />
-                        <span>Use Current Location / Map</span>
+                        <FiCrosshair size={14} /> Use Current Location / Map
                     </button>
                 </div>
-
-                <div
-                    style={{
-                        padding: '14px 16px',
-                        borderRadius: '10px',
-                        background: '#FFF9F2',
-                        border: '1px dashed #E6D8C8',
-                        fontSize: '13.5px',
-                        color: user.address ? '#222222' : '#777777',
-                        lineHeight: 1.5,
-                    }}
-                >
-                    {user.address || 'No delivery address saved yet. Click "Use Current Location / Map" to pin your location and add an address.'}
-                </div>
-
-                {savedAddresses.length > 0 && (
-                    <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                        {savedAddresses.slice(0, 3).map((addr) => (
-                            <span
-                                key={addr.id}
-                                style={{
-                                    fontSize: '12px',
-                                    padding: '4px 10px',
-                                    borderRadius: '999px',
-                                    background: addr.isDefault ? '#FFF2E5' : '#f1f5f9',
-                                    color: addr.isDefault ? '#F47721' : '#475569',
-                                    fontWeight: 600,
-                                }}
-                            >
-                                {addr.type}{addr.isDefault ? ' (Default)' : ''}
-                            </span>
-                        ))}
-                    </div>
-                )}
             </div>
 
             {/* Unique Navigation Cards (NO duplicate inline modals/tabs) */}

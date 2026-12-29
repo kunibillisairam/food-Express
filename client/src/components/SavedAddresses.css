@@ -1,0 +1,563 @@
+/* =========================================================
+   Saved Addresses Management — FoodExpress Warm Palette
+   (#FFF9F2 cream, #C2520A burnt orange, #FDECE0 soft peach)
+   ========================================================= */
+
+.fe-addr-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.fe-addr-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.fe-addr-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fe-addr-title-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #FDECE0;
+    color: #C2520A;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.fe-addr-header h2,
+.fe-addr-header h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #1A1A1A;
+}
+
+.fe-addr-subtitle {
+    font-size: 12px;
+    color: #777777;
+    margin: 2px 0 0;
+}
+
+.fe-addr-add-btn {
+    border: 1.5px solid #C2520A;
+    background: #FFFFFF;
+    color: #C2520A;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.fe-addr-add-btn:hover {
+    background: #C2520A;
+    color: #FFFFFF;
+}
+
+.fe-addr-add-btn.solid {
+    background: #C2520A;
+    color: #FFFFFF;
+}
+
+.fe-addr-add-btn.solid:hover {
+    background: #A94506;
+}
+
+.fe-addr-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
+}
+
+.fe-addr-card {
+    background: #FFFFFF;
+    border: 1.5px solid #EFE8DF;
+    border-radius: 14px;
+    padding: 15px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+}
+
+.fe-addr-card:hover {
+    border-color: #E2C1AA;
+    box-shadow: 0 6px 18px rgba(40, 30, 20, 0.05);
+}
+
+.fe-addr-card.is-selected {
+    border-color: #C2520A;
+    background: #FFFAF5;
+    box-shadow: 0 0 0 3px rgba(194, 82, 10, 0.1);
+}
+
+.fe-addr-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.fe-addr-type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #222222;
+    background: #FDECE0;
+    color: #C2520A;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.fe-addr-default-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    background: #E8F5ED;
+    color: #1F6E43;
+    padding: 3px 8px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.fe-addr-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.fe-addr-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1A1A1A;
+}
+
+.fe-addr-text {
+    font-size: 13px;
+    color: #4A4A4A;
+    line-height: 1.45;
+}
+
+.fe-addr-phone {
+    font-size: 12.5px;
+    color: #666666;
+    font-weight: 500;
+    margin-top: 2px;
+}
+
+.fe-addr-note {
+    font-size: 12px;
+    color: #7A542E;
+    background: #FFF6EB;
+    border-left: 3px solid #F47721;
+    padding: 5px 8px;
+    border-radius: 4px;
+    margin-top: 4px;
+}
+
+.fe-addr-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #F3ECE3;
+    flex-wrap: wrap;
+}
+
+.fe-addr-action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fe-addr-link-btn {
+    border: none;
+    background: transparent;
+    color: #555555;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.fe-addr-link-btn:hover {
+    background: #F5EFE8;
+    color: #222222;
+}
+
+.fe-addr-link-btn.danger:hover {
+    background: #FEF2F2;
+    color: #DC2626;
+}
+
+.fe-addr-link-btn.default-btn {
+    color: #1F6E43;
+}
+
+.fe-addr-link-btn.default-btn:hover {
+    background: #E8F5ED;
+}
+
+.fe-addr-select-btn {
+    border: none;
+    background: #C2520A;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background-color 0.15s ease;
+}
+
+.fe-addr-select-btn:hover {
+    background: #A94506;
+}
+
+.fe-addr-select-btn.selected {
+    background: #1F6E43;
+}
+
+/* --- States (Empty, Loading, Error) --- */
+.fe-addr-state-box {
+    background: #FFF9F2;
+    border: 1.5px dashed #E6D6C5;
+    border-radius: 14px;
+    padding: 26px 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.fe-addr-state-box h4 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #222222;
+}
+
+.fe-addr-state-box p {
+    margin: 0;
+    font-size: 13px;
+    color: #666666;
+    max-width: 340px;
+}
+
+.fe-addr-error-banner {
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #B91C1C;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+/* --- Modal (Add / Edit Form & Delete Confirm) --- */
+.fe-addr-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 14, 10, 0.55);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 1200;
+}
+
+.fe-addr-modal {
+    background: #FFFFFF;
+    border-radius: 18px;
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+}
+
+.fe-addr-modal.small {
+    max-width: 400px;
+}
+
+.fe-addr-modal-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid #F0E6DA;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: #FFFFFF;
+    z-index: 2;
+}
+
+.fe-addr-modal-head h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: #1A1A1A;
+}
+
+.fe-addr-modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: #F5EFE8;
+    color: #444444;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 18px;
+}
+
+.fe-addr-modal-close:hover {
+    background: #FDECE0;
+    color: #C2520A;
+}
+
+.fe-addr-form {
+    padding: 18px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.fe-addr-map-strip {
+    background: #FDECE0;
+    border: 1px solid #F3D1B8;
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.fe-addr-map-strip span {
+    font-size: 12.5px;
+    color: #6B3108;
+    font-weight: 500;
+}
+
+.fe-addr-map-btn {
+    border: none;
+    background: #C2520A;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.fe-addr-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.fe-addr-row-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+}
+
+.fe-addr-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.fe-addr-field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #333333;
+}
+
+.fe-addr-field input,
+.fe-addr-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1.5px solid #E5DBD0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    color: #1A1A1A;
+    font-family: inherit;
+    outline: none;
+    background: #FFFFFF;
+    transition: border-color 0.15s ease;
+}
+
+.fe-addr-field input:focus,
+.fe-addr-field textarea:focus {
+    border-color: #C2520A;
+}
+
+.fe-addr-field input.has-error,
+.fe-addr-field textarea.has-error {
+    border-color: #DC2626;
+}
+
+.fe-addr-field-err {
+    font-size: 11.5px;
+    color: #DC2626;
+}
+
+.fe-addr-type-chips {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.fe-addr-type-chip {
+    border: 1.5px solid #E5DBD0;
+    background: #FFFFFF;
+    color: #333333;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.fe-addr-type-chip.active {
+    background: #C2520A;
+    border-color: #C2520A;
+    color: #FFFFFF;
+}
+
+.fe-addr-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #333333;
+    cursor: pointer;
+    user-select: none;
+}
+
+.fe-addr-checkbox input {
+    width: 16px;
+    height: 16px;
+    accent-color: #C2520A;
+}
+
+.fe-addr-modal-foot {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.fe-addr-cancel-btn {
+    flex: 1;
+    border: 1px solid #DDD2C5;
+    background: #FFFFFF;
+    color: #444444;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 11px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.fe-addr-save-btn {
+    flex: 2;
+    border: none;
+    background: #C2520A;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 11px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.fe-addr-save-btn:hover {
+    background: #A94506;
+}
+
+.fe-addr-save-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.fe-addr-delete-btn {
+    flex: 1;
+    border: none;
+    background: #DC2626;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 11px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+@media (max-width: 600px) {
+    .fe-addr-row-2,
+    .fe-addr-row-3 {
+        grid-template-columns: 1fr;
+    }
+
+    .fe-addr-grid {
+        grid-template-columns: 1fr;
+    }
+}
