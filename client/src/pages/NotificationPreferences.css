@@ -1,0 +1,357 @@
+.fe-notif-page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding-bottom: 32px;
+}
+
+.fe-notif-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.fe-notif-back-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid #EFE8DF;
+    background: #FFFFFF;
+    color: #222222;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.fe-notif-back-btn:hover {
+    background: #FFF2E5;
+    border-color: #F4C7A1;
+    color: #C2520A;
+}
+
+.fe-notif-header-text h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #222222;
+}
+
+.fe-notif-header-text p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: #777777;
+}
+
+.fe-notif-save-pill {
+    margin-left: auto;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #EEF9F2;
+    color: #1F7A42;
+    border: 1px solid #BFE6CC;
+    white-space: nowrap;
+}
+
+.fe-notif-save-pill.saving {
+    background: #FFF2E5;
+    color: #C2520A;
+    border-color: #F4C7A1;
+}
+
+/* Channel Tabs */
+.fe-notif-tabs-card {
+    background: #FFFFFF;
+    border: 1px solid #EFE8DF;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(40, 30, 20, 0.04);
+}
+
+.fe-notif-tabs {
+    display: flex;
+    overflow-x: auto;
+    border-bottom: 1px solid #EFE8DF;
+    scrollbar-width: none;
+    background: #FFFDFB;
+}
+
+.fe-notif-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.fe-notif-tab {
+    flex: 1 0 auto;
+    min-width: 78px;
+    padding: 13px 16px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: #666666;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.fe-notif-tab:hover {
+    color: #C2520A;
+    background: #FFF9F2;
+}
+
+.fe-notif-tab.active {
+    color: #C2520A;
+    border-bottom-color: #F47721;
+    background: #FFFFFF;
+}
+
+/* Channel Header Strip */
+.fe-notif-channel-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    border-bottom: 1px solid #F2ECE4;
+    background: #FFF9F2;
+}
+
+.fe-notif-channel-title {
+    font-size: 13px;
+    color: #444444;
+    font-weight: 500;
+}
+
+.fe-notif-channel-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fe-notif-text-btn {
+    border: none;
+    background: none;
+    color: #C2520A;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 6px;
+    font-family: inherit;
+}
+
+.fe-notif-text-btn:hover {
+    text-decoration: underline;
+}
+
+/* Device Push Permission Banner */
+.fe-notif-perm-banner {
+    margin: 14px 18px 4px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid #FECACA;
+    background: #FEF2F2;
+    color: #B91C1C;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.fe-notif-perm-banner.enabled {
+    background: #EEF9F2;
+    border-color: #BFE6CC;
+    color: #1F7A42;
+}
+
+.fe-notif-perm-btn {
+    border: none;
+    background: #F47721;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+.fe-notif-perm-btn:hover {
+    background: #E96612;
+}
+
+.fe-notif-perm-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+/* Preference Rows */
+.fe-notif-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.fe-notif-row {
+    border-bottom: 1px solid #F2ECE4;
+    transition: background-color 0.15s ease;
+}
+
+.fe-notif-row:last-child {
+    border-bottom: none;
+}
+
+.fe-notif-row-main {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 15px 18px;
+}
+
+.fe-notif-row-main:hover {
+    background: #FFFDFB;
+}
+
+.fe-notif-checkbox {
+    width: 21px;
+    height: 21px;
+    border-radius: 6px;
+    border: 2px solid #C9BFB4;
+    background: #FFFFFF;
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.fe-notif-checkbox.checked {
+    background: #F47721;
+    border-color: #F47721;
+}
+
+.fe-notif-checkbox:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.fe-notif-row-copy {
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.fe-notif-row-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #222222;
+    line-height: 1.3;
+}
+
+.fe-notif-row-desc {
+    font-size: 12.5px;
+    color: #777777;
+    margin-top: 2px;
+    line-height: 1.35;
+}
+
+.fe-notif-expand-btn {
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: transparent;
+    color: #777777;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 8px;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, transform 0.2s ease;
+}
+
+.fe-notif-expand-btn:hover {
+    background: #FFF2E5;
+    color: #C2520A;
+}
+
+.fe-notif-expand-btn.open {
+    transform: rotate(180deg);
+}
+
+.fe-notif-row-details {
+    padding: 0 18px 14px 53px;
+    font-size: 12.5px;
+    color: #555555;
+    line-height: 1.5;
+}
+
+.fe-notif-row-details ul {
+    margin: 4px 0 0;
+    padding-left: 16px;
+}
+
+.fe-notif-row-details li {
+    margin-bottom: 3px;
+}
+
+.fe-notif-footer-note {
+    margin-top: 14px;
+    font-size: 12px;
+    color: #777777;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 4px;
+}
+
+@media (max-width: 640px) {
+    .fe-notif-header-text h1 {
+        font-size: 18px;
+    }
+
+    .fe-notif-tab {
+        padding: 12px 13px;
+        font-size: 12.5px;
+        min-width: 68px;
+    }
+
+    .fe-notif-row-main {
+        padding: 13px 14px;
+        gap: 12px;
+    }
+
+    .fe-notif-row-title {
+        font-size: 13.5px;
+    }
+
+    .fe-notif-row-desc {
+        font-size: 12px;
+    }
+
+    .fe-notif-row-details {
+        padding: 0 14px 12px 47px;
+    }
+
+    .fe-notif-channel-strip {
+        padding: 12px 14px;
+    }
+
+    .fe-notif-perm-banner {
+        margin: 12px 14px 2px;
+    }
+}

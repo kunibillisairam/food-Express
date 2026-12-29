@@ -2,13 +2,12 @@ import React, { useContext, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import {
     FiMapPin, FiCreditCard, FiShoppingBag, FiAward,
-    FiHeart, FiHeadphones, FiGift, FiCopy, FiLogOut, FiCrosshair, FiChevronRight
+    FiHeart, FiHeadphones, FiGift, FiCopy, FiLogOut, FiCrosshair, FiChevronRight, FiBell
 } from 'react-icons/fi';
 import { FaRocket } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
 import LocationPickerModal from '../components/LocationPickerModal';
 import SavedAddressesManager from '../components/SavedAddressesManager';
-import MobileNotificationDebug from '../components/MobileNotificationDebug';
 import './CustomerPages.css';
 
 const Profile = ({ setView }) => {
@@ -79,6 +78,14 @@ const Profile = ({ setView }) => {
             icon: FiHeart,
             color: '#F47721',
             bg: '#FFF2E5',
+        },
+        {
+            id: 'notifications',
+            title: 'Notifications',
+            subtitle: 'Push, Email, SMS & alert controls',
+            icon: FiBell,
+            color: '#ea580c',
+            bg: '#fff7ed',
         },
         {
             id: 'support',
@@ -282,11 +289,6 @@ const Profile = ({ setView }) => {
                 >
                     <FiCopy size={14} /> Copy Code
                 </button>
-            </div>
-
-            {/* Notification Helper (single unified section) */}
-            <div style={{ marginBottom: '20px' }}>
-                <MobileNotificationDebug user={user} updateUser={updateUser} />
             </div>
 
             {/* Logout */}

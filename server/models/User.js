@@ -32,6 +32,23 @@ const savedAddressSchema = new mongoose.Schema({
     isDefault: { type: Boolean, default: false }
 }, { _id: false });
 
+const notifCategorySchema = new mongoose.Schema({
+    orders: { type: Boolean, default: true },
+    reminders: { type: Boolean, default: true },
+    recommendations: { type: Boolean, default: true },
+    offers: { type: Boolean, default: true },
+    community: { type: Boolean, default: true },
+    feedback: { type: Boolean, default: true }
+}, { _id: false });
+
+const notificationPreferencesSchema = new mongoose.Schema({
+    push: { type: notifCategorySchema, default: () => ({}) },
+    inApp: { type: notifCategorySchema, default: () => ({}) },
+    sms: { type: notifCategorySchema, default: () => ({}) },
+    email: { type: notifCategorySchema, default: () => ({}) },
+    whatsapp: { type: notifCategorySchema, default: () => ({}) }
+}, { _id: false });
+
 const userSchema = new mongoose.Schema({
     username: { type: String, required: true, unique: true },
     email: { type: String, required: true, unique: true, sparse: true },
@@ -67,7 +84,10 @@ const userSchema = new mongoose.Schema({
     dob: { type: Date, default: null },
 
     // Favorites
-    favorites: { type: [Number], default: [] }
+    favorites: { type: [Number], default: [] },
+
+    // Notification Preferences (Push, In-App, SMS, Email, WhatsApp)
+    notificationPreferences: { type: notificationPreferencesSchema, default: () => ({}) }
 }, { timestamps: true });
 
 // Partial unique index: enforces uniqueness ONLY when phone is a non-empty string

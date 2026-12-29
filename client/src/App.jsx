@@ -9,6 +9,7 @@ import Favorites from './pages/Favorites';
 import Wallet from './pages/Wallet';
 import XpRewards from './pages/XpRewards';
 import Support from './pages/Support';
+import NotificationPreferences from './pages/NotificationPreferences';
 import Home from './pages/Home';
 import Cart from './pages/Cart';
 import Payment from './pages/Payment';
@@ -274,6 +275,7 @@ const Main = () => {
               case 'wallet': return <Wallet setView={handleViewChange} />;
               case 'xp': return <XpRewards setView={handleViewChange} />;
               case 'support': return <Support setView={handleViewChange} />;
+              case 'notifications': return <NotificationPreferences setView={handleViewChange} />;
               case 'payment': return <Payment setView={handleViewChange} />;
               case 'success': return <Success setView={handleViewChange} />;
               case 'admin-orders': return user?.role === 'admin' ? <AdminOrders setView={handleViewChange} /> : homeEl;

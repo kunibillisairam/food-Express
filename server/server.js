@@ -1312,9 +1312,10 @@ app.post('/api/orders', async (req, res) => {
             console.error("[Cleanup Error]", cleanupErr);
         }
 
-        // Collect all tokens and filter out the one that sent the request (senderToken)
-        const allTokens = new Set(user?.fcmTokens || []);
-        if (user?.fcmToken) allTokens.add(user.fcmToken);
+        // Collect all tokens and respect user's push.orders preference
+        const ordersPushEnabled = user?.notificationPreferences?.push?.orders !== false;
+        const allTokens = new Set(ordersPushEnabled ? (user?.fcmTokens || []) : []);
+        if (ordersPushEnabled && user?.fcmToken) allTokens.add(user.fcmToken);
 
         // PRODUCTION LOGIC: Notify ALL devices (including the one that placed the order for confirmation)
         const targetTokens = Array.from(allTokens).filter(t => t && t.length > 10);
@@ -1590,6 +1591,7 @@ app.post('/api/admin/send-email-broadcast', async (req, res) => {
 
         const query = {
             email: { $exists: true, $ne: '' },
+            'notificationPreferences.email.offers': { $ne: false },
             ...(target === 'active' ? { isBlocked: { $ne: true } } : {})
         };
 
@@ -1844,6 +1846,7 @@ app.post('/api/coupons', async (req, res) => {
             // Optimization: In a real app with millions of users, you'd use a topic 'coupons' instead.
             // But for now, we iterate tokens as per existing patterns.
             const users = await User.find({
+                'notificationPreferences.push.offers': { $ne: false },
                 $or: [{ fcmToken: { $exists: true } }, { fcmTokens: { $exists: true, $not: { $size: 0 } } }]
             }).select('fcmToken fcmTokens');
 
@@ -2035,9 +2038,10 @@ app.post('/api/notifications/send', async (req, res) => {
 
         const users = await User.find(query);
 
-        // Collect tokens
+        // Collect tokens (only users who kept push.offers enabled)
         let tokens = [];
         users.forEach(u => {
+            if (u.notificationPreferences?.push?.offers === false) return;
             if (u.fcmTokens && u.fcmTokens.length > 0) tokens.push(...u.fcmTokens);
             if (u.fcmToken) tokens.push(u.fcmToken);
         });
@@ -2881,6 +2885,101 @@ app.get('/api/users/:username', async (req, res) => {
         res.json({ ...user.toObject(), authToken });
     } catch (err) {
         res.status(500).json({ error: err.message });
+    }
+});
+
+// Notification Preferences Helpers & Routes
+const NOTIFICATION_CHANNELS = ['push', 'inApp', 'sms', 'email', 'whatsapp'];
+const NOTIFICATION_CATEGORIES = ['orders', 'reminders', 'recommendations', 'offers', 'community', 'feedback'];
+
+const buildDefaultNotifPrefs = () => {
+    const defaults = {};
+    NOTIFICATION_CHANNELS.forEach((ch) => {
+        defaults[ch] = {};
+        NOTIFICATION_CATEGORIES.forEach((cat) => {
+            defaults[ch][cat] = true;
+        });
+    });
+    return defaults;
+};
+
+const mergeNotifPrefs = (existing = {}) => {
+    const merged = buildDefaultNotifPrefs();
+    NOTIFICATION_CHANNELS.forEach((ch) => {
+        if (existing && existing[ch]) {
+            NOTIFICATION_CATEGORIES.forEach((cat) => {
+                if (typeof existing[ch][cat] === 'boolean') {
+                    merged[ch][cat] = existing[ch][cat];
+                }
+            });
+        }
+    });
+    return merged;
+};
+
+// GET /api/users/:username/notification-preferences
+app.get('/api/users/:username/notification-preferences', async (req, res) => {
+    try {
+        const username = decodeURIComponent(req.params.username || '').trim();
+        const user = await User.findOne({ username }).select('notificationPreferences fcmTokens fcmToken phone email');
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+        const raw = user.notificationPreferences
+            ? (typeof user.notificationPreferences.toObject === 'function'
+                ? user.notificationPreferences.toObject()
+                : user.notificationPreferences)
+            : {};
+        res.json({
+            success: true,
+            preferences: mergeNotifPrefs(raw),
+            hasPushToken: Boolean((user.fcmTokens && user.fcmTokens.length > 0) || user.fcmToken),
+            hasEmail: Boolean(user.email),
+            hasPhone: Boolean(user.phone)
+        });
+    } catch (err) {
+        res.status(500).json({ message: 'Failed to load notification preferences', error: err.message });
+    }
+});
+
+// PUT /api/users/:username/notification-preferences
+app.put('/api/users/:username/notification-preferences', async (req, res) => {
+    try {
+        const username = decodeURIComponent(req.params.username || '').trim();
+        const incoming = req.body?.preferences || req.body || {};
+        const user = await User.findOne({ username });
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+
+        const currentRaw = user.notificationPreferences
+            ? (typeof user.notificationPreferences.toObject === 'function'
+                ? user.notificationPreferences.toObject()
+                : user.notificationPreferences)
+            : {};
+        const nextPrefs = mergeNotifPrefs(currentRaw);
+
+        NOTIFICATION_CHANNELS.forEach((ch) => {
+            if (incoming[ch] && typeof incoming[ch] === 'object') {
+                NOTIFICATION_CATEGORIES.forEach((cat) => {
+                    if (typeof incoming[ch][cat] === 'boolean') {
+                        nextPrefs[ch][cat] = incoming[ch][cat];
+                    }
+                });
+            }
+        });
+
+        user.notificationPreferences = nextPrefs;
+        user.markModified('notificationPreferences');
+        await user.save();
+
+        res.json({
+            success: true,
+            message: 'Notification preferences saved',
+            preferences: nextPrefs
+        });
+    } catch (err) {
+        res.status(500).json({ message: 'Failed to save notification preferences', error: err.message });
     }
 });
 
