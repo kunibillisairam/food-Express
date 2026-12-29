@@ -1,37 +1,40 @@
 .fe-offers-page {
-    max-width: 560px;
+    max-width: var(--fe-container-narrow);
+    margin: var(--fe-space-4) auto;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .fe-offers-card {
-    background: #FFF6EB;
-    border: 1px solid #F3E4D3;
-    border-radius: 12px;
-    padding: 20px;
-    box-shadow: 0 2px 8px rgba(40, 30, 20, 0.04);
+    background: var(--fe-bg-surface);
+    border: 1px solid var(--fe-border);
+    border-radius: var(--fe-radius-lg);
+    padding: var(--fe-space-6);
+    box-shadow: var(--fe-shadow-sm);
 }
 
 .fe-offers-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 18px;
+    margin-bottom: var(--fe-space-5);
 }
 
 .fe-offers-header h1 {
-    font-size: 20px;
-    font-weight: 700;
-    color: #222222;
+    font-size: var(--fe-text-xl);
+    font-weight: var(--fe-weight-bold);
+    color: var(--fe-text-primary);
     margin: 0;
 }
 
 .fe-offers-view-all {
     background: none;
     border: none;
-    color: #F47721;
-    font-size: 13px;
-    font-weight: 600;
+    color: var(--fe-brand);
+    font-size: var(--fe-text-sm);
+    font-weight: var(--fe-weight-semibold);
     cursor: pointer;
-    font-family: inherit;
+    font-family: var(--fe-font-sans);
     padding: 0;
 }
 

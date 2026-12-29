@@ -106,15 +106,23 @@
     font-family: inherit;
 }
 
-.fe-nav-item:hover {
-    background: #FFF2E5;
-    color: #C2520A;
+@media (hover: hover) {
+    .fe-nav-item:hover {
+        background: var(--fe-bg-subtle);
+        color: var(--fe-brand);
+    }
 }
 
-.fe-nav-item.active {
-    background: #FDECE0;
-    color: #C2520A;
-    font-weight: 700;
+.fe-nav-item:focus:not(:focus-visible) {
+    background: transparent;
+    color: var(--fe-text-secondary);
+}
+
+.fe-nav-item.active,
+.fe-nav-item.active:focus:not(:focus-visible) {
+    background: var(--fe-brand-soft);
+    color: var(--fe-brand);
+    font-weight: var(--fe-weight-bold);
 }
 
 .fe-nav-icon {

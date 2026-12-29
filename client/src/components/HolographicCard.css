@@ -6,12 +6,12 @@
 
 .holo-card {
     width: 100%;
-    background: #FFFFFF;
-    border-radius: 9px;
+    background: var(--fe-bg-surface);
+    border-radius: var(--fe-radius-md);
     overflow: hidden;
-    border: 1px solid #EFE8DF;
-    box-shadow: 0 2px 8px rgba(40, 30, 20, 0.04);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    border: 1px solid var(--fe-border);
+    box-shadow: var(--fe-shadow-sm);
+    transition: border-color var(--fe-duration-fast) var(--fe-ease), box-shadow var(--fe-duration-fast) var(--fe-ease);
     cursor: pointer;
     position: relative;
     display: flex;
@@ -20,8 +20,8 @@
 }
 
 .holo-card:hover {
-    border-color: #F47721;
-    box-shadow: 0 4px 12px rgba(40, 30, 20, 0.08);
+    border-color: var(--fe-brand);
+    box-shadow: var(--fe-shadow-md);
 }
 
 .holo-card::after {
@@ -61,17 +61,30 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+}
+
+.holo-card .food-title-row .fe-diet-dot {
+    flex-shrink: 0;
+    align-self: center;
+    margin: 0 !important;
 }
 
 .holo-card .food-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: #222222;
-    margin: 0;
-    line-height: 1.3;
+    font-size: var(--fe-text-base);
+    font-weight: var(--fe-weight-semibold);
+    color: var(--fe-text-primary);
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    line-height: 1.25 !important;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+    display: block !important;
 }
 
 .holo-card .food-rating-time {

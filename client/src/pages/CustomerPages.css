@@ -1,45 +1,50 @@
 /* Shared clean styling for dedicated Favorites, Wallet, and Support pages */
 
 .fe-page-wrap {
-    max-width: 1080px;
+    max-width: var(--fe-container-max);
+    margin: 0 auto;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .fe-page-head {
-    margin-bottom: 18px;
+    margin-bottom: var(--fe-space-5);
 }
 
 .fe-page-head h1 {
-    font-size: 24px;
-    font-weight: 700;
-    color: #222222;
-    margin: 0 0 4px;
+    font-size: var(--fe-text-xl);
+    font-weight: var(--fe-weight-bold);
+    color: var(--fe-text-primary);
+    margin: 0 0 var(--fe-space-1);
 }
 
 .fe-page-head p {
-    font-size: 13px;
-    color: #777777;
+    font-size: var(--fe-text-sm);
+    color: var(--fe-text-muted);
     margin: 0;
 }
 
 .fe-empty-panel {
-    background: #FFFFFF;
-    border: 1px solid #EFE8DF;
-    border-radius: 12px;
-    padding: 40px 24px;
+    background: var(--fe-bg-surface);
+    border: 1px solid var(--fe-border);
+    border-radius: var(--fe-radius-lg);
+    padding: var(--fe-space-10) var(--fe-space-6);
     text-align: center;
-    max-width: 500px;
+    max-width: 520px;
+    margin: var(--fe-space-8) auto;
+    box-shadow: var(--fe-shadow-sm);
 }
 
 .fe-empty-panel h2 {
     font-size: 18px;
-    color: #222222;
-    margin: 8px 0 6px;
+    color: var(--fe-text-primary);
+    margin: var(--fe-space-2) 0 var(--fe-space-2);
 }
 
 .fe-empty-panel p {
-    font-size: 13px;
-    color: #777777;
-    margin: 0 0 18px;
+    font-size: var(--fe-text-sm);
+    color: var(--fe-text-muted);
+    margin: 0 0 var(--fe-space-5);
 }
 
 .fe-primary-btn {
@@ -47,21 +52,21 @@
     align-items: center;
     justify-content: center;
     gap: 7px;
-    height: 38px;
-    padding: 0 18px;
+    height: 40px;
+    padding: 0 var(--fe-space-5);
     border: none;
-    border-radius: 7px;
-    background: #F47721;
+    border-radius: var(--fe-radius-sm);
+    background: var(--fe-brand);
     color: #FFFFFF;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--fe-text-base);
+    font-weight: var(--fe-weight-semibold);
     cursor: pointer;
-    font-family: inherit;
-    transition: background-color 0.2s;
+    font-family: var(--fe-font-sans);
+    transition: background-color var(--fe-duration-fast) var(--fe-ease);
 }
 
 .fe-primary-btn:hover {
-    background: #E96612;
+    background: var(--fe-brand-hover);
 }
 
 .fe-secondary-btn {
@@ -69,21 +74,21 @@
     align-items: center;
     justify-content: center;
     gap: 7px;
-    height: 38px;
-    padding: 0 16px;
-    border: 1px solid #E8E2DA;
-    border-radius: 7px;
-    background: #FFFFFF;
-    color: #222222;
-    font-size: 13px;
-    font-weight: 500;
+    height: 40px;
+    padding: 0 var(--fe-space-4);
+    border: 1px solid var(--fe-border-strong);
+    border-radius: var(--fe-radius-sm);
+    background: var(--fe-bg-surface);
+    color: var(--fe-text-primary);
+    font-size: var(--fe-text-base);
+    font-weight: var(--fe-weight-medium);
     cursor: pointer;
-    font-family: inherit;
+    font-family: var(--fe-font-sans);
 }
 
 .fe-secondary-btn:hover {
-    border-color: #F47721;
-    color: #F47721;
+    border-color: var(--fe-brand);
+    color: var(--fe-brand);
 }
 
 /* Favorites Grid */
