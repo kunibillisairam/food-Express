@@ -399,10 +399,15 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         const hasCat = derivedCategories.some(c => c.toLowerCase() === restaurant.category.toLowerCase());
         setCategory(hasCat ? derivedCategories.find(c => c.toLowerCase() === restaurant.category.toLowerCase()) : 'All');
         setSearchTerm('');
-        const target = document.getElementById('recommended-section');
-        if (target) {
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        // Wait for React to commit the filtered layout before scrolling so #recommended-section lands in view
+        setTimeout(() => {
+            const target = document.getElementById('recommended-section');
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }, 80);
     };
 
     const renderOfferIcon = (tone) => {
