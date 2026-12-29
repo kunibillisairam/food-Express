@@ -1,0 +1,261 @@
+/* ==========================================================================
+   Food Express — Reusable Design System Primitives
+   Depends on tokens.css
+   ========================================================================== */
+
+/* --- Containers --- */
+.fe-container {
+    width: 100%;
+    max-width: var(--fe-container-max);
+    margin-left: auto;
+    margin-right: auto;
+    padding: var(--fe-page-pad-y) var(--fe-page-pad-x);
+    box-sizing: border-box;
+}
+
+.fe-container-narrow {
+    width: 100%;
+    max-width: var(--fe-container-narrow);
+    margin-left: auto;
+    margin-right: auto;
+    padding: var(--fe-page-pad-y) var(--fe-page-pad-x);
+    box-sizing: border-box;
+}
+
+/* --- Typography --- */
+.fe-h1 {
+    font-family: var(--fe-font-sans);
+    font-size: var(--fe-text-xl);
+    font-weight: var(--fe-weight-bold);
+    line-height: var(--fe-leading-snug);
+    letter-spacing: var(--fe-tracking-tight);
+    color: var(--fe-text-primary);
+    margin: 0;
+}
+
+.fe-h2 {
+    font-family: var(--fe-font-sans);
+    font-size: var(--fe-text-lg);
+    font-weight: var(--fe-weight-bold);
+    line-height: var(--fe-leading-snug);
+    color: var(--fe-text-primary);
+    margin: 0;
+}
+
+.fe-h3 {
+    font-family: var(--fe-font-sans);
+    font-size: var(--fe-text-md);
+    font-weight: var(--fe-weight-semibold);
+    line-height: var(--fe-leading-snug);
+    color: var(--fe-text-primary);
+    margin: 0;
+}
+
+.fe-body {
+    font-family: var(--fe-font-sans);
+    font-size: var(--fe-text-base);
+    font-weight: var(--fe-weight-normal);
+    line-height: var(--fe-leading-normal);
+    color: var(--fe-text-body);
+}
+
+.fe-meta {
+    font-family: var(--fe-font-sans);
+    font-size: var(--fe-text-sm);
+    font-weight: var(--fe-weight-medium);
+    line-height: var(--fe-leading-normal);
+    color: var(--fe-text-muted);
+}
+
+/* --- Standardized Buttons --- */
+.fe-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fe-space-2);
+    min-height: 40px;
+    padding: 0 var(--fe-space-5);
+    border-radius: var(--fe-radius-md);
+    border: 1.5px solid transparent;
+    font-family: var(--fe-font-sans);
+    font-size: var(--fe-text-base);
+    font-weight: var(--fe-weight-bold);
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--fe-duration-fast) var(--fe-ease),
+        border-color var(--fe-duration-fast) var(--fe-ease),
+        color var(--fe-duration-fast) var(--fe-ease),
+        transform var(--fe-duration-fast) var(--fe-ease);
+}
+
+.fe-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--fe-shadow-focus);
+}
+
+.fe-btn:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.fe-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.fe-btn-primary {
+    background: var(--fe-brand);
+    color: #FFFFFF;
+}
+
+.fe-btn-primary:hover:not(:disabled) {
+    background: var(--fe-brand-hover);
+}
+
+.fe-btn-secondary {
+    background: var(--fe-brand-soft);
+    color: var(--fe-brand);
+    border-color: var(--fe-brand-soft-border);
+}
+
+.fe-btn-secondary:hover:not(:disabled) {
+    background: var(--fe-brand);
+    color: #FFFFFF;
+    border-color: var(--fe-brand);
+}
+
+.fe-btn-outline {
+    background: var(--fe-bg-surface);
+    color: var(--fe-text-body);
+    border-color: var(--fe-border-strong);
+}
+
+.fe-btn-outline:hover:not(:disabled) {
+    border-color: var(--fe-brand);
+    color: var(--fe-brand);
+}
+
+.fe-btn-danger {
+    background: var(--fe-danger);
+    color: #FFFFFF;
+}
+
+.fe-btn-danger:hover:not(:disabled) {
+    background: var(--fe-danger-hover);
+}
+
+.fe-btn-icon {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    border-radius: var(--fe-radius-md);
+    border: 1px solid var(--fe-border-strong);
+    background: var(--fe-bg-surface);
+    color: var(--fe-text-body);
+}
+
+.fe-btn-icon:hover:not(:disabled) {
+    background: var(--fe-brand-soft);
+    border-color: var(--fe-brand-soft-border);
+    color: var(--fe-brand);
+}
+
+/* --- Standardized Form Controls --- */
+.fe-label {
+    display: block;
+    font-size: var(--fe-text-sm);
+    font-weight: var(--fe-weight-semibold);
+    color: var(--fe-text-body);
+    margin-bottom: var(--fe-space-1);
+}
+
+.fe-field-input,
+.fe-field-select,
+.fe-field-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1.5px solid var(--fe-border-strong);
+    border-radius: var(--fe-radius-sm);
+    padding: var(--fe-space-2) var(--fe-space-3);
+    min-height: 40px;
+    font-family: var(--fe-font-sans);
+    font-size: var(--fe-text-base);
+    color: var(--fe-text-primary);
+    background: var(--fe-bg-surface);
+    outline: none;
+    transition: border-color var(--fe-duration-fast) var(--fe-ease),
+        box-shadow var(--fe-duration-fast) var(--fe-ease);
+}
+
+.fe-field-input:focus,
+.fe-field-select:focus,
+.fe-field-textarea:focus {
+    border-color: var(--fe-brand);
+    box-shadow: var(--fe-shadow-focus);
+}
+
+.fe-field-error {
+    display: block;
+    margin-top: var(--fe-space-1);
+    font-size: var(--fe-text-xs);
+    color: var(--fe-danger);
+    font-weight: var(--fe-weight-medium);
+}
+
+/* --- Standardized Cards --- */
+.fe-card {
+    background: var(--fe-bg-surface);
+    border: 1px solid var(--fe-border);
+    border-radius: var(--fe-radius-lg);
+    padding: var(--fe-space-5);
+    box-shadow: var(--fe-shadow-sm);
+}
+
+.fe-card-compact {
+    background: var(--fe-bg-surface);
+    border: 1px solid var(--fe-border);
+    border-radius: var(--fe-radius-md);
+    padding: var(--fe-space-3) var(--fe-space-4);
+}
+
+.fe-card-interactive {
+    transition: border-color var(--fe-duration-fast) var(--fe-ease),
+        box-shadow var(--fe-duration-fast) var(--fe-ease),
+        transform var(--fe-duration-fast) var(--fe-ease);
+}
+
+.fe-card-interactive:hover {
+    border-color: var(--fe-brand-soft-border);
+    box-shadow: var(--fe-shadow-md);
+    transform: translateY(-2px);
+}
+
+/* --- Image Aspect-Ratio Standards --- */
+.fe-img-ratio-1x1,
+.fe-img-ratio-4x3,
+.fe-img-ratio-16x9 {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    background: var(--fe-brand-soft);
+    border-radius: var(--fe-radius-md);
+}
+
+.fe-img-ratio-1x1 { aspect-ratio: 1 / 1; }
+.fe-img-ratio-4x3 { aspect-ratio: 4 / 3; }
+.fe-img-ratio-16x9 { aspect-ratio: 16 / 9; }
+
+.fe-img-ratio-1x1 > img,
+.fe-img-ratio-4x3 > img,
+.fe-img-ratio-16x9 > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.fe-img-logo {
+    object-fit: contain;
+    display: block;
+}

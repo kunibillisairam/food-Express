@@ -1,0 +1,108 @@
+/* ==========================================================================
+   Food Express — Canonical Design Tokens
+   Single source of truth for colors, typography, spacing, radii, shadows,
+   containers, and z-index layers.
+   ========================================================================== */
+
+:root {
+    /* --- Brand & Accent Colors --- */
+    --fe-brand: #C2520A;            /* Primary burnt orange (AA contrast on white) */
+    --fe-brand-hover: #A94506;      /* Darker hover state */
+    --fe-brand-bright: #F47721;     /* Legacy highlight orange */
+    --fe-brand-soft: #FDECE0;       /* Soft peach pill / active background */
+    --fe-brand-soft-border: #F3D1B8;
+
+    /* --- Semantic Colors --- */
+    --fe-success: #1F6E43;          /* Forest green (banners, default badges, veg) */
+    --fe-success-soft: #E8F5ED;
+    --fe-danger: #DC2626;           /* Destructive / error / non-veg */
+    --fe-danger-hover: #B91C1C;
+    --fe-danger-soft: #FEF2F2;
+    --fe-danger-border: #FECACA;
+    --fe-warning: #B45309;
+    --fe-warning-soft: #FFFBEB;
+    --fe-info: #0284C7;             /* Teal/sky accent (XP, rewards, links) */
+    --fe-info-soft: #E0F2FE;
+
+    /* --- Neutrals (Warm Cream / Ivory + Charcoal) --- */
+    --fe-bg-canvas: #FFF9F2;        /* App background */
+    --fe-bg-surface: #FFFFFF;       /* Cards, modals, sidebar */
+    --fe-bg-subtle: #FFFAF5;        /* Hover row tint */
+    --fe-bg-muted: #F5EFE8;         /* Inactive chip / icon button hover */
+    --fe-text-primary: #1A1A1A;     /* Headings, prices */
+    --fe-text-body: #333333;        /* Primary copy */
+    --fe-text-secondary: #555555;   /* Nav items, subtitles */
+    --fe-text-muted: #6E6E6E;       /* Metadata, hints */
+    --fe-border: #EFE8DF;           /* Default card & divider border */
+    --fe-border-strong: #E2D6C8;    /* Inputs, interactive chips */
+
+    /* --- Typography --- */
+    --fe-font-sans: 'Poppins', 'Outfit', system-ui, -apple-system, sans-serif;
+
+    --fe-text-xs: 0.6875rem;        /* 11px — badges, micro-labels */
+    --fe-text-sm: 0.78125rem;       /* 12.5px — metadata, captions */
+    --fe-text-base: 0.875rem;       /* 14px — body, buttons, inputs */
+    --fe-text-md: 1rem;             /* 16px — card titles, section subs */
+    --fe-text-lg: 1.1875rem;        /* 19px — section headings */
+    --fe-text-xl: 1.5rem;           /* 24px — page titles */
+    --fe-text-display: clamp(1.5rem, 3vw, 2.25rem); /* 24px–36px hero */
+
+    --fe-weight-normal: 400;
+    --fe-weight-medium: 500;
+    --fe-weight-semibold: 600;
+    --fe-weight-bold: 700;
+    --fe-weight-extrabold: 800;
+
+    --fe-leading-tight: 1.12;
+    --fe-leading-snug: 1.25;
+    --fe-leading-normal: 1.45;
+    --fe-leading-relaxed: 1.6;
+
+    --fe-tracking-tight: -0.02em;
+    --fe-tracking-normal: 0;
+    --fe-tracking-wide: 0.04em;
+
+    /* --- Spacing Scale (4px base) --- */
+    --fe-space-1: 4px;
+    --fe-space-2: 8px;
+    --fe-space-3: 12px;
+    --fe-space-4: 16px;
+    --fe-space-5: 20px;
+    --fe-space-6: 24px;
+    --fe-space-8: 32px;
+    --fe-space-10: 40px;
+    --fe-space-12: 48px;
+    --fe-space-16: 64px;
+
+    /* --- Layout Containers --- */
+    --fe-container-max: 1200px;
+    --fe-container-narrow: 760px;
+    --fe-page-pad-x: clamp(14px, 2.5vw, 24px);
+    --fe-page-pad-y: clamp(14px, 2vw, 24px);
+
+    /* --- Border Radii --- */
+    --fe-radius-sm: 8px;
+    --fe-radius-md: 12px;
+    --fe-radius-lg: 16px;
+    --fe-radius-xl: 20px;
+    --fe-radius-pill: 999px;
+
+    /* --- Elevation / Shadows --- */
+    --fe-shadow-sm: 0 2px 6px rgba(40, 30, 20, 0.05);
+    --fe-shadow-md: 0 8px 20px rgba(40, 30, 20, 0.07);
+    --fe-shadow-lg: 0 20px 50px rgba(20, 14, 10, 0.22);
+    --fe-shadow-focus: 0 0 0 3px rgba(194, 82, 10, 0.14);
+
+    /* --- Motion --- */
+    --fe-duration-fast: 150ms;
+    --fe-duration-base: 220ms;
+    --fe-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    /* --- Z-Index Layers --- */
+    --fe-z-header: 30;
+    --fe-z-sidebar: 40;
+    --fe-z-bottom-nav: 50;
+    --fe-z-modal: 1200;
+    --fe-z-map-modal: 2000;
+    --fe-z-toast: 3000;
+}
