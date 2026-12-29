@@ -561,3 +561,120 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* =========================================================
+   Compact Single-Row Collapsible Address Accordion
+   ========================================================= */
+.fe-addr-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.fe-addr-row-card {
+    background: #FFFFFF;
+    border: 1.5px solid #EFE8DF;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fe-addr-row-card:hover {
+    border-color: #E2C1AA;
+}
+
+.fe-addr-row-card.is-selected {
+    border-color: #C2520A;
+    background: #FFFAF5;
+}
+
+.fe-addr-summary-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    min-width: 0;
+}
+
+.fe-addr-summary-row:hover {
+    background: #FFF9F2;
+}
+
+.fe-addr-type-badge.compact {
+    padding: 3px 9px;
+    font-size: 11.5px;
+    flex-shrink: 0;
+}
+
+.fe-addr-default-pill.compact {
+    padding: 2px 7px;
+    font-size: 10px;
+    flex-shrink: 0;
+}
+
+.fe-addr-one-line {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: #333333;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fe-addr-summary-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.fe-addr-selected-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #1F6E43;
+    background: #E8F5ED;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.fe-addr-chevron {
+    color: #777777;
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+}
+
+.fe-addr-chevron.open {
+    transform: rotate(180deg);
+    color: #C2520A;
+}
+
+.fe-addr-expanded {
+    padding: 4px 14px 13px;
+    border-top: 1px dashed #EFE5DA;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #FFFCF9;
+}
+
+@media (max-width: 520px) {
+    .fe-addr-summary-row {
+        padding: 10px 12px;
+        gap: 7px;
+    }
+
+    .fe-addr-default-pill.compact {
+        display: none;
+    }
+}

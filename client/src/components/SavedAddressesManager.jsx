@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState, useCallback } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import {
     FiHome, FiBriefcase, FiMapPin, FiPlus, FiEdit2,
-    FiTrash2, FiCheck, FiStar, FiX
+    FiTrash2, FiCheck, FiStar, FiX, FiChevronDown
 } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
 import {
@@ -38,6 +38,7 @@ const SavedAddressesManager = ({
     const [saving, setSaving] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const [expandedId, setExpandedId] = useState(null);
 
     const loadAddresses = useCallback(async (retryCount = 0) => {
         if (!user) {
@@ -161,13 +162,13 @@ const SavedAddressesManager = ({
 
                 <button
                     type="button"
-                    className={`fe-addr-add-btn ${addresses.length === 0 ? 'solid' : ''}`}
+                    className="fe-addr-add-btn"
                     onClick={() => {
                         setEditingAddress(null);
                         setShowFormModal(true);
                     }}
                 >
-                    <FiPlus size={15} /> Add New Address
+                    <FiPlus size={14} /> Add New
                 </button>
             </div>
 
@@ -205,97 +206,127 @@ const SavedAddressesManager = ({
                     </button>
                 </div>
             ) : (
-                <div className="fe-addr-grid">
+                <div className="fe-addr-list">
                     {addresses.map((addr) => {
                         const TypeIcon = getTypeIcon(addr.addressType);
                         const isSelected = mode === 'checkout' && selectedAddressId === addr._id;
+                        const isExpanded = expandedId === addr._id;
                         return (
                             <article
                                 key={addr._id}
-                                className={`fe-addr-card ${isSelected ? 'is-selected' : ''}`}
-                                onClick={mode === 'checkout' && onSelectAddress ? () => onSelectAddress(addr) : undefined}
-                                style={mode === 'checkout' ? { cursor: 'pointer' } : undefined}
+                                className={`fe-addr-row-card ${isSelected ? 'is-selected' : ''} ${isExpanded ? 'is-expanded' : ''}`}
                             >
-                                <div className="fe-addr-card-top">
-                                    <span className="fe-addr-type-badge">
+                                {/* Compact Single-Row Summary (click to expand / collapse) */}
+                                <button
+                                    type="button"
+                                    className="fe-addr-summary-row"
+                                    aria-expanded={isExpanded}
+                                    onClick={() => setExpandedId(isExpanded ? null : addr._id)}
+                                >
+                                    <span className="fe-addr-type-badge compact">
                                         <TypeIcon size={13} /> {addr.addressType}
                                     </span>
+
                                     {addr.isDefault && (
-                                        <span className="fe-addr-default-pill">
-                                            <FiStar size={11} /> Default
+                                        <span className="fe-addr-default-pill compact">
+                                            <FiStar size={10} /> Default
                                         </span>
                                     )}
-                                </div>
 
-                                <div className="fe-addr-body">
-                                    <div className="fe-addr-name">{addr.fullName}</div>
-                                    <div className="fe-addr-text">{addr.formattedAddress}</div>
-                                    {addr.landmark && (
-                                        <div className="fe-addr-phone">Landmark: {addr.landmark}</div>
-                                    )}
-                                    <div className="fe-addr-phone">Mobile: {addr.mobileNumber}</div>
-                                    {addr.deliveryInstructions && (
-                                        <div className="fe-addr-note">Note: {addr.deliveryInstructions}</div>
-                                    )}
-                                </div>
+                                    <span className="fe-addr-one-line">
+                                        {addr.formattedAddress}
+                                    </span>
 
-                                <div className="fe-addr-actions" onClick={(e) => e.stopPropagation()}>
-                                    <div className="fe-addr-action-group">
-                                        <button
-                                            type="button"
-                                            className="fe-addr-link-btn"
-                                            onClick={() => {
-                                                setEditingAddress(addr);
-                                                setShowFormModal(true);
-                                            }}
-                                        >
-                                            <FiEdit2 size={13} /> Edit
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="fe-addr-link-btn danger"
-                                            onClick={() => setConfirmDelete(addr)}
-                                        >
-                                            <FiTrash2 size={13} /> Delete
-                                        </button>
-                                        {!addr.isDefault && (
-                                            <button
-                                                type="button"
-                                                className="fe-addr-link-btn default-btn"
-                                                onClick={() => handleSetDefault(addr)}
-                                            >
-                                                <FiStar size={13} /> Set Default
-                                            </button>
+                                    <span className="fe-addr-summary-right">
+                                        {isSelected && (
+                                            <span className="fe-addr-selected-dot">
+                                                <FiCheck size={12} /> Selected
+                                            </span>
                                         )}
-                                    </div>
+                                        <FiChevronDown
+                                            size={16}
+                                            className={`fe-addr-chevron ${isExpanded ? 'open' : ''}`}
+                                        />
+                                    </span>
+                                </button>
 
-                                    {mode === 'checkout' && onSelectAddress && (
-                                        <button
-                                            type="button"
-                                            className={`fe-addr-select-btn ${isSelected ? 'selected' : ''}`}
-                                            onClick={() => onSelectAddress(addr)}
-                                        >
-                                            {isSelected ? <><FiCheck size={13} /> Selected</> : 'Deliver Here'}
-                                        </button>
-                                    )}
-                                </div>
+                                {/* Expanded Full Details & Interactive Actions (shown ONLY on click) */}
+                                {isExpanded && (
+                                    <div className="fe-addr-expanded">
+                                        <div className="fe-addr-body">
+                                            <div className="fe-addr-name">{addr.fullName}</div>
+                                            <div className="fe-addr-text">{addr.formattedAddress}</div>
+                                            {addr.landmark && (
+                                                <div className="fe-addr-phone">Landmark: {addr.landmark}</div>
+                                            )}
+                                            <div className="fe-addr-phone">Mobile: {addr.mobileNumber}</div>
+                                            {addr.deliveryInstructions && (
+                                                <div className="fe-addr-note">Note: {addr.deliveryInstructions}</div>
+                                            )}
+                                        </div>
+
+                                        <div className="fe-addr-actions">
+                                            <div className="fe-addr-action-group">
+                                                <button
+                                                    type="button"
+                                                    className="fe-addr-link-btn"
+                                                    onClick={() => {
+                                                        setEditingAddress(addr);
+                                                        setShowFormModal(true);
+                                                    }}
+                                                >
+                                                    <FiEdit2 size={13} /> Edit
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="fe-addr-link-btn danger"
+                                                    onClick={() => setConfirmDelete(addr)}
+                                                >
+                                                    <FiTrash2 size={13} /> Delete
+                                                </button>
+                                                {!addr.isDefault && (
+                                                    <button
+                                                        type="button"
+                                                        className="fe-addr-link-btn default-btn"
+                                                        onClick={() => handleSetDefault(addr)}
+                                                    >
+                                                        <FiStar size={13} /> Set Default
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            {mode === 'checkout' && onSelectAddress && (
+                                                <button
+                                                    type="button"
+                                                    className={`fe-addr-select-btn ${isSelected ? 'selected' : ''}`}
+                                                    onClick={() => {
+                                                        onSelectAddress(addr);
+                                                        setExpandedId(null);
+                                                    }}
+                                                >
+                                                    {isSelected ? <><FiCheck size={13} /> Selected</> : 'Deliver Here'}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
                             </article>
                         );
                     })}
                 </div>
             )}
 
-            {!loading && addresses.length > 0 && (
+            {!loading && addresses.length > 0 && mode === 'profile' && (
                 <button
                     type="button"
                     className="fe-addr-add-btn solid"
-                    style={{ width: '100%', justifyContent: 'center', padding: '12px 16px', marginTop: '4px' }}
+                    style={{ width: '100%', justifyContent: 'center', padding: '10px 16px', marginTop: '2px' }}
                     onClick={() => {
                         setEditingAddress(null);
                         setShowFormModal(true);
                     }}
                 >
-                    <FiPlus size={16} /> Add New Address
+                    <FiPlus size={15} /> Add New Address
                 </button>
             )}
 
