@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect } from 'react';
 import axios from 'axios';
+import { toast } from 'react-hot-toast';
 import API_BASE_URL from '../config';
 
 export const AuthContext = createContext();
@@ -249,6 +250,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem('authToken');
         localStorage.removeItem('user');
         setUser(null);
+        toast.success('Logged out successfully!');
 
         // 2. Notify backend in the background (non-blocking)
         if (prevUsername && prevToken) {
