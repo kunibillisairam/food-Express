@@ -2080,26 +2080,67 @@ app.post('/api/notifications/send', async (req, res) => {
 
 // Review Routes
 
-// GET /api/reviews/summary -> Get average ratings for all food items
+// Helper: recalculate & persist average rating for a product in Menu
+const recalculateFoodRating = async ({ foodId, foodName }) => {
+    const cleanName = String(foodName || '').trim();
+    const numericId = Number(foodId);
+    const clauses = [];
+
+    if (cleanName) {
+        const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        clauses.push({ foodName: new RegExp(`^${escaped}$`, 'i') });
+    }
+    if (Number.isFinite(numericId) && numericId > 0 && numericId !== 999) {
+        clauses.push({ foodId: numericId });
+    }
+    if (clauses.length === 0) return { averageRating: 0, reviewCount: 0 };
+
+    const matchingReviews = await Review.find({ $or: clauses }, 'rating').lean();
+    const reviewCount = matchingReviews.length;
+    const averageRating = reviewCount > 0
+        ? Math.round((matchingReviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviewCount) * 10) / 10
+        : 0;
+
+    if (cleanName) {
+        const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        await Menu.updateMany(
+            { name: new RegExp(`^${escaped}$`, 'i') },
+            { $set: { averageRating, reviewCount } }
+        );
+    }
+
+    return { averageRating, reviewCount };
+};
+
+// GET /api/reviews/summary -> Get average ratings for all food items (keyed by foodId & foodName)
 app.get('/api/reviews/summary', async (req, res) => {
     try {
-        // Fallback to JS aggregation to ensure stability
-        const allReviews = await Review.find({}, 'foodId rating').lean(); // Optimization: Only fetch needed fields
+        const allReviews = await Review.find({}, 'foodId foodName rating').lean();
 
         const summaryMap = {};
         allReviews.forEach(r => {
-            const fid = r.foodId;
-            if (!summaryMap[fid]) {
-                summaryMap[fid] = { total: 0, count: 0 };
+            const nameKey = String(r.foodName || '').trim().toLowerCase();
+            const fid = Number(r.foodId || 0);
+            const hasValidId = Number.isFinite(fid) && fid > 0 && fid !== 999;
+            const groupKey = nameKey ? `name:${nameKey}` : (hasValidId ? `id:${fid}` : `id:${r.foodId}`);
+
+            if (!summaryMap[groupKey]) {
+                summaryMap[groupKey] = {
+                    _id: hasValidId ? fid : (nameKey || String(r.foodId || '')),
+                    foodName: String(r.foodName || '').trim(),
+                    total: 0,
+                    count: 0
+                };
             }
-            summaryMap[fid].total += r.rating;
-            summaryMap[fid].count += 1;
+            summaryMap[groupKey].total += Number(r.rating || 0);
+            summaryMap[groupKey].count += 1;
         });
 
-        const summary = Object.keys(summaryMap).map(fid => ({
-            _id: isNaN(Number(fid)) ? fid : Number(fid),
-            averageRating: summaryMap[fid].total / summaryMap[fid].count,
-            count: summaryMap[fid].count
+        const summary = Object.values(summaryMap).map(entry => ({
+            _id: entry._id,
+            foodName: entry.foodName,
+            averageRating: entry.count > 0 ? Math.round((entry.total / entry.count) * 10) / 10 : 0,
+            count: entry.count
         }));
 
         res.json(summary);
@@ -2109,30 +2150,123 @@ app.get('/api/reviews/summary', async (req, res) => {
     }
 });
 
-// GET /api/reviews/:foodId
-app.get('/api/reviews/:foodId', async (req, res) => {
+// GET /api/reviews/user/:username -> Get all reviews submitted by a specific user
+app.get('/api/reviews/user/:username', async (req, res) => {
     try {
-        const reviews = await Review.find({ foodId: req.params.foodId }).sort({ createdAt: -1 });
+        const userName = decodeURIComponent(req.params.username || '').trim();
+        if (!userName) return res.json([]);
+        const reviews = await Review.find({ userName }).sort({ updatedAt: -1, createdAt: -1 }).lean();
         res.json(reviews);
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
 });
 
-// POST /api/reviews
+// GET /api/reviews/:foodId -> Supports numeric foodId, MongoDB Menu _id, and ?name= query
+app.get('/api/reviews/:foodId', async (req, res) => {
+    try {
+        const rawKey = String(req.params.foodId || '').trim();
+        const queryName = String(req.query.name || '').trim();
+        const clauses = [];
+
+        if (/^\d+$/.test(rawKey)) {
+            clauses.push({ foodId: Number(rawKey) });
+        } else if (mongoose.Types.ObjectId.isValid(rawKey)) {
+            const menuDoc = await Menu.findById(rawKey, 'name').lean();
+            if (menuDoc?.name) {
+                const escaped = menuDoc.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                clauses.push({ foodName: new RegExp(`^${escaped}$`, 'i') });
+            }
+        }
+
+        if (queryName) {
+            const escaped = queryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            clauses.push({ foodName: new RegExp(`^${escaped}$`, 'i') });
+        }
+
+        if (clauses.length === 0) return res.json([]);
+        const reviews = await Review.find({ $or: clauses }).sort({ updatedAt: -1, createdAt: -1 }).lean();
+        res.json(reviews);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// POST /api/reviews -> Create or update a user's rating for an order item, then recalculate average
 app.post('/api/reviews', async (req, res) => {
     try {
-        const { foodId, userName, rating, comment } = req.body;
-        const newReview = new Review({
-            foodId,
-            userName,
-            rating,
-            comment,
-            isVerifiedPurchase: true
+        const { foodId, foodName, orderId, userName, rating, comment } = req.body;
+        const cleanUser = String(userName || '').trim();
+        const cleanName = String(foodName || '').trim();
+        const cleanOrderId = String(orderId || '').trim();
+        const parsedRating = Math.round(Number(rating));
+        const numericId = Number(foodId);
+        const safeFoodId = Number.isFinite(numericId) && numericId > 0 ? numericId : 0;
+
+        if (!cleanUser) {
+            return res.status(400).json({ message: 'User name is required to submit a rating.' });
+        }
+        if (!Number.isFinite(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+            return res.status(400).json({ message: 'Rating must be between 1 and 5.' });
+        }
+        if (!cleanName && safeFoodId === 0) {
+            return res.status(400).json({ message: 'Food item information is required.' });
+        }
+
+        // Upsert so a user updating their rating on the same order item replaces the old score cleanly
+        const matchQuery = cleanOrderId
+            ? {
+                userName: cleanUser,
+                orderId: cleanOrderId,
+                ...(cleanName
+                    ? { foodName: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+                    : { foodId: safeFoodId })
+            }
+            : null;
+
+        let savedReview;
+        if (matchQuery) {
+            savedReview = await Review.findOneAndUpdate(
+                matchQuery,
+                {
+                    $set: {
+                        foodId: safeFoodId,
+                        foodName: cleanName,
+                        orderId: cleanOrderId,
+                        userName: cleanUser,
+                        rating: parsedRating,
+                        comment: String(comment || '').trim() || 'Verified Purchase Review',
+                        isVerifiedPurchase: true,
+                        updatedAt: new Date()
+                    },
+                    $setOnInsert: {
+                        createdAt: new Date()
+                    }
+                },
+                { new: true, upsert: true }
+            );
+        } else {
+            const newReview = new Review({
+                foodId: safeFoodId,
+                foodName: cleanName,
+                orderId: '',
+                userName: cleanUser,
+                rating: parsedRating,
+                comment: String(comment || '').trim() || 'Verified Purchase Review',
+                isVerifiedPurchase: true
+            });
+            savedReview = await newReview.save();
+        }
+
+        const stats = await recalculateFoodRating({ foodId: safeFoodId, foodName: cleanName });
+
+        res.status(201).json({
+            ...savedReview.toObject(),
+            averageRating: stats.averageRating,
+            reviewCount: stats.reviewCount
         });
-        const savedReview = await newReview.save();
-        res.status(201).json(savedReview);
     } catch (err) {
+        console.error('[Review Save Error]', err);
         res.status(500).json({ error: err.message });
     }
 });

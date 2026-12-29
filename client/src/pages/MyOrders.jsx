@@ -1,51 +1,135 @@
 import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
+import { toast } from 'react-hot-toast';
 import { AuthContext } from '../context/AuthContext';
 import API_BASE_URL from '../config';
 
-const ReviewModal = ({ item, onSubmit, onClose }) => {
-    const [rating, setRating] = useState(5);
+const RATING_LABELS = {
+    1: 'Poor',
+    2: 'Fair',
+    3: 'Good',
+    4: 'Very Good',
+    5: 'Loved it!'
+};
+
+const ReviewModal = ({ item, initialRating = 5, initialComment = '', submitting, onSubmit, onClose }) => {
+    const [rating, setRating] = useState(initialRating || 5);
+    const [comment, setComment] = useState(initialComment || '');
+
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && !submitting) onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose, submitting]);
 
     return (
-        <div style={{
-            position: 'fixed', top: 0, left: 0, width: '100%', height: '100%',
-            background: 'rgba(0,0,0,0.8)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000
-        }}>
-            <div style={{
-                background: '#2f3542', padding: '2rem', borderRadius: '15px',
-                width: '90%', maxWidth: '400px', textAlign: 'center', boxShadow: '0 0 20px rgba(0,255,100,0.2)'
-            }}>
-                <h3 style={{ color: '#fff', marginBottom: '1.5rem' }}>Rate {item.name}</h3>
+        <div
+            onClick={() => !submitting && onClose()}
+            style={{
+                position: 'fixed', top: 0, left: 0, width: '100%', height: '100%',
+                background: 'rgba(20, 16, 12, 0.55)', display: 'flex', justifyContent: 'center',
+                alignItems: 'center', zIndex: 1000, padding: '16px', boxSizing: 'border-box'
+            }}
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Rate ${item.name}`}
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                    background: '#FFFFFF', border: '1px solid #EFE8DF', padding: '1.5rem',
+                    borderRadius: '14px', width: '100%', maxWidth: '380px', textAlign: 'center',
+                    boxShadow: '0 16px 40px rgba(40, 30, 20, 0.18)'
+                }}
+            >
+                <h3 style={{ color: '#222222', margin: '0 0 0.35rem', fontSize: '1.1rem', fontWeight: 700 }}>
+                    Rate {item.name}
+                </h3>
+                <p style={{ margin: '0 0 1rem', fontSize: '0.82rem', color: '#777777' }}>
+                    Tap a star to rate your dish
+                </p>
 
-                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginBottom: '1.5rem' }}>
+                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginBottom: '0.5rem' }}>
                     {[1, 2, 3, 4, 5].map(star => (
-                        <span key={star} onClick={() => setRating(star)}
-                            style={{ fontSize: '2rem', cursor: 'pointer', transition: '0.2s', filter: star <= rating ? 'grayscale(0)' : 'grayscale(1)' }}>
-                            {star <= rating ? '⭐' : '⚪'}
-                        </span>
+                        <button
+                            key={star}
+                            type="button"
+                            aria-label={`Rate ${star} out of 5`}
+                            onClick={() => setRating(star)}
+                            style={{
+                                background: 'none', border: 'none', padding: '2px',
+                                fontSize: '2rem', lineHeight: 1, cursor: 'pointer',
+                                color: star <= rating ? '#F47721' : '#DDD5CC',
+                                transform: star <= rating ? 'scale(1.08)' : 'scale(1)',
+                                transition: 'transform 0.12s ease, color 0.12s ease'
+                            }}
+                        >
+                            ★
+                        </button>
                     ))}
                 </div>
 
-                <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
-                    <button onClick={() => onSubmit(item, rating)} style={{
-                        background: '#00f260', border: 'none', padding: '0.8rem 1.5rem',
-                        borderRadius: '8px', color: '#000', fontWeight: 'bold', cursor: 'pointer'
-                    }}>Submit</button>
-                    <button onClick={onClose} style={{
-                        background: 'transparent', border: '1px solid #777', padding: '0.8rem 1.5rem',
-                        borderRadius: '8px', color: '#ccc', cursor: 'pointer'
-                    }}>Cancel</button>
+                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#C2520A', marginBottom: '1rem' }}>
+                    {rating} / 5 • {RATING_LABELS[rating]}
+                </div>
+
+                <textarea
+                    rows={2}
+                    placeholder="Optional short note about taste or quality..."
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    style={{
+                        width: '100%', boxSizing: 'border-box', borderRadius: '8px',
+                        border: '1px solid #E5DBD0', padding: '8px 10px', fontSize: '0.85rem',
+                        fontFamily: 'inherit', color: '#222222', marginBottom: '1rem', resize: 'none',
+                        outline: 'none'
+                    }}
+                />
+
+                <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={submitting}
+                        style={{
+                            flex: 1, background: '#FFF9F2', border: '1px solid #E5DBD0',
+                            padding: '0.65rem 1rem', borderRadius: '8px', color: '#555555',
+                            fontWeight: 600, cursor: submitting ? 'not-allowed' : 'pointer', fontFamily: 'inherit'
+                        }}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => onSubmit(item, rating, comment)}
+                        style={{
+                            flex: 1, background: '#F47721', border: 'none',
+                            padding: '0.65rem 1rem', borderRadius: '8px', color: '#FFFFFF',
+                            fontWeight: 700, cursor: submitting ? 'not-allowed' : 'pointer',
+                            opacity: submitting ? 0.7 : 1, fontFamily: 'inherit'
+                        }}
+                    >
+                        {submitting ? 'Saving...' : 'Submit Rating'}
+                    </button>
                 </div>
             </div>
         </div>
     );
 };
 
+const getRatingKey = (orderId, itemName) =>
+    `${String(orderId || '').trim()}::${String(itemName || '').trim().toLowerCase()}`;
+
 const MyOrders = ({ setView }) => {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const { user, updateUser } = useContext(AuthContext);
-    const [reviewItem, setReviewItem] = useState(null);
+    const [reviewTarget, setReviewTarget] = useState(null); // { orderId, item, existingRating, existingComment }
+    const [submittingReview, setSubmittingReview] = useState(false);
+    const [userRatings, setUserRatings] = useState({}); // { 'orderId::foodname': { rating, comment } }
     const [cancellingId, setCancellingId] = useState(null);
     const [error, setError] = useState(null);
 
@@ -53,6 +137,7 @@ const MyOrders = ({ setView }) => {
         let intervalId;
         if (user) {
             fetchOrders(true);
+            fetchUserRatings();
             intervalId = setInterval(() => fetchOrders(false), 8000);
         } else {
             setLoading(false); // If no user, stop loading
@@ -62,23 +147,80 @@ const MyOrders = ({ setView }) => {
         };
     }, [user]);
 
-    const handleRate = (item) => {
-        setReviewItem(item);
+    const fetchUserRatings = async () => {
+        if (!user?.username) return;
+        try {
+            const res = await axios.get(`${API_BASE_URL}/api/reviews/user/${encodeURIComponent(user.username)}`);
+            if (!Array.isArray(res.data)) return;
+            const map = {};
+            res.data.forEach(r => {
+                if (r.orderId && r.foodName) {
+                    map[getRatingKey(r.orderId, r.foodName)] = {
+                        rating: Number(r.rating),
+                        comment: r.comment || ''
+                    };
+                }
+            });
+            setUserRatings(map);
+        } catch (err) {
+            console.error("Failed to fetch user ratings", err);
+        }
     };
 
-    const submitReview = async (item, rating) => {
+    const handleRate = (orderId, item) => {
+        const existing = userRatings[getRatingKey(orderId, item.name)];
+        setReviewTarget({
+            orderId,
+            item,
+            existingRating: existing?.rating || 5,
+            existingComment: existing?.comment && existing.comment !== 'Verified Purchase Review' ? existing.comment : ''
+        });
+    };
+
+    const submitReview = async (item, rating, comment) => {
+        if (!reviewTarget || !user?.username) return;
+        const { orderId } = reviewTarget;
+        const numericId = Number(item.id);
+        const safeFoodId = Number.isFinite(numericId) && numericId > 0 ? numericId : 0;
+
+        setSubmittingReview(true);
         try {
-            await axios.post(`${API_BASE_URL}/api/reviews`, {
-                foodId: item.id || 999, // Fallback
+            const res = await axios.post(`${API_BASE_URL}/api/reviews`, {
+                foodId: safeFoodId,
+                foodName: item.name,
+                orderId: String(orderId),
                 userName: user.username,
-                rating: rating,
-                comment: "Verified Purchase Review"
+                rating,
+                comment: (comment || '').trim() || 'Verified Purchase Review'
             });
-            alert(`Thank you for rating ${item.name}!`);
-            setReviewItem(null);
+
+            const key = getRatingKey(orderId, item.name);
+            setUserRatings(prev => ({
+                ...prev,
+                [key]: { rating: Number(rating), comment: (comment || '').trim() }
+            }));
+
+            // Broadcast live average update to Home / FoodDetails
+            const avg = res.data?.averageRating;
+            const count = res.data?.reviewCount;
+            if (typeof avg === 'number' && avg > 0) {
+                window.dispatchEvent(new CustomEvent('fe-ratings-updated', {
+                    detail: {
+                        foodId: safeFoodId,
+                        foodName: item.name,
+                        averageRating: avg,
+                        reviewCount: count
+                    }
+                }));
+            }
+
+            toast.success(`Rated ${item.name} ${rating}/5${avg ? ` • Avg: ${Number(avg).toFixed(1)}` : ''}`);
+            setReviewTarget(null);
         } catch (err) {
             console.error(err);
-            alert("Failed to submit review");
+            toast.error(err.response?.data?.message || 'Failed to submit rating. Please try again.');
+        } finally {
+            setSubmittingReview(false);
         }
     };
 
@@ -166,7 +308,16 @@ const MyOrders = ({ setView }) => {
     return (
         <div className="page-container fade-in">
             <h2 className="page-title">My Orders 📦</h2>
-            {reviewItem && <ReviewModal item={reviewItem} onSubmit={submitReview} onClose={() => setReviewItem(null)} />}
+            {reviewTarget && (
+                <ReviewModal
+                    item={reviewTarget.item}
+                    initialRating={reviewTarget.existingRating}
+                    initialComment={reviewTarget.existingComment}
+                    submitting={submittingReview}
+                    onSubmit={submitReview}
+                    onClose={() => setReviewTarget(null)}
+                />
+            )}
 
             {loading && (
                 <div style={{ textAlign: 'center', padding: '3rem' }}>
@@ -248,25 +399,52 @@ const MyOrders = ({ setView }) => {
                     )}
 
                     <div className="order-items-grid">
-                        {order.items.map((item, idx) => (
-                            <div key={idx} className="order-item-mini" style={{ position: 'relative' }}>
-                                <img src={item.image} alt={item.name} />
-                                <div>
-                                    <div style={{ fontWeight: '600', fontSize: '0.9rem' }}>{item.name}</div>
-                                    <small style={{ color: '#666' }}>Qty: {item.quantity}</small>
+                        {order.items.map((item, idx) => {
+                            const givenRating = userRatings[getRatingKey(order._id, item.name)]?.rating || 0;
+                            return (
+                                <div key={idx} className="order-item-mini" style={{ position: 'relative', flexWrap: 'wrap', paddingBottom: order.status === 'Delivered' ? '26px' : undefined }}>
+                                    <img src={item.image} alt={item.name} />
+                                    <div style={{ minWidth: 0, flex: 1 }}>
+                                        <div style={{ fontWeight: '600', fontSize: '0.9rem' }}>{item.name}</div>
+                                        <small style={{ color: '#666' }}>Qty: {item.quantity}</small>
+                                    </div>
+                                    {order.status === 'Delivered' && (
+                                        givenRating > 0 ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRate(order._id, item)}
+                                                title="Click to update your rating"
+                                                style={{
+                                                    position: 'absolute', right: '6px', bottom: '4px',
+                                                    background: '#FFF2E5', border: '1px solid #F4C7A1',
+                                                    fontSize: '0.7rem', fontWeight: 700, padding: '2px 7px',
+                                                    borderRadius: '999px', cursor: 'pointer', color: '#C2520A',
+                                                    display: 'inline-flex', alignItems: 'center', gap: '3px',
+                                                    fontFamily: 'inherit'
+                                                }}
+                                            >
+                                                <span>★</span>
+                                                <span>You rated {givenRating}</span>
+                                            </button>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRate(order._id, item)}
+                                                style={{
+                                                    position: 'absolute', right: '6px', bottom: '4px',
+                                                    background: '#F47721', border: 'none',
+                                                    fontSize: '0.7rem', fontWeight: 700, padding: '3px 9px',
+                                                    borderRadius: '6px', cursor: 'pointer', color: '#FFFFFF',
+                                                    fontFamily: 'inherit'
+                                                }}
+                                            >
+                                                ★ Rate
+                                            </button>
+                                        )
+                                    )}
                                 </div>
-                                {order.status === 'Delivered' && (
-                                    <button onClick={() => handleRate(item)}
-                                        style={{
-                                            position: 'absolute', right: 0, bottom: 0,
-                                            background: '#f1c40f', border: 'none',
-                                            fontSize: '0.7rem', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer', color: 'black'
-                                        }}>
-                                        ★ Rate
-                                    </button>
-                                )}
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             ))}

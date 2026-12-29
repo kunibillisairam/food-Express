@@ -27,6 +27,14 @@ const menuSchema = new mongoose.Schema({
         type: Boolean,
         default: true
     },
+    averageRating: {
+        type: Number,
+        default: 0
+    },
+    reviewCount: {
+        type: Number,
+        default: 0
+    },
     createdAt: {
         type: Date,
         default: Date.now

@@ -15,8 +15,9 @@ const FoodDetails = ({ item, setView }) => {
 
     useEffect(() => {
         if (!item) return;
-        const itemId = item.id ?? item._id;
-        axios.get(`${API_BASE_URL}/api/reviews/${itemId}`)
+        const itemId = item.id ?? item._id ?? 0;
+        const nameParam = item.name ? `?name=${encodeURIComponent(item.name)}` : '';
+        axios.get(`${API_BASE_URL}/api/reviews/${encodeURIComponent(itemId)}${nameParam}`)
             .then(res => setReviews(Array.isArray(res.data) ? res.data : []))
             .catch(() => setReviews([]));
     }, [item]);
@@ -34,7 +35,7 @@ const FoodDetails = ({ item, setView }) => {
 
     const avgRating = reviews.length > 0
         ? (reviews.reduce((sum, r) => sum + (r.rating || 5), 0) / reviews.length).toFixed(1)
-        : '4.6';
+        : (item.averageRating > 0 ? Number(item.averageRating).toFixed(1) : '4.6');
 
     const handleAddToCart = () => {
         if (!user) {
@@ -49,7 +50,7 @@ const FoodDetails = ({ item, setView }) => {
     };
 
     const isVeg = /veg|paneer|mushroom|cake|ice cream|spring roll|noodles|rice|pizza/i.test(`${item.name} ${item.category}`) &&
-        !/chicken|mutton|egg|kavaabu/i.test(`${item.name} ${item.category}`);
+        !/\b(chicken|mutton|egg|kavaabu)\b/i.test(`${item.name} ${item.category}`);
 
     return (
         <div className="fe-details-page">
