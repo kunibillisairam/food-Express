@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
 import { CartContext } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import axios from 'axios';
@@ -24,6 +24,7 @@ const Payment = ({ setView }) => {
 
     const [method, setMethod] = useState('cod');
     const [loading, setLoading] = useState(false);
+    const isSubmittingRef = useRef(false);
     const [coupon, setCoupon] = useState('');
     const [discount, setDiscount] = useState(0);
     const [appliedCoupon, setAppliedCoupon] = useState(null);
@@ -107,6 +108,9 @@ const Payment = ({ setView }) => {
     const finalAmount = Math.max(0, totalAmount + deliveryFee + platformFee - effectiveDiscount - xpDiscount);
 
     const handleConfirm = async () => {
+        // Prevent duplicate order submissions on rapid double-clicks
+        if (isSubmittingRef.current || loading) return;
+
         // Validation: Require a selected saved address (or legacy/guest address)
         if (!selectedAddress && (!user || !user.address) && !missingAddress) {
             toast.error('Please select or add a delivery address before placing your order.');
@@ -153,6 +157,7 @@ const Payment = ({ setView }) => {
             return;
         }
 
+        isSubmittingRef.current = true;
         setLoading(true);
         setProcessStatus('processing');
         setWalletError('');
@@ -273,6 +278,7 @@ const Payment = ({ setView }) => {
                     date: new Date().toLocaleString()
                 });
                 clearCart();
+                isSubmittingRef.current = false;
                 setLoading(false);
                 setProcessStatus('processing');
                 setView('success');
@@ -280,6 +286,7 @@ const Payment = ({ setView }) => {
 
         } catch (err) {
             console.error("Order Placement Error:", err);
+            isSubmittingRef.current = false;
             setProcessStatus('failure');
             // We keep loading as true so the overlay stays visible showing the failure state
             // PaymentProcessing's onComplete handles setting loading(false) on retry
@@ -407,7 +414,7 @@ const Payment = ({ setView }) => {
                                 mode="checkout"
                                 selectedAddressId={selectedAddress?._id || null}
                                 onSelectAddress={(addr) => setSelectedAddress(addr)}
-                                heading="Delivery Address"
+                                heading="1. Delivery Address"
                                 subtitle={
                                     selectedAddress
                                         ? `Delivering to ${selectedAddress.addressType} (${selectedAddress.fullName})`
@@ -420,7 +427,7 @@ const Payment = ({ setView }) => {
                     <div className="payment-grid">
                         {/* Left Col: Payment Methods */}
                         <div>
-                            <h3 style={{ marginBottom: '1rem' }}>Select Payment Method</h3>
+                            <h3 style={{ marginBottom: '1rem' }}>2. Payment Method</h3>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                                 <label className={`payment-option-card ${method === 'cod' ? 'selected' : ''}`} onClick={() => { setMethod('cod'); setWalletError(''); setErrors({}); }}>
                                     <input type="radio" value="cod" checked={method === 'cod'} onChange={() => { }} />
@@ -541,7 +548,7 @@ const Payment = ({ setView }) => {
 
                         {/* Right Col: Order Summary & Coupons */}
                         <div>
-                            <h3 style={{ marginBottom: '1rem' }}>Order Summary</h3>
+                            <h3 style={{ marginBottom: '1rem' }}>3. Order Summary</h3>
                             <div style={{ background: '#f8f9fa', padding: '1.5rem', borderRadius: '16px', marginBottom: '2rem' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
                                     <span>Item Total</span>

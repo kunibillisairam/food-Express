@@ -13,6 +13,7 @@ const Cart = ({ setView }) => {
         cart,
         addToCart,
         removeFromCart,
+        clearCart,
         totalAmount,
         appliedCouponCode,
         setAppliedCouponCode,
@@ -327,7 +328,34 @@ const Cart = ({ setView }) => {
 
     return (
         <div className="fe-cart-page">
-            <h1 className="fe-page-heading">Your Cart</h1>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '12px' }}>
+                <h1 className="fe-page-heading">Your Cart</h1>
+                <button
+                    type="button"
+                    onClick={() => {
+                        if (window.confirm('Clear all items from your cart?')) {
+                            clearCart();
+                            toast('Cart cleared', { icon: '🗑️' });
+                        }
+                    }}
+                    style={{
+                        background: 'none',
+                        border: '1px solid #FECACA',
+                        color: '#DC2626',
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        fontFamily: 'inherit',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                    }}
+                >
+                    <FiTrash2 size={13} /> Clear Cart
+                </button>
+            </div>
 
             {/* Free Delivery Progress Banner (Zepto / Minutes style) */}
             <div className={`fe-free-del-banner ${isFreeDelivery ? 'unlocked' : ''}`}>

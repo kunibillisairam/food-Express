@@ -1,12 +1,15 @@
 .fe-cart-page {
-    max-width: 1120px;
+    max-width: var(--fe-container-max, 1120px);
+    margin: 0 auto;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .fe-page-heading {
-    font-size: 22px;
-    font-weight: 700;
-    color: #222222;
-    margin: 0 0 14px;
+    font-size: var(--fe-text-xl, 22px);
+    font-weight: var(--fe-weight-bold, 700);
+    color: var(--fe-text-primary, #222222);
+    margin: 0;
 }
 
 /* Free Delivery Progress Banner (Zepto / Minutes style) */
@@ -128,10 +131,12 @@
 .fe-cart-name {
     font-size: 13.5px;
     font-weight: 600;
-    color: #222222;
-    white-space: nowrap;
+    color: var(--fe-text-primary, #222222);
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .fe-cart-sub {
@@ -495,13 +500,15 @@
     .fe-cart-qty {
         margin-left: 56px;
         height: 30px;
+        flex-shrink: 0;
     }
 
     .fe-cart-price {
         min-width: 0;
-        flex: 1;
+        flex: 1 1 auto;
         text-align: right;
         font-size: 13px;
+        word-break: break-word;
     }
 
     .fe-cart-remove {
@@ -556,5 +563,15 @@
     .fe-rec-add-btn {
         padding: 3px 8px;
         font-size: 11px;
+    }
+}
+
+@media (max-width: 400px) {
+    .fe-cart-qty {
+        margin-left: 0;
+    }
+
+    .fe-cart-row {
+        justify-content: space-between;
     }
 }

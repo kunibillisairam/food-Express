@@ -1091,6 +1091,19 @@ app.post('/api/orders', async (req, res) => {
         const { userName, items, totalAmount, couponCode, address, addressId, addressSnapshot: bodySnapshot, paymentMethod, useXp, senderToken } = req.body;
         console.log(`[Order] Received order from ${userName}, Address: ${address}, Method: ${paymentMethod}, Use XP: ${useXp}`);
 
+        // Validate cart items & order total server-side
+        if (!Array.isArray(items) || items.length === 0) {
+            return res.status(400).json({ message: 'Cart cannot be empty.' });
+        }
+        const hasInvalidQty = items.some((it) => !Number.isFinite(Number(it?.quantity)) || Number(it.quantity) < 1);
+        if (hasInvalidQty) {
+            return res.status(400).json({ message: 'Invalid item quantity in order.' });
+        }
+        const numericTotal = Number(totalAmount);
+        if (!Number.isFinite(numericTotal) || numericTotal < 0) {
+            return res.status(400).json({ message: 'Invalid order total amount.' });
+        }
+
         const randomOrderId = Math.floor(100000 + Math.random() * 900000).toString();
 
         // Use case-insensitive lookup for safety
