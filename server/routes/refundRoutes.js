@@ -146,6 +146,7 @@ router.post('/', async (req, res) => {
 router.get('/my-refunds', async (req, res) => {
     try {
         const refunds = await RefundRequest.find({ userId: req.authUser.id })
+            .select('-auditLog')
             .sort({ updatedAt: -1, createdAt: -1 })
             .lean();
         return res.json({ success: true, refunds });
@@ -158,9 +159,9 @@ router.get('/my-refunds', async (req, res) => {
 router.get('/:refundId', async (req, res) => {
     try {
         const key = String(req.params.refundId || '').trim();
-        let refund = await RefundRequest.findOne({ refundId: key }).lean();
+        let refund = await RefundRequest.findOne({ refundId: key }).select('-auditLog').lean();
         if (!refund && mongoose.Types.ObjectId.isValid(key)) {
-            refund = await RefundRequest.findById(key).lean();
+            refund = await RefundRequest.findById(key).select('-auditLog').lean();
         }
         if (!refund) {
             return res.status(404).json({ success: false, message: 'Refund request not found.' });

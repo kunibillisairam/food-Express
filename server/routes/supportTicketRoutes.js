@@ -97,8 +97,9 @@ const normalizeTicketForResponse = (ticketObj) => {
             });
         }
     }
+    const { internalNotes: _internal, auditLog: _audit, ...safeTicket } = ticketObj;
     return {
-        ...ticketObj,
+        ...safeTicket,
         messages: Array.isArray(ticketObj.messages) ? ticketObj.messages : [],
         timeline: timeline.sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0)),
     };

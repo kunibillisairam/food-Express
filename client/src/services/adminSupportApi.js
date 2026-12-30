@@ -1,0 +1,82 @@
+import axios from 'axios';
+import API_BASE_URL from '../config';
+
+const getHeaders = (explicitToken) => {
+    const token = explicitToken || localStorage.getItem('authToken') || '';
+    return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
+export const fetchAdminSupportOverview = async (token) => {
+    const res = await axios.get(`${API_BASE_URL}/api/admin/support/overview`, {
+        headers: getHeaders(token),
+    });
+    return res.data;
+};
+
+export const fetchAdminTickets = async (params = {}, token) => {
+    const res = await axios.get(`${API_BASE_URL}/api/admin/support/tickets`, {
+        params,
+        headers: getHeaders(token),
+    });
+    return Array.isArray(res.data?.tickets) ? res.data.tickets : [];
+};
+
+export const fetchAdminTicketDetail = async (ticketId, token) => {
+    const res = await axios.get(`${API_BASE_URL}/api/admin/support/tickets/${encodeURIComponent(ticketId)}`, {
+        headers: getHeaders(token),
+    });
+    return res.data;
+};
+
+export const assignAdminTicket = async (ticketId, agentId, token) => {
+    const res = await axios.patch(
+        `${API_BASE_URL}/api/admin/support/tickets/${encodeURIComponent(ticketId)}/assign`,
+        { agentId },
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};
+
+export const updateAdminTicketStatus = async (ticketId, status, note = '', token) => {
+    const res = await axios.patch(
+        `${API_BASE_URL}/api/admin/support/tickets/${encodeURIComponent(ticketId)}/status`,
+        { status, note },
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};
+
+export const replyAdminTicket = async (ticketId, message, markWaiting = false, token) => {
+    const res = await axios.post(
+        `${API_BASE_URL}/api/admin/support/tickets/${encodeURIComponent(ticketId)}/reply`,
+        { message, markWaiting },
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};
+
+export const addAdminInternalNote = async (ticketId, note, token) => {
+    const res = await axios.post(
+        `${API_BASE_URL}/api/admin/support/tickets/${encodeURIComponent(ticketId)}/internal-notes`,
+        { note },
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};
+
+export const fetchAdminRefunds = async (params = {}, token) => {
+    const res = await axios.get(`${API_BASE_URL}/api/admin/support/refunds`, {
+        params,
+        headers: getHeaders(token),
+    });
+    return Array.isArray(res.data?.refunds) ? res.data.refunds : [];
+};
+
+export const updateAdminRefundStatus = async (refundId, payload, token) => {
+    const res = await axios.patch(
+        `${API_BASE_URL}/api/admin/support/refunds/${encodeURIComponent(refundId)}/status`,
+        payload,
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};

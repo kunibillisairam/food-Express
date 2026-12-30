@@ -36,6 +36,23 @@ const timelineEventSchema = new mongoose.Schema({
     timestamp: { type: Date, default: Date.now },
 }, { _id: false });
 
+const internalNoteSchema = new mongoose.Schema({
+    authorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    authorName: { type: String, required: true, trim: true },
+    authorRole: { type: String, trim: true, default: 'admin' },
+    note: { type: String, required: true, trim: true, maxlength: 2000 },
+    createdAt: { type: Date, default: Date.now },
+});
+
+const auditLogSchema = new mongoose.Schema({
+    action: { type: String, required: true, trim: true },
+    actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    actorName: { type: String, required: true, trim: true },
+    actorRole: { type: String, trim: true, default: 'admin' },
+    details: { type: String, trim: true, default: '' },
+    timestamp: { type: Date, default: Date.now },
+}, { _id: false });
+
 const supportTicketSchema = new mongoose.Schema({
     ticketId: { type: String, required: true, unique: true, index: true },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -49,9 +66,15 @@ const supportTicketSchema = new mongoose.Schema({
     attachments: { type: [attachmentSchema], default: [] },
     requestedResolution: { type: String, enum: RESOLUTIONS, default: 'Support Assistance' },
     status: { type: String, enum: TICKET_STATUSES, default: 'Open', index: true },
+    assignedAgentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+    assignedAgentName: { type: String, trim: true, default: '' },
     adminResponse: { type: String, trim: true, default: '' },
     messages: { type: [messageSchema], default: [] },
     timeline: { type: [timelineEventSchema], default: [] },
+    internalNotes: { type: [internalNoteSchema], default: [] },
+    auditLog: { type: [auditLogSchema], default: [] },
+    resolvedAt: { type: Date, default: null },
+    closedAt: { type: Date, default: null },
     reopenedCount: { type: Number, default: 0 },
 }, { timestamps: true });
 

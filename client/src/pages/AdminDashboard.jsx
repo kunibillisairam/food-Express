@@ -6,11 +6,12 @@ import { AuthContext } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import CouponManager from './CouponManager';
+import AdminSupportDashboard from './AdminSupportDashboard';
 import {
     FaHome, FaUsers, FaBox, FaBell, FaCog, FaSearch, FaPlus,
     FaWallet, FaHistory, FaCheck, FaTimes, FaMapMarkerAlt, FaPhoneAlt,
     FaBullhorn, FaGift, FaLock, FaUnlock, FaTrash, FaSignOutAlt,
-    FaChartLine, FaChartPie, FaCreditCard, FaUserPlus, FaTicketAlt
+    FaChartLine, FaChartPie, FaCreditCard, FaUserPlus, FaTicketAlt, FaHeadset
 } from 'react-icons/fa';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -192,6 +193,9 @@ const AdminDashboard = ({ setView }) => {
                 <div className={`sidebar-nav-item ${activeTab === 'coupons' ? 'active' : ''}`} onClick={() => setActiveTab('coupons')}>
                     <FaTicketAlt /> Coupons
                 </div>
+                <div className={`sidebar-nav-item ${activeTab === 'support' ? 'active' : ''}`} onClick={() => setActiveTab('support')}>
+                    <FaHeadset /> Support
+                </div>
                 <div className={`sidebar-nav-item ${activeTab === 'settings' ? 'active' : ''}`} onClick={() => setActiveTab('settings')}>
                     <FaCog /> Settings
                 </div>
@@ -219,6 +223,9 @@ const AdminDashboard = ({ setView }) => {
             </button>
             <button className={`nav-tab ${activeTab === 'broadcast' ? 'active' : ''}`} onClick={() => setActiveTab('broadcast')}>
                 <FaBell className="nav-icon" />
+            </button>
+            <button className={`nav-tab ${activeTab === 'support' ? 'active' : ''}`} onClick={() => setActiveTab('support')}>
+                <FaHeadset className="nav-icon" />
             </button>
             <button className={`nav-tab ${activeTab === 'settings' ? 'active' : ''}`} onClick={() => setActiveTab('settings')}>
                 <FaCog className="nav-icon" />
@@ -665,6 +672,7 @@ const AdminDashboard = ({ setView }) => {
                 {activeTab === 'campaigns' && <CampaignsView />}
                 {activeTab === 'broadcast' && <BroadcastView />}
                 {activeTab === 'coupons' && <CouponManager />}
+                {activeTab === 'support' && <AdminSupportDashboard />}
                 {activeTab === 'settings' && <SettingsView />}
             </main>
 

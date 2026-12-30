@@ -63,8 +63,58 @@ function requireAuth(req, res, next) {
     return next();
 }
 
+const ALLOWED_STAFF_ROLES = new Set(['admin', 'support']);
+
+async function requireAdminOrSupport(req, res, next) {
+    const authHeader = req.headers.authorization || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const payload = verifyAuthToken(bearer);
+
+    if (!payload) {
+        return res.status(401).json({
+            success: false,
+            message: 'Authentication required. Please log in as admin or support staff.'
+        });
+    }
+
+    try {
+        const User = require('../models/User');
+        const dbUser = await User.findById(payload.uid)
+            .select('username role isBlocked')
+            .lean();
+
+        if (!dbUser || dbUser.isBlocked) {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied. Account is inactive or unavailable.'
+            });
+        }
+
+        const role = String(dbUser.role || 'user').toLowerCase();
+        if (!ALLOWED_STAFF_ROLES.has(role)) {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied. Admin or Support role required.'
+            });
+        }
+
+        req.authUser = {
+            id: String(dbUser._id),
+            username: String(dbUser.username || payload.username || 'Staff'),
+            role
+        };
+        return next();
+    } catch (err) {
+        return res.status(500).json({
+            success: false,
+            message: 'Failed to verify staff permissions.'
+        });
+    }
+}
+
 module.exports = {
     createAuthToken,
     verifyAuthToken,
-    requireAuth
+    requireAuth,
+    requireAdminOrSupport
 };

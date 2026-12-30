@@ -1,0 +1,1026 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import toast from 'react-hot-toast';
+import {
+    FaHeadset, FaSync, FaTicketAlt, FaFolderOpen, FaSpinner,
+    FaCheckCircle, FaMoneyBillWave, FaClock, FaSearch, FaTimes,
+    FaPaperPlane, FaLock, FaHistory, FaChartBar, FaUserTie, FaShieldAlt
+} from 'react-icons/fa';
+import {
+    ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid,
+    Tooltip, PieChart, Pie, Cell, AreaChart, Area, Legend
+} from 'recharts';
+import {
+    fetchAdminSupportOverview,
+    fetchAdminTickets,
+    fetchAdminTicketDetail,
+    assignAdminTicket,
+    updateAdminTicketStatus,
+    replyAdminTicket,
+    addAdminInternalNote,
+    fetchAdminRefunds,
+    updateAdminRefundStatus,
+} from '../services/adminSupportApi';
+import './AdminSupportDashboard.css';
+
+const ISSUE_CATEGORIES = [
+    'All',
+    'Missing Item',
+    'Wrong Item Delivered',
+    'Food Quality Issue',
+    'Damaged Packaging',
+    'Late Delivery',
+    'Order Not Delivered',
+    'Payment Deducted but Order Not Confirmed',
+    'Other Issues',
+];
+
+const TICKET_STATUSES = ['All', 'Open', 'In Progress', 'Waiting for Customer', 'Resolved', 'Closed'];
+const REFUND_STATUSES = ['All', 'Requested', 'Under Review', 'Approved', 'Rejected', 'Processing', 'Completed'];
+
+const STATUS_TRANSITIONS = {
+    'Requested': ['Under Review', 'Approved', 'Rejected'],
+    'Under Review': ['Approved', 'Rejected'],
+    'Approved': ['Processing', 'Rejected', 'Completed'],
+    'Processing': ['Completed', 'Rejected'],
+    'Rejected': ['Under Review'],
+    'Completed': [],
+};
+
+const PIE_COLORS = ['#F47721', '#2B6CB0', '#B7791F', '#299B55', '#777777'];
+
+const statusPillClass = (status = '') => {
+    const key = String(status).toLowerCase().replace(/[^a-z]/g, '');
+    if (key === 'open') return 'asd-pill asd-pill-open';
+    if (key === 'inprogress') return 'asd-pill asd-pill-inprogress';
+    if (key === 'waitingforcustomer') return 'asd-pill asd-pill-waiting';
+    if (key === 'resolved') return 'asd-pill asd-pill-resolved';
+    if (key === 'closed') return 'asd-pill asd-pill-closed';
+    if (key === 'requested') return 'asd-pill asd-pill-requested';
+    if (key === 'underreview') return 'asd-pill asd-pill-underreview';
+    if (key === 'approved') return 'asd-pill asd-pill-approved';
+    if (key === 'processing') return 'asd-pill asd-pill-processing';
+    if (key === 'completed') return 'asd-pill asd-pill-completed';
+    if (key === 'rejected') return 'asd-pill asd-pill-rejected';
+    return 'asd-pill asd-pill-closed';
+};
+
+const formatDate = (val) => {
+    if (!val) return '—';
+    return new Date(val).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+};
+
+const formatResolutionTime = (hrs) => {
+    if (hrs === null || hrs === undefined) return 'N/A';
+    if (hrs < 1) return `${Math.max(1, Math.round(hrs * 60))}m`;
+    if (hrs < 24) return `${hrs}h`;
+    return `${(hrs / 24).toFixed(1)}d`;
+};
+
+const AdminSupportDashboard = () => {
+    const [activeSubTab, setActiveSubTab] = useState('overview');
+    const [volumeMode, setVolumeMode] = useState('daily');
+    const [loading, setLoading] = useState(true);
+    const [authError, setAuthError] = useState('');
+
+    // Data
+    const [overview, setOverview] = useState(null);
+    const [tickets, setTickets] = useState([]);
+    const [refunds, setRefunds] = useState([]);
+
+    // Ticket filters
+    const [ticketSearch, setTicketSearch] = useState('');
+    const [ticketCategory, setTicketCategory] = useState('All');
+    const [ticketStatus, setTicketStatus] = useState('All');
+
+    // Refund filters
+    const [refundSearch, setRefundSearch] = useState('');
+    const [refundStatus, setRefundStatus] = useState('All');
+
+    // Selected ticket modal
+    const [selectedTicketDetail, setSelectedTicketDetail] = useState(null);
+    const [detailLoading, setDetailLoading] = useState(false);
+    const [replyText, setReplyText] = useState('');
+    const [markWaiting, setMarkWaiting] = useState(false);
+    const [internalNoteText, setInternalNoteText] = useState('');
+    const [statusNote, setStatusNote] = useState('');
+    const [actionBusy, setActionBusy] = useState(false);
+    const [lightboxImg, setLightboxImg] = useState('');
+
+    // Selected refund modal
+    const [selectedRefund, setSelectedRefund] = useState(null);
+    const [refundActionNote, setRefundActionNote] = useState('');
+    const [refundRejectReason, setRefundRejectReason] = useState('');
+    const [refundTxnRef, setRefundTxnRef] = useState('');
+
+    const loadOverview = useCallback(async () => {
+        try {
+            const data = await fetchAdminSupportOverview();
+            setOverview(data);
+            setAuthError('');
+        } catch (err) {
+            const msg = err.response?.data?.message || 'Failed to load support analytics.';
+            if (err.response?.status === 401 || err.response?.status === 403) {
+                setAuthError(msg);
+            } else {
+                toast.error(msg);
+            }
+        }
+    }, []);
+
+    const loadTickets = useCallback(async () => {
+        try {
+            const list = await fetchAdminTickets({
+                search: ticketSearch.trim(),
+                category: ticketCategory,
+                status: ticketStatus,
+            });
+            setTickets(list);
+        } catch (err) {
+            if (err.response?.status === 401 || err.response?.status === 403) {
+                setAuthError(err.response?.data?.message || 'Access denied.');
+            }
+        }
+    }, [ticketSearch, ticketCategory, ticketStatus]);
+
+    const loadRefunds = useCallback(async () => {
+        try {
+            const list = await fetchAdminRefunds({
+                search: refundSearch.trim(),
+                status: refundStatus,
+            });
+            setRefunds(list);
+        } catch (err) {
+            if (err.response?.status === 401 || err.response?.status === 403) {
+                setAuthError(err.response?.data?.message || 'Access denied.');
+            }
+        }
+    }, [refundSearch, refundStatus]);
+
+    const refreshAll = useCallback(async () => {
+        setLoading(true);
+        await Promise.all([loadOverview(), loadTickets(), loadRefunds()]);
+        setLoading(false);
+    }, [loadOverview, loadTickets, loadRefunds]);
+
+    useEffect(() => {
+        refreshAll();
+    }, [refreshAll]);
+
+    const openTicketModal = async (ticketId) => {
+        setDetailLoading(true);
+        setSelectedTicketDetail({ ticket: { ticketId }, loading: true });
+        try {
+            const data = await fetchAdminTicketDetail(ticketId);
+            setSelectedTicketDetail(data);
+            setReplyText('');
+            setInternalNoteText('');
+            setStatusNote('');
+            setMarkWaiting(false);
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Could not load ticket details.');
+            setSelectedTicketDetail(null);
+        } finally {
+            setDetailLoading(false);
+        }
+    };
+
+    const handleAssignAgent = async (ticketId, agentId) => {
+        setActionBusy(true);
+        try {
+            const res = await assignAdminTicket(ticketId, agentId);
+            toast.success(res.message || 'Assignment updated.');
+            setSelectedTicketDetail((prev) => prev ? { ...prev, ticket: res.ticket } : prev);
+            loadTickets();
+            loadOverview();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to assign ticket.');
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
+    const handleTicketStatusChange = async (ticketId, nextStatus) => {
+        setActionBusy(true);
+        try {
+            const res = await updateAdminTicketStatus(ticketId, nextStatus, statusNote.trim());
+            toast.success(res.message || 'Status updated.');
+            setStatusNote('');
+            setSelectedTicketDetail((prev) => prev ? { ...prev, ticket: res.ticket } : prev);
+            loadTickets();
+            loadOverview();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Status update failed.');
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
+    const handleSendReply = async (e) => {
+        e.preventDefault();
+        if (!replyText.trim()) return toast.error('Enter a response message first.');
+        setActionBusy(true);
+        try {
+            const tid = selectedTicketDetail.ticket.ticketId;
+            const res = await replyAdminTicket(tid, replyText.trim(), markWaiting);
+            toast.success(res.message || 'Reply sent.');
+            setReplyText('');
+            setSelectedTicketDetail((prev) => prev ? { ...prev, ticket: res.ticket } : prev);
+            loadTickets();
+            loadOverview();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to send reply.');
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
+    const handleAddInternalNote = async (e) => {
+        e.preventDefault();
+        if (!internalNoteText.trim()) return toast.error('Enter an internal note first.');
+        setActionBusy(true);
+        try {
+            const tid = selectedTicketDetail.ticket.ticketId;
+            const res = await addAdminInternalNote(tid, internalNoteText.trim());
+            toast.success(res.message || 'Internal note saved.');
+            setInternalNoteText('');
+            setSelectedTicketDetail((prev) => prev ? { ...prev, ticket: res.ticket } : prev);
+            loadOverview();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to save internal note.');
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
+    const openRefundModal = (refund) => {
+        setSelectedRefund(refund);
+        setRefundActionNote(refund.adminNote || '');
+        setRefundRejectReason(refund.rejectionReason || '');
+        setRefundTxnRef(refund.transactionReference || '');
+    };
+
+    const handleRefundTransition = async (nextStatus) => {
+        if (!selectedRefund) return;
+        if (nextStatus === 'Rejected' && refundRejectReason.trim().length < 5) {
+            return toast.error('Please enter a rejection reason (at least 5 characters).');
+        }
+        setActionBusy(true);
+        try {
+            const res = await updateAdminRefundStatus(selectedRefund.refundId, {
+                status: nextStatus,
+                note: refundActionNote.trim(),
+                rejectionReason: refundRejectReason.trim(),
+                transactionReference: refundTxnRef.trim(),
+            });
+            toast.success(res.message || `Refund marked as ${nextStatus}.`);
+            setSelectedRefund(res.refund);
+            loadRefunds();
+            loadOverview();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Refund update failed.');
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
+    if (authError) {
+        return (
+            <div className="asd-container">
+                <div className="asd-error-box">
+                    <h3 style={{ margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <FaShieldAlt /> Restricted Access
+                    </h3>
+                    <p style={{ margin: 0 }}>{authError}</p>
+                    <p style={{ margin: '8px 0 0', fontSize: '12px' }}>
+                        Please sign out and log back in with an authorized <strong>admin</strong> or <strong>support</strong> account.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
+    const kpis = overview?.kpis || {
+        totalTickets: 0,
+        openTickets: 0,
+        inProgressTickets: 0,
+        waitingTickets: 0,
+        resolvedTickets: 0,
+        pendingRefunds: 0,
+        pendingRefundAmount: 0,
+        avgResolutionHours: null,
+    };
+
+    const volumeData = volumeMode === 'daily'
+        ? (overview?.charts?.dailyVolume || [])
+        : (overview?.charts?.weeklyVolume || []);
+
+    const categoryData = overview?.charts?.ticketsByCategory || [];
+    const statusData = (overview?.charts?.ticketsByStatus || []).filter((s) => s.count > 0);
+    const agents = overview?.agents || [];
+    const auditLogs = overview?.recentAuditLog || [];
+
+    return (
+        <div className="asd-container">
+            <div className="asd-header">
+                <div>
+                    <h1 className="asd-title">
+                        <FaHeadset style={{ color: '#F47721' }} /> Support Management Dashboard
+                    </h1>
+                    <p className="asd-subtitle">
+                        Live MongoDB tickets, customer complaints, refund reviews, analytics, and staff audit history.
+                    </p>
+                </div>
+                <button className="asd-refresh-btn" onClick={refreshAll} disabled={loading}>
+                    <FaSync className={loading ? 'fa-spin' : ''} /> Refresh Data
+                </button>
+            </div>
+
+            {/* 6 Real Overview KPIs */}
+            <div className="asd-kpi-grid">
+                <div className="asd-kpi-card">
+                    <div className="asd-kpi-top">
+                        <span className="asd-kpi-label">Total Tickets</span>
+                        <span className="asd-kpi-icon"><FaTicketAlt /></span>
+                    </div>
+                    <div className="asd-kpi-value">{kpis.totalTickets}</div>
+                    <div className="asd-kpi-meta">All-time support tickets</div>
+                </div>
+
+                <div className="asd-kpi-card">
+                    <div className="asd-kpi-top">
+                        <span className="asd-kpi-label">Open Tickets</span>
+                        <span className="asd-kpi-icon red"><FaFolderOpen /></span>
+                    </div>
+                    <div className="asd-kpi-value">{kpis.openTickets}</div>
+                    <div className="asd-kpi-meta">Awaiting pickup</div>
+                </div>
+
+                <div className="asd-kpi-card">
+                    <div className="asd-kpi-top">
+                        <span className="asd-kpi-label">In Progress</span>
+                        <span className="asd-kpi-icon"><FaSpinner /></span>
+                    </div>
+                    <div className="asd-kpi-value">{kpis.inProgressTickets}</div>
+                    <div className="asd-kpi-meta">{kpis.waitingTickets} waiting on customer</div>
+                </div>
+
+                <div className="asd-kpi-card">
+                    <div className="asd-kpi-top">
+                        <span className="asd-kpi-label">Resolved</span>
+                        <span className="asd-kpi-icon green"><FaCheckCircle /></span>
+                    </div>
+                    <div className="asd-kpi-value">{kpis.resolvedTickets}</div>
+                    <div className="asd-kpi-meta">Resolved & closed</div>
+                </div>
+
+                <div className="asd-kpi-card">
+                    <div className="asd-kpi-top">
+                        <span className="asd-kpi-label">Pending Refunds</span>
+                        <span className="asd-kpi-icon"><FaMoneyBillWave /></span>
+                    </div>
+                    <div className="asd-kpi-value">{kpis.pendingRefunds}</div>
+                    <div className="asd-kpi-meta">₹{kpis.pendingRefundAmount.toFixed(0)} requested</div>
+                </div>
+
+                <div className="asd-kpi-card">
+                    <div className="asd-kpi-top">
+                        <span className="asd-kpi-label">Avg Resolution</span>
+                        <span className="asd-kpi-icon green"><FaClock /></span>
+                    </div>
+                    <div className="asd-kpi-value">{formatResolutionTime(kpis.avgResolutionHours)}</div>
+                    <div className="asd-kpi-meta">From real timestamps</div>
+                </div>
+            </div>
+
+            {/* Sub-Navigation Tabs */}
+            <div className="asd-tabs">
+                <button
+                    className={`asd-tab ${activeSubTab === 'overview' ? 'active' : ''}`}
+                    onClick={() => setActiveSubTab('overview')}
+                >
+                    <FaChartBar /> Analytics
+                </button>
+                <button
+                    className={`asd-tab ${activeSubTab === 'tickets' ? 'active' : ''}`}
+                    onClick={() => { setActiveSubTab('tickets'); loadTickets(); }}
+                >
+                    <FaTicketAlt /> Tickets <span className="asd-badge-count">{tickets.length}</span>
+                </button>
+                <button
+                    className={`asd-tab ${activeSubTab === 'refunds' ? 'active' : ''}`}
+                    onClick={() => { setActiveSubTab('refunds'); loadRefunds(); }}
+                >
+                    <FaMoneyBillWave /> Refunds <span className="asd-badge-count">{refunds.length}</span>
+                </button>
+                <button
+                    className={`asd-tab ${activeSubTab === 'audit' ? 'active' : ''}`}
+                    onClick={() => { setActiveSubTab('audit'); loadOverview(); }}
+                >
+                    <FaHistory /> Audit Log <span className="asd-badge-count">{auditLogs.length}</span>
+                </button>
+            </div>
+
+            {/* OVERVIEW & ANALYTICS */}
+            {activeSubTab === 'overview' && (
+                <div className="asd-charts-grid">
+                    <div className="asd-panel">
+                        <div className="asd-panel-head">
+                            <h3 className="asd-panel-title">Tickets by Category</h3>
+                        </div>
+                        {categoryData.length === 0 ? (
+                            <div className="asd-empty">No ticket data recorded yet.</div>
+                        ) : (
+                            <div style={{ width: '100%', height: 260 }}>
+                                <ResponsiveContainer>
+                                    <BarChart data={categoryData} margin={{ top: 8, right: 12, left: -12, bottom: 24 }}>
+                                        <CartesianGrid strokeDasharray="3 3" stroke="#EFE8DF" />
+                                        <XAxis dataKey="shortName" tick={{ fontSize: 11, fill: '#666' }} angle={-18} textAnchor="end" interval={0} />
+                                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#666' }} />
+                                        <Tooltip />
+                                        <Bar dataKey="count" name="Tickets" fill="#F47721" radius={[5, 5, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="asd-panel">
+                        <div className="asd-panel-head">
+                            <h3 className="asd-panel-title">Tickets by Status</h3>
+                        </div>
+                        {statusData.length === 0 ? (
+                            <div className="asd-empty">No ticket statuses recorded yet.</div>
+                        ) : (
+                            <div style={{ width: '100%', height: 260 }}>
+                                <ResponsiveContainer>
+                                    <PieChart>
+                                        <Pie
+                                            data={statusData}
+                                            dataKey="count"
+                                            nameKey="name"
+                                            cx="50%"
+                                            cy="50%"
+                                            innerRadius={52}
+                                            outerRadius={86}
+                                            paddingAngle={3}
+                                            label={({ name, count }) => `${name}: ${count}`}
+                                        >
+                                            {statusData.map((entry, idx) => (
+                                                <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                                            ))}
+                                        </Pie>
+                                        <Tooltip />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="asd-panel">
+                        <div className="asd-panel-head">
+                            <h3 className="asd-panel-title">
+                                {volumeMode === 'daily' ? 'Daily Ticket Volume (Last 7 Days)' : 'Weekly Ticket Volume (Last 4 Weeks)'}
+                            </h3>
+                            <div className="asd-toggle-group">
+                                <button
+                                    className={`asd-toggle-btn ${volumeMode === 'daily' ? 'active' : ''}`}
+                                    onClick={() => setVolumeMode('daily')}
+                                >
+                                    Daily
+                                </button>
+                                <button
+                                    className={`asd-toggle-btn ${volumeMode === 'weekly' ? 'active' : ''}`}
+                                    onClick={() => setVolumeMode('weekly')}
+                                >
+                                    Weekly
+                                </button>
+                            </div>
+                        </div>
+                        <div style={{ width: '100%', height: 260 }}>
+                            <ResponsiveContainer>
+                                <AreaChart data={volumeData} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#EFE8DF" />
+                                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#666' }} />
+                                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#666' }} />
+                                    <Tooltip />
+                                    <Area type="monotone" dataKey="tickets" name="Submitted" stroke="#F47721" fill="#FFE6D1" strokeWidth={2} />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+
+                    <div className="asd-panel">
+                        <div className="asd-panel-head">
+                            <h3 className="asd-panel-title">Resolution Performance</h3>
+                        </div>
+                        <div style={{ width: '100%', height: 260 }}>
+                            <ResponsiveContainer>
+                                <BarChart data={volumeData} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#EFE8DF" />
+                                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#666' }} />
+                                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#666' }} />
+                                    <Tooltip />
+                                    <Legend wrapperStyle={{ fontSize: '12px' }} />
+                                    <Bar dataKey="resolved" name="Resolved" fill="#299B55" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="active" name="Open / Active" fill="#F47721" radius={[4, 4, 0, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* TICKET MANAGEMENT */}
+            {activeSubTab === 'tickets' && (
+                <div>
+                    <div className="asd-filter-bar">
+                        <div className="asd-search-wrap">
+                            <FaSearch className="asd-search-icon" />
+                            <input
+                                className="asd-input"
+                                type="text"
+                                placeholder="Search by Ticket ID, Order ID, or customer..."
+                                value={ticketSearch}
+                                onChange={(e) => setTicketSearch(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && loadTickets()}
+                            />
+                        </div>
+                        <select
+                            className="asd-select asd-select-compact"
+                            value={ticketCategory}
+                            onChange={(e) => setTicketCategory(e.target.value)}
+                        >
+                            {ISSUE_CATEGORIES.map((c) => <option key={c} value={c}>{c === 'All' ? 'All Categories' : c}</option>)}
+                        </select>
+                        <select
+                            className="asd-select asd-select-compact"
+                            value={ticketStatus}
+                            onChange={(e) => setTicketStatus(e.target.value)}
+                        >
+                            {TICKET_STATUSES.map((s) => <option key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</option>)}
+                        </select>
+                        <button className="asd-btn asd-btn-primary" onClick={loadTickets}>Apply</button>
+                    </div>
+
+                    <div className="asd-table-wrap">
+                        {tickets.length === 0 ? (
+                            <div className="asd-empty">No support tickets match the selected filters.</div>
+                        ) : (
+                            <table className="asd-table">
+                                <thead>
+                                    <tr>
+                                        <th>Ticket ID</th>
+                                        <th>Customer</th>
+                                        <th>Order ID</th>
+                                        <th>Category</th>
+                                        <th>Assignee</th>
+                                        <th>Status</th>
+                                        <th>Updated</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {tickets.map((t) => (
+                                        <tr key={t.ticketId}>
+                                            <td><strong>{t.ticketId}</strong></td>
+                                            <td>{t.userName}</td>
+                                            <td>{t.orderId ? `#${String(t.orderId).slice(-6).toUpperCase()}` : '—'}</td>
+                                            <td>{t.issueCategory}</td>
+                                            <td>{t.assignedAgentName || <span style={{ color: '#999' }}>Unassigned</span>}</td>
+                                            <td><span className={statusPillClass(t.status)}>{t.status}</span></td>
+                                            <td style={{ fontSize: '11.5px', color: '#666' }}>{formatDate(t.updatedAt || t.createdAt)}</td>
+                                            <td>
+                                                <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => openTicketModal(t.ticketId)}>
+                                                    Manage
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* REFUND MANAGEMENT */}
+            {activeSubTab === 'refunds' && (
+                <div>
+                    <div className="asd-filter-bar">
+                        <div className="asd-search-wrap">
+                            <FaSearch className="asd-search-icon" />
+                            <input
+                                className="asd-input"
+                                type="text"
+                                placeholder="Search by Refund ID, Order ID, Ticket ID..."
+                                value={refundSearch}
+                                onChange={(e) => setRefundSearch(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && loadRefunds()}
+                            />
+                        </div>
+                        <select
+                            className="asd-select asd-select-compact"
+                            value={refundStatus}
+                            onChange={(e) => setRefundStatus(e.target.value)}
+                        >
+                            {REFUND_STATUSES.map((s) => <option key={s} value={s}>{s === 'All' ? 'All Statuses' : s}</option>)}
+                        </select>
+                        <button className="asd-btn asd-btn-primary" onClick={loadRefunds}>Apply</button>
+                    </div>
+
+                    <div className="asd-table-wrap">
+                        {refunds.length === 0 ? (
+                            <div className="asd-empty">No refund requests found.</div>
+                        ) : (
+                            <table className="asd-table">
+                                <thead>
+                                    <tr>
+                                        <th>Refund ID</th>
+                                        <th>Customer</th>
+                                        <th>Order ID</th>
+                                        <th>Amount</th>
+                                        <th>Payment</th>
+                                        <th>Ticket</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {refunds.map((r) => (
+                                        <tr key={r.refundId}>
+                                            <td><strong>{r.refundId}</strong></td>
+                                            <td>{r.userName}</td>
+                                            <td>#{String(r.orderId || '').slice(-6).toUpperCase()}</td>
+                                            <td>
+                                                <strong>₹{r.requestedAmount}</strong>
+                                                <div style={{ fontSize: '11px', color: '#777' }}>of ₹{r.originalOrderAmount}</div>
+                                            </td>
+                                            <td>{r.paymentMethod || 'COD'}</td>
+                                            <td>{r.ticketId || '—'}</td>
+                                            <td><span className={statusPillClass(r.status)}>{r.status}</span></td>
+                                            <td>
+                                                <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => openRefundModal(r)}>
+                                                    Review
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* AUDIT LOG */}
+            {activeSubTab === 'audit' && (
+                <div className="asd-table-wrap">
+                    {auditLogs.length === 0 ? (
+                        <div className="asd-empty">No staff audit actions recorded yet.</div>
+                    ) : (
+                        <table className="asd-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Entity</th>
+                                    <th>Action</th>
+                                    <th>Staff Member</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {auditLogs.map((a, idx) => (
+                                    <tr key={`${a.entityId}-${idx}`}>
+                                        <td style={{ fontSize: '11.5px', color: '#666' }}>{formatDate(a.timestamp)}</td>
+                                        <td><strong>{a.entityType}:</strong> {a.entityId}</td>
+                                        <td>{a.action}</td>
+                                        <td>{a.actorName} <span style={{ color: '#888', fontSize: '11px' }}>({a.actorRole})</span></td>
+                                        <td style={{ fontSize: '12px', color: '#555' }}>{a.details || '—'}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            )}
+
+            {/* TICKET MANAGEMENT MODAL */}
+            {selectedTicketDetail && (
+                <div className="asd-modal-overlay" onClick={() => setSelectedTicketDetail(null)}>
+                    <div className="asd-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="asd-modal-header">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                <strong style={{ fontSize: '16px' }}>{selectedTicketDetail.ticket?.ticketId}</strong>
+                                {selectedTicketDetail.ticket?.status && (
+                                    <span className={statusPillClass(selectedTicketDetail.ticket.status)}>
+                                        {selectedTicketDetail.ticket.status}
+                                    </span>
+                                )}
+                            </div>
+                            <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => setSelectedTicketDetail(null)}>
+                                <FaTimes /> Close
+                            </button>
+                        </div>
+
+                        {detailLoading ? (
+                            <div className="asd-empty">Loading ticket details...</div>
+                        ) : (
+                            <div className="asd-modal-body">
+                                <div className="asd-detail-grid">
+                                    {/* Customer Info */}
+                                    <div className="asd-info-box">
+                                        <h4>Customer Details</h4>
+                                        <div className="asd-info-row"><span>Name</span><strong>{selectedTicketDetail.customer?.username || selectedTicketDetail.ticket.userName}</strong></div>
+                                        <div className="asd-info-row"><span>Email</span><span>{selectedTicketDetail.customer?.email || '—'}</span></div>
+                                        <div className="asd-info-row"><span>Phone</span><span>{selectedTicketDetail.customer?.phone || '—'}</span></div>
+                                        <div className="asd-info-row"><span>Wallet</span><span>₹{selectedTicketDetail.customer?.walletBalance ?? 0}</span></div>
+                                    </div>
+
+                                    {/* Order Info */}
+                                    <div className="asd-info-box">
+                                        <h4>Order Details</h4>
+                                        {selectedTicketDetail.order ? (
+                                            <>
+                                                <div className="asd-info-row"><span>Order ID</span><strong>#{String(selectedTicketDetail.order._id).slice(-6).toUpperCase()}</strong></div>
+                                                <div className="asd-info-row"><span>Total</span><strong>₹{selectedTicketDetail.order.totalAmount}</strong></div>
+                                                <div className="asd-info-row"><span>Payment</span><span>{selectedTicketDetail.order.paymentMethod}</span></div>
+                                                <div className="asd-info-row"><span>Status</span><span>{selectedTicketDetail.order.status}</span></div>
+                                            </>
+                                        ) : (
+                                            <div style={{ fontSize: '12px', color: '#777' }}>No linked order for this ticket.</div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Complaint Description & Evidence */}
+                                <div className="asd-info-box">
+                                    <h4>{selectedTicketDetail.ticket.issueCategory} • Requested: {selectedTicketDetail.ticket.requestedResolution}</h4>
+                                    <p style={{ margin: '0 0 8px', lineHeight: 1.5 }}>{selectedTicketDetail.ticket.description}</p>
+                                    {Array.isArray(selectedTicketDetail.ticket.attachments) && selectedTicketDetail.ticket.attachments.length > 0 && (
+                                        <div className="asd-evidence-grid">
+                                            {selectedTicketDetail.ticket.attachments.map((att, idx) => (
+                                                <img
+                                                    key={idx}
+                                                    src={att.dataUrl}
+                                                    alt={att.name || 'Evidence'}
+                                                    className="asd-evidence-img"
+                                                    onClick={() => setLightboxImg(att.dataUrl)}
+                                                />
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Assignment & Status Controls */}
+                                <div className="asd-detail-grid">
+                                    <div className="asd-info-box">
+                                        <h4><FaUserTie /> Assign Support Agent</h4>
+                                        <select
+                                            className="asd-select"
+                                            value={selectedTicketDetail.ticket.assignedAgentId || ''}
+                                            disabled={actionBusy}
+                                            onChange={(e) => handleAssignAgent(selectedTicketDetail.ticket.ticketId, e.target.value)}
+                                        >
+                                            <option value="">Unassigned</option>
+                                            {agents.map((ag) => (
+                                                <option key={ag.id} value={ag.id}>{ag.username} ({ag.role})</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="asd-info-box">
+                                        <h4>Update Ticket Status</h4>
+                                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                            <select
+                                                className="asd-select"
+                                                style={{ flex: 1 }}
+                                                value={selectedTicketDetail.ticket.status}
+                                                disabled={actionBusy}
+                                                onChange={(e) => handleTicketStatusChange(selectedTicketDetail.ticket.ticketId, e.target.value)}
+                                            >
+                                                {TICKET_STATUSES.filter((s) => s !== 'All').map((s) => (
+                                                    <option key={s} value={s}>{s}</option>
+                                                ))}
+                                            </select>
+                                            <button
+                                                className="asd-btn asd-btn-success asd-btn-sm"
+                                                disabled={actionBusy || selectedTicketDetail.ticket.status === 'Resolved'}
+                                                onClick={() => handleTicketStatusChange(selectedTicketDetail.ticket.ticketId, 'Resolved')}
+                                            >
+                                                Resolve
+                                            </button>
+                                            <button
+                                                className="asd-btn asd-btn-outline asd-btn-sm"
+                                                disabled={actionBusy || selectedTicketDetail.ticket.status === 'Closed'}
+                                                onClick={() => handleTicketStatusChange(selectedTicketDetail.ticket.ticketId, 'Closed')}
+                                            >
+                                                Close
+                                            </button>
+                                        </div>
+                                        <input
+                                            className="asd-input"
+                                            style={{ marginTop: '8px' }}
+                                            placeholder="Optional status update note..."
+                                            value={statusNote}
+                                            onChange={(e) => setStatusNote(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+
+                                {/* Customer Conversation */}
+                                <div className="asd-info-box">
+                                    <h4>Customer Conversation</h4>
+                                    <div className="asd-msg-list">
+                                        {(selectedTicketDetail.ticket.messages || []).length === 0 ? (
+                                            <div style={{ fontSize: '12px', color: '#777' }}>No replies yet.</div>
+                                        ) : (
+                                            selectedTicketDetail.ticket.messages.map((m, idx) => (
+                                                <div key={idx} className={`asd-msg ${m.senderRole === 'support' ? 'support' : 'customer'}`}>
+                                                    <div className="asd-msg-meta">
+                                                        <span>{m.senderName}</span>
+                                                        <span>{formatDate(m.createdAt)}</span>
+                                                    </div>
+                                                    <div>{m.message}</div>
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                    <form onSubmit={handleSendReply} style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <textarea
+                                            className="asd-textarea"
+                                            rows={2}
+                                            placeholder="Write a customer-visible response..."
+                                            value={replyText}
+                                            onChange={(e) => setReplyText(e.target.value)}
+                                        />
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                            <label style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', color: '#555' }}>
+                                                <input type="checkbox" checked={markWaiting} onChange={(e) => setMarkWaiting(e.target.checked)} />
+                                                Set status to Waiting for Customer
+                                            </label>
+                                            <button className="asd-btn asd-btn-primary asd-btn-sm" type="submit" disabled={actionBusy}>
+                                                <FaPaperPlane /> Send Response
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+
+                                {/* Internal Notes (Staff-only) */}
+                                <div className="asd-info-box">
+                                    <h4><FaLock style={{ color: '#B7791F' }} /> Internal Staff Notes (Hidden from Customer)</h4>
+                                    <div className="asd-msg-list" style={{ maxHeight: 160 }}>
+                                        {(selectedTicketDetail.ticket.internalNotes || []).length === 0 ? (
+                                            <div style={{ fontSize: '12px', color: '#777' }}>No internal notes added yet.</div>
+                                        ) : (
+                                            selectedTicketDetail.ticket.internalNotes.map((n, idx) => (
+                                                <div key={idx} className="asd-msg internal">
+                                                    <div className="asd-msg-meta">
+                                                        <span>{n.authorName} ({n.authorRole})</span>
+                                                        <span>{formatDate(n.createdAt)}</span>
+                                                    </div>
+                                                    <div>{n.note}</div>
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                    <form onSubmit={handleAddInternalNote} style={{ marginTop: '8px', display: 'flex', gap: '8px' }}>
+                                        <input
+                                            className="asd-input"
+                                            placeholder="Add internal note (customers cannot see this)..."
+                                            value={internalNoteText}
+                                            onChange={(e) => setInternalNoteText(e.target.value)}
+                                        />
+                                        <button className="asd-btn asd-btn-outline asd-btn-sm" type="submit" disabled={actionBusy}>
+                                            Save Note
+                                        </button>
+                                    </form>
+                                </div>
+
+                                {/* Ticket Audit History */}
+                                <div className="asd-info-box">
+                                    <h4><FaHistory /> Ticket Audit History</h4>
+                                    {(selectedTicketDetail.ticket.auditLog || []).length === 0 ? (
+                                        <div style={{ fontSize: '12px', color: '#777' }}>No admin actions recorded for this ticket yet.</div>
+                                    ) : (
+                                        selectedTicketDetail.ticket.auditLog.slice().reverse().map((a, i) => (
+                                            <div key={i} className="asd-info-row" style={{ borderBottom: '1px solid #EFE8DF', padding: '5px 0' }}>
+                                                <span><strong>{a.action}</strong> — {a.actorName} ({a.details})</span>
+                                                <span style={{ color: '#888', fontSize: '11px', whiteSpace: 'nowrap' }}>{formatDate(a.timestamp)}</span>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* REFUND REVIEW MODAL */}
+            {selectedRefund && (
+                <div className="asd-modal-overlay" onClick={() => setSelectedRefund(null)}>
+                    <div className="asd-modal" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+                        <div className="asd-modal-header">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <strong style={{ fontSize: '16px' }}>{selectedRefund.refundId}</strong>
+                                <span className={statusPillClass(selectedRefund.status)}>{selectedRefund.status}</span>
+                            </div>
+                            <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => setSelectedRefund(null)}>
+                                <FaTimes /> Close
+                            </button>
+                        </div>
+
+                        <div className="asd-modal-body">
+                            <div className="asd-info-box">
+                                <div className="asd-info-row"><span>Customer</span><strong>{selectedRefund.userName}</strong></div>
+                                <div className="asd-info-row"><span>Order ID</span><strong>#{String(selectedRefund.orderId || '').slice(-6).toUpperCase()}</strong></div>
+                                <div className="asd-info-row"><span>Requested / Original</span><strong>₹{selectedRefund.requestedAmount} / ₹{selectedRefund.originalOrderAmount}</strong></div>
+                                <div className="asd-info-row"><span>Payment Method</span><span>{selectedRefund.paymentMethod}</span></div>
+                                <div className="asd-info-row"><span>Linked Ticket</span><span>{selectedRefund.ticketId || 'None'}</span></div>
+                                <p style={{ margin: '8px 0 0', fontSize: '12.5px' }}><strong>Reason:</strong> {selectedRefund.reason}</p>
+                            </div>
+
+                            {(STATUS_TRANSITIONS[selectedRefund.status] || []).length > 0 && (
+                                <div className="asd-info-box">
+                                    <h4>Review & Process Refund</h4>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <input
+                                            className="asd-input"
+                                            placeholder="Transaction reference (if Processing / Completed)..."
+                                            value={refundTxnRef}
+                                            onChange={(e) => setRefundTxnRef(e.target.value)}
+                                        />
+                                        <textarea
+                                            className="asd-textarea"
+                                            rows={2}
+                                            placeholder="Admin note for refund history..."
+                                            value={refundActionNote}
+                                            onChange={(e) => setRefundActionNote(e.target.value)}
+                                        />
+                                        {STATUS_TRANSITIONS[selectedRefund.status].includes('Rejected') && (
+                                            <input
+                                                className="asd-input"
+                                                placeholder="Rejection reason (required if rejecting)..."
+                                                value={refundRejectReason}
+                                                onChange={(e) => setRefundRejectReason(e.target.value)}
+                                            />
+                                        )}
+                                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+                                            {STATUS_TRANSITIONS[selectedRefund.status].map((nextSt) => (
+                                                <button
+                                                    key={nextSt}
+                                                    disabled={actionBusy}
+                                                    className={`asd-btn asd-btn-sm ${
+                                                        nextSt === 'Rejected' ? 'asd-btn-danger'
+                                                            : (nextSt === 'Approved' || nextSt === 'Completed') ? 'asd-btn-success'
+                                                                : 'asd-btn-primary'
+                                                    }`}
+                                                    onClick={() => handleRefundTransition(nextSt)}
+                                                >
+                                                    Mark {nextSt}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="asd-info-box">
+                                <h4>Refund Status History</h4>
+                                {(selectedRefund.history || []).length === 0 ? (
+                                    <div style={{ fontSize: '12px', color: '#777' }}>No history yet.</div>
+                                ) : (
+                                    selectedRefund.history.slice().reverse().map((h, i) => (
+                                        <div key={i} className="asd-info-row" style={{ borderBottom: '1px solid #EFE8DF', padding: '5px 0' }}>
+                                            <span><strong>{h.status}</strong> — {h.note} ({h.actor})</span>
+                                            <span style={{ color: '#888', fontSize: '11px', whiteSpace: 'nowrap' }}>{formatDate(h.timestamp)}</span>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Evidence Lightbox */}
+            {lightboxImg && (
+                <div className="asd-modal-overlay" onClick={() => setLightboxImg('')}>
+                    <img
+                        src={lightboxImg}
+                        alt="Evidence preview"
+                        style={{ maxWidth: '90vw', maxHeight: '85vh', borderRadius: '10px', border: '2px solid #FFF' }}
+                    />
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default AdminSupportDashboard;

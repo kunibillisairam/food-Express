@@ -16,6 +16,15 @@ const refundHistorySchema = new mongoose.Schema({
     timestamp: { type: Date, default: Date.now },
 }, { _id: false });
 
+const refundAuditLogSchema = new mongoose.Schema({
+    action: { type: String, required: true, trim: true },
+    actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    actorName: { type: String, required: true, trim: true },
+    actorRole: { type: String, trim: true, default: 'admin' },
+    details: { type: String, trim: true, default: '' },
+    timestamp: { type: Date, default: Date.now },
+}, { _id: false });
+
 const refundRequestSchema = new mongoose.Schema({
     refundId: { type: String, required: true, unique: true, index: true },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -28,8 +37,12 @@ const refundRequestSchema = new mongoose.Schema({
     paymentMethod: { type: String, trim: true, default: 'COD' },
     transactionReference: { type: String, trim: true, default: '' },
     status: { type: String, enum: REFUND_STATUSES, default: 'Requested', index: true },
+    rejectionReason: { type: String, trim: true, default: '' },
     adminNote: { type: String, trim: true, default: '' },
+    processedAt: { type: Date, default: null },
+    completedAt: { type: Date, default: null },
     history: { type: [refundHistorySchema], default: [] },
+    auditLog: { type: [refundAuditLogSchema], default: [] },
 }, { timestamps: true });
 
 refundRequestSchema.statics.REFUND_STATUSES = REFUND_STATUSES;
