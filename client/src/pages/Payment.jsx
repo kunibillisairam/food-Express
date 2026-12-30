@@ -51,8 +51,8 @@ const Payment = ({ setView }) => {
             try {
                 const res = await axios.get(`${API_BASE_URL}/api/coupons/active`);
                 setCoupons(res.data);
-            } catch (err) {
-                console.error("Failed to fetch coupons", err);
+            } catch {
+                setCoupons([]);
             }
         };
         fetchCoupons();

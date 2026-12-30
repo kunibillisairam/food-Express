@@ -52,14 +52,21 @@ const Offers = ({ setView }) => {
 
     const tones = ['orange', 'green', 'red'];
 
-    const mappedDbCoupons = coupons.map((c, idx) => ({
-        code: c.code,
-        title: c.discountType === 'percentage'
-            ? `Flat ${c.discountValue}% OFF`
-            : `Flat ₹${c.discountValue} OFF`,
-        description: c.description || `Min order ₹${c.minOrderAmount || 0}${c.maxDiscountAmount ? ` • Max ₹${c.maxDiscountAmount}` : ''}`,
-        tone: tones[idx % tones.length],
-    }));
+    const mappedDbCoupons = coupons.map((c, idx) => {
+        const rawExpiry = c.expiryDate || c.validUntil || c.expiresAt || null;
+        const expiryLabel = rawExpiry && !Number.isNaN(new Date(rawExpiry).getTime())
+            ? `Valid until ${new Date(rawExpiry).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+            : '';
+        return {
+            code: c.code,
+            title: c.discountType === 'percentage'
+                ? `Flat ${c.discountValue}% OFF`
+                : `Flat ₹${c.discountValue} OFF`,
+            description: c.description || `Min order ₹${c.minOrderAmount || 0}${c.maxDiscountAmount ? ` • Max ₹${c.maxDiscountAmount}` : ''}`,
+            expiryLabel,
+            tone: tones[idx % tones.length],
+        };
+    });
 
     const baseList = mappedDbCoupons.length > 0 ? mappedDbCoupons : DEFAULT_OFFERS;
     const hasWelcome50 = baseList.some(o => (o.code || '').toUpperCase() === 'WELCOME50');
@@ -92,6 +99,10 @@ const Offers = ({ setView }) => {
 
                 {loading ? (
                     <div className="fe-offers-loading">Loading offers...</div>
+                ) : displayList.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '28px 12px', color: '#666666', fontSize: '13.5px' }}>
+                        No active offers right now. Check back soon or browse our menu!
+                    </div>
                 ) : (
                     <div className="fe-offers-list">
                         {displayList.map((offer, idx) => (
@@ -103,6 +114,11 @@ const Offers = ({ setView }) => {
                                 <div className="fe-offer-content">
                                     <div className="fe-offer-title">{offer.title}</div>
                                     <div className="fe-offer-desc">{offer.description}</div>
+                                    {offer.expiryLabel && (
+                                        <div style={{ fontSize: '11.5px', color: '#6E6E6E', marginBottom: '6px' }}>
+                                            {offer.expiryLabel}
+                                        </div>
+                                    )}
 
                                     <div className="fe-coupon-row">
                                         <span className={`fe-coupon-code tone-${offer.tone}`}>

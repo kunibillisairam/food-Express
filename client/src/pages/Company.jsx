@@ -78,6 +78,33 @@ const Company = () => {
                 </div>
             </section>
 
+            {/* Policies & Information Section (no fabricated legal text) */}
+            <section className="company-section" id="policies">
+                <div className="section-header">
+                    <h2 className="section-title">Policies &amp; Information</h2>
+                </div>
+                <div className="values-grid">
+                    <div className="value-card" id="terms">
+                        <h3 className="value-title">Terms &amp; Conditions</h3>
+                        <p className="value-desc">
+                            Official Terms &amp; Conditions are not published online yet. For questions, email support@foodexpress.app.
+                        </p>
+                    </div>
+                    <div className="value-card" id="privacy">
+                        <h3 className="value-title">Privacy Policy</h3>
+                        <p className="value-desc">
+                            Your account details and delivery addresses are used strictly to process and deliver your FoodExpress orders.
+                        </p>
+                    </div>
+                    <div className="value-card" id="refund">
+                        <h3 className="value-title">Cancellation &amp; Refunds</h3>
+                        <p className="value-desc">
+                            Cancelled orders paid via Wallet are automatically credited back to your FoodExpress Wallet. Contact support@foodexpress.app for assistance.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
             {/* Contact Section */}
             <div className="contact-strip">
                 <div className="contact-container">
