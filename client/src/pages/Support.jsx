@@ -272,6 +272,10 @@ const Support = ({ setView }) => {
     };
 
     const handleCategoryClick = (catId) => {
+        if (catId === 'payments') {
+            setView('refund-support');
+            return;
+        }
         setSelectedCategory(catId);
         setFaqSearch('');
         setSearchQuery('');
@@ -282,7 +286,11 @@ const Support = ({ setView }) => {
 
     const handlePopularChip = (term) => {
         if (term === 'Contact support') {
-            openIssueForm(null, 'Other Issues');
+            setView('support-chat');
+            return;
+        }
+        if (term === 'Refund status') {
+            setView('refund-support');
             return;
         }
         setSearchQuery(term);

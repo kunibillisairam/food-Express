@@ -75,6 +75,7 @@ const addressRoutes = require('./routes/addressRoutes');
 const supportTicketRoutes = require('./routes/supportTicketRoutes');
 const SupportChat = require('./models/SupportChat');
 const createSupportChatRouter = require('./routes/supportChatRoutes');
+const refundRoutes = require('./routes/refundRoutes');
 const { createAuthToken, verifyAuthToken } = require('./utils/authToken');
 const { startCampaignScheduler, sendCampaignNotification, INDIAN_FESTIVALS } = require('./campaignScheduler');
 
@@ -1246,6 +1247,9 @@ app.use('/api/support/chat', createSupportChatRouter({
     supportIo,
     onlineAgents: onlineSupportAgents
 }));
+
+// Mount secure Refund & Payment Support API (admin-review workflow)
+app.use('/api/support/refunds', refundRoutes);
 
 // POST /api/orders
 app.post('/api/orders', async (req, res) => {
