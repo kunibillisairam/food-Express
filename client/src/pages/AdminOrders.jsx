@@ -5,6 +5,8 @@ import API_BASE_URL from '../config';
 import NotificationSender from '../components/NotificationSender';
 import CampaignManager from './CampaignManager';
 import CouponManager from './CouponManager';
+import AdminSupportDashboard from './AdminSupportDashboard';
+import AdminRefunds from './AdminRefunds';
 import toast from 'react-hot-toast';
 import { AuthContext } from '../context/AuthContext';
 import {
@@ -14,7 +16,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     FaHome, FaBox, FaUsers, FaChartLine, FaBullhorn, FaBell, FaSearch,
-    FaUserCircle, FaCog, FaSignOutAlt, FaWallet, FaTicketAlt
+    FaUserCircle, FaCog, FaSignOutAlt, FaWallet, FaTicketAlt, FaHeadset, FaMoneyBillWave
 } from 'react-icons/fa';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
@@ -266,6 +268,8 @@ const AdminOrders = ({ setView }) => {
                     <SidebarItem id="campaigns" label="Campaigns" icon={<FaBullhorn />} />
                     <SidebarItem id="notifications" label="Broadcast" icon={<FaBell />} />
                     <SidebarItem id="coupons" label="Coupons" icon={<FaTicketAlt />} />
+                    <SidebarItem id="support" label="Help & Support" icon={<FaHeadset />} />
+                    <SidebarItem id="refunds" label="Refunds" icon={<FaMoneyBillWave />} />
                 </div>
 
                 <div style={{ marginTop: 'auto', paddingTop: '20px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
@@ -591,6 +595,20 @@ const AdminOrders = ({ setView }) => {
                         <div className="fade-in">
                             <h2 className="section-title">Coupon Management</h2>
                             <CouponManager />
+                        </div>
+                    )}
+
+                    {/* Help & Support Hub */}
+                    {activeTab === 'support' && (
+                        <div className="fade-in">
+                            <AdminSupportDashboard onOpenRefunds={() => setActiveTab('refunds')} />
+                        </div>
+                    )}
+
+                    {/* Refunds Management Center */}
+                    {activeTab === 'refunds' && (
+                        <div className="fade-in">
+                            <AdminRefunds />
                         </div>
                     )}
 
