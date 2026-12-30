@@ -13,11 +13,12 @@ const {
 const router = express.Router();
 router.use(requireAdminOrSupport);
 
-const ALLOWED_STATUSES = ['Pending', 'Preparing', 'Out for Delivery', 'Delivered', 'Cancelled'];
+const ALLOWED_STATUSES = ['Pending', 'Preparing', 'Ready', 'Out for Delivery', 'Delivered', 'Cancelled'];
 
 const ALLOWED_BULK_TRANSITIONS = {
-    'Pending': ['Preparing', 'Out for Delivery', 'Delivered', 'Cancelled'],
-    'Preparing': ['Out for Delivery', 'Delivered', 'Cancelled'],
+    'Pending': ['Preparing', 'Ready', 'Out for Delivery', 'Delivered', 'Cancelled'],
+    'Preparing': ['Ready', 'Out for Delivery', 'Delivered', 'Cancelled'],
+    'Ready': ['Out for Delivery', 'Delivered', 'Cancelled'],
     'Out for Delivery': ['Delivered', 'Cancelled'],
     'Delivered': [],
     'Cancelled': [],
@@ -165,6 +166,7 @@ router.get('/stats', async (req, res) => {
             total: 0,
             Pending: 0,
             Preparing: 0,
+            Ready: 0,
             'Out for Delivery': 0,
             Delivered: 0,
             Cancelled: 0,
@@ -194,7 +196,7 @@ router.get('/stats', async (req, res) => {
         ]);
 
         const sparklines = {
-            total: [], Pending: [], Preparing: [], 'Out for Delivery': [], Delivered: [], Cancelled: [],
+            total: [], Pending: [], Preparing: [], Ready: [], 'Out for Delivery': [], Delivered: [], Cancelled: [],
         };
         for (let i = 6; i >= 0; i--) {
             const d = new Date(today);
@@ -432,25 +434,51 @@ router.patch('/:orderId/status', async (req, res) => {
         const payload = {
             orderId: String(order._id),
             status: nextStatus,
+            prevStatus,
             order: order.toObject(),
         };
+        // Emit immediately for sub-second real-time updates to customer & admin
         emitToAdmins('order:statusChanged', payload);
         emitToOrder(String(order._id), 'order:statusChanged', payload);
 
-        const customer = await User.findOne({ username: order.userName }).select('_id').lean();
-        if (customer) {
-            emitToUser(customer._id, 'order:statusChanged', payload);
-            createAndEmitNotification({
-                userId: customer._id,
-                title: `Order ${nextStatus}`,
-                message: `Your order #${String(order._id).slice(-6).toUpperCase()} is now ${nextStatus}.`,
-                type: 'order',
-                relatedOrderId: String(order._id),
-                route: 'my-orders',
-            });
-        }
+        // Return fast HTTP response immediately; notify customer via Socket.IO + DB + FCM asynchronously
+        res.json({ success: true, message: `Order updated to ${nextStatus}.`, order });
 
-        return res.json({ success: true, message: `Order updated to ${nextStatus}.`, order });
+        setImmediate(async () => {
+            try {
+                const customer = await User.findOne({ username: order.userName }).select('_id fcmTokens fcmToken').lean();
+                if (!customer) return;
+                emitToUser(customer._id, 'order:statusChanged', payload);
+                await createAndEmitNotification({
+                    userId: customer._id,
+                    title: `Order ${nextStatus}`,
+                    message: `Your order #${String(order._id).slice(-6).toUpperCase()} is now ${nextStatus}.`,
+                    type: 'order',
+                    relatedOrderId: String(order._id),
+                    route: 'my-orders',
+                });
+                const adminSdk = require('firebase-admin');
+                if (adminSdk.apps && adminSdk.apps.length > 0) {
+                    const tokens = Array.from(new Set([
+                        ...(Array.isArray(customer.fcmTokens) ? customer.fcmTokens : []),
+                        ...(customer.fcmToken ? [customer.fcmToken] : []),
+                    ].filter(Boolean)));
+                    if (tokens.length > 0) {
+                        await adminSdk.messaging().sendEachForMulticast({
+                            tokens,
+                            notification: {
+                                title: `Order ${nextStatus}`,
+                                body: `Your order #${String(order._id).slice(-6).toUpperCase()} is now ${nextStatus}.`,
+                            },
+                            data: { orderId: String(order._id), status: nextStatus, url: '/#my-orders' },
+                        });
+                    }
+                }
+            } catch (notifyErr) {
+                console.warn('[Async Status Notify Warning]', notifyErr.message);
+            }
+        });
+        return;
     } catch (err) {
         return res.status(500).json({ success: false, message: 'Failed to update status.', error: err.message });
     }

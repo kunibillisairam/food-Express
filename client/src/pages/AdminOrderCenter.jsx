@@ -21,8 +21,8 @@ import {
 } from '../services/adminOrderApi';
 import './AdminOrderCenter.css';
 
-const STATUS_TABS = ['All', 'Pending', 'Preparing', 'Out for Delivery', 'Delivered', 'Cancelled'];
-const ALL_STATUSES = ['Pending', 'Preparing', 'Out for Delivery', 'Delivered', 'Cancelled'];
+const STATUS_TABS = ['All', 'Pending', 'Preparing', 'Ready', 'Out for Delivery', 'Delivered', 'Cancelled'];
+const ALL_STATUSES = ['Pending', 'Preparing', 'Ready', 'Out for Delivery', 'Delivered', 'Cancelled'];
 
 const statusClass = (status = '') =>
     `aoc-status-pill aoc-status-${String(status).toLowerCase().replace(/\s+/g, '')}`;
@@ -190,8 +190,15 @@ const AdminOrderCenter = ({ onOpenSupport }) => {
         'order:statusChanged': (d) => {
             const oid = d?.orderId ? `#${String(d.orderId).slice(-6).toUpperCase()}` : 'Orders';
             pushFeed({ type: 'update', title: 'Order Update', sub: `${oid} → ${d?.status || ''}`, orderId: d?.orderId });
+            if (d?.orderId && d?.status) {
+                setOrders((cur) => {
+                    if (statusFilter !== 'All' && statusFilter !== d.status) {
+                        return cur.filter((o) => String(o._id) !== String(d.orderId));
+                    }
+                    return cur.map((o) => (String(o._id) === String(d.orderId) ? { ...o, status: d.status } : o));
+                });
+            }
             loadStats();
-            loadOrders();
         },
         'order:cancelled': (d) => {
             const oid = d?.orderId ? `#${String(d.orderId).slice(-6).toUpperCase()}` : 'Order';
@@ -243,18 +250,49 @@ const AdminOrderCenter = ({ onOpenSupport }) => {
         }
     };
 
+    // Instant optimistic status change (popup shows in <5ms for 1.2s, no loading/refresh!)
     const handleInlineStatus = async (orderId, nextStatus) => {
-        setBusy(true);
+        const target = orders.find((o) => String(o._id) === String(orderId));
+        const prevStatus = target?.status;
+        if (!prevStatus || prevStatus === nextStatus) return;
+
+        const shortId = target?.displayId || `#${String(orderId).slice(-6).toUpperCase()}`;
+
+        // 1) INSTANT feedback popup (1.2s, zero wait!)
+        toast.success(`Order ${shortId} → ${nextStatus}`, { duration: 1200, id: `status-${orderId}` });
+
+        // 2) Snapshot for safe rollback on error
+        const prevOrders = orders;
+        const prevStats = stats;
+
+        // 3) INSTANT optimistic table update (moves out of current filtered tab immediately!)
+        setOrders((cur) => {
+            if (statusFilter !== 'All' && statusFilter !== nextStatus) {
+                return cur.filter((o) => String(o._id) !== String(orderId));
+            }
+            return cur.map((o) => (String(o._id) === String(orderId) ? { ...o, status: nextStatus } : o));
+        });
+
+        // 4) INSTANT optimistic KPI & tab count update
+        setStats((cur) => {
+            const nextCounts = { ...(cur?.counts || {}) };
+            if (nextCounts[prevStatus] !== undefined) nextCounts[prevStatus] = Math.max(0, nextCounts[prevStatus] - 1);
+            if (nextCounts[nextStatus] !== undefined) nextCounts[nextStatus] = (nextCounts[nextStatus] || 0) + 1;
+            return { ...cur, counts: nextCounts };
+        });
+
+        // 5) Update open drawer immediately if viewing this order
+        setDetailData((prev) => (prev?.order?._id === orderId ? { ...prev, order: { ...prev.order, status: nextStatus } } : prev));
+
         try {
-            const res = await updateAdminOrderStatus(orderId, nextStatus);
-            toast.success(res.message || `Updated to ${nextStatus}`);
-            loadOrders();
+            await updateAdminOrderStatus(orderId, nextStatus);
+            // Quietly re-sync stats in background (no loading flicker)
             loadStats();
-            if (detailData?.order?._id === orderId) openDetailDrawer(orderId);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Status update failed.');
-        } finally {
-            setBusy(false);
+            // Rollback cleanly if backend rejected
+            setOrders(prevOrders);
+            setStats(prevStats);
+            toast.error(err.response?.data?.message || 'Status update failed — reverted.', { duration: 2000 });
         }
     };
 
@@ -537,9 +575,26 @@ const AdminOrderCenter = ({ onOpenSupport }) => {
                                                     <div style={{ fontSize: 11, color: '#9CA3AF' }}>{timeAgo(ord.createdAt)}</div>
                                                 </td>
                                                 <td>
-                                                    <span className={statusClass(ord.status)}>
-                                                        <span className="dot" /> {ord.status}
-                                                    </span>
+                                                    <select
+                                                        aria-label={`Change status for order ${ord.displayId}`}
+                                                        className={statusClass(ord.status)}
+                                                        style={{
+                                                            border: '1px solid rgba(0,0,0,0.06)',
+                                                            cursor: 'pointer',
+                                                            outline: 'none',
+                                                            fontWeight: 700,
+                                                            fontSize: '11.5px',
+                                                            padding: '5px 8px',
+                                                        }}
+                                                        value={ord.status}
+                                                        onChange={(e) => handleInlineStatus(ord._id, e.target.value)}
+                                                    >
+                                                        {ALL_STATUSES.map((st) => (
+                                                            <option key={st} value={st} style={{ background: '#FFFFFF', color: '#1E2430' }}>
+                                                                {st}
+                                                            </option>
+                                                        ))}
+                                                    </select>
                                                 </td>
                                                 <td>
                                                     {ord.priority ? (

@@ -405,6 +405,7 @@
 
 .aoc-status-pending { background: #FFF2E0; color: #C26500; }
 .aoc-status-preparing { background: #EBF4FF; color: #1D4ED8; }
+.aoc-status-ready { background: #FEF9C3; color: #A16207; }
 .aoc-status-outfordelivery { background: #F3E8FF; color: #6D28D9; }
 .aoc-status-delivered { background: #E9F7EF; color: #1F7A44; }
 .aoc-status-cancelled { background: #FDECEC; color: #C0392B; }
