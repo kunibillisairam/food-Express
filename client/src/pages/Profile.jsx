@@ -2,7 +2,7 @@ import React, { useContext, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import {
     FiMapPin, FiCreditCard, FiShoppingBag, FiAward,
-    FiHeart, FiHeadphones, FiGift, FiCopy, FiLogOut, FiCrosshair, FiChevronRight, FiBell
+    FiHeart, FiHeadphones, FiGift, FiCopy, FiLogOut, FiCrosshair, FiChevronRight, FiBell, FiEdit2, FiCheck, FiX
 } from 'react-icons/fi';
 import { FaRocket } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
@@ -13,6 +13,9 @@ import './CustomerPages.css';
 const Profile = ({ setView }) => {
     const { user, logout, updateUser } = useContext(AuthContext);
     const [showLocationPicker, setShowLocationPicker] = useState(false);
+    const [isEditingProfile, setIsEditingProfile] = useState(false);
+    const [phoneInput, setPhoneInput] = useState('');
+    const [savingProfile, setSavingProfile] = useState(false);
 
     if (!user) {
         return (
@@ -27,6 +30,25 @@ const Profile = ({ setView }) => {
             </div>
         );
     }
+
+    const handleSaveProfile = async (e) => {
+        e.preventDefault();
+        const digits = phoneInput.replace(/\D/g, '');
+        if (!/^[6-9]\d{9}$/.test(digits)) {
+            toast.error('Please enter a valid 10-digit mobile number.');
+            return;
+        }
+        setSavingProfile(true);
+        try {
+            await updateUser({ phone: digits });
+            toast.success('Profile updated!');
+            setIsEditingProfile(false);
+        } catch {
+            toast.error('Could not update profile.');
+        } finally {
+            setSavingProfile(false);
+        }
+    };
 
     const handleCopyReferral = () => {
         if (!user.referralCode) {
@@ -135,13 +157,100 @@ const Profile = ({ setView }) => {
                         {(user.username || 'U').charAt(0).toUpperCase()}
                     </div>
                     <div>
-                        <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: '#222222' }}>
-                            {user.username}
+                        <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: '#222222', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span>{user.username}</span>
+                            {!isEditingProfile && (
+                                <button
+                                    type="button"
+                                    aria-label="Edit profile"
+                                    onClick={() => {
+                                        setPhoneInput((user.phone || '').replace(/\D/g, '').slice(-10));
+                                        setIsEditingProfile(true);
+                                    }}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                        fontSize: '11.5px',
+                                        fontWeight: 600,
+                                        color: '#C2520A',
+                                        background: '#FDECE0',
+                                        border: 'none',
+                                        padding: '4px 10px',
+                                        borderRadius: '999px',
+                                        cursor: 'pointer',
+                                        fontFamily: 'inherit',
+                                    }}
+                                >
+                                    <FiEdit2 size={11} /> Edit
+                                </button>
+                            )}
                         </h1>
-                        <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px', display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
-                            {user.phone && <span style={{ whiteSpace: 'nowrap' }}>+91 {user.phone}</span>}
-                            {user.email && <span style={{ wordBreak: 'break-all' }}>{user.email}</span>}
-                        </div>
+                        {isEditingProfile ? (
+                            <form onSubmit={handleSaveProfile} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
+                                <input
+                                    type="tel"
+                                    maxLength={10}
+                                    value={phoneInput}
+                                    onChange={(e) => setPhoneInput(e.target.value.replace(/\D/g, ''))}
+                                    placeholder="10-digit mobile number"
+                                    style={{
+                                        height: '34px',
+                                        padding: '0 10px',
+                                        borderRadius: '8px',
+                                        border: '1.5px solid #C2520A',
+                                        fontSize: '13px',
+                                        width: '170px',
+                                        fontFamily: 'inherit',
+                                    }}
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={savingProfile}
+                                    style={{
+                                        height: '34px',
+                                        padding: '0 12px',
+                                        borderRadius: '8px',
+                                        border: 'none',
+                                        background: '#1F6E43',
+                                        color: '#FFFFFF',
+                                        fontSize: '12px',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                    }}
+                                >
+                                    <FiCheck size={13} /> Save
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsEditingProfile(false)}
+                                    style={{
+                                        height: '34px',
+                                        padding: '0 10px',
+                                        borderRadius: '8px',
+                                        border: '1px solid #DDD2C5',
+                                        background: '#FFFFFF',
+                                        color: '#555555',
+                                        fontSize: '12px',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                    }}
+                                >
+                                    <FiX size={13} /> Cancel
+                                </button>
+                            </form>
+                        ) : (
+                            <div style={{ fontSize: '13px', color: '#64748b', marginTop: '2px', display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
+                                {user.phone && <span style={{ whiteSpace: 'nowrap' }}>+91 {user.phone}</span>}
+                                {user.email && <span style={{ wordBreak: 'break-all' }}>{user.email}</span>}
+                            </div>
+                        )}
                     </div>
                 </div>
 
