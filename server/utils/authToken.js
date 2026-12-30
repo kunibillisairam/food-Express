@@ -115,9 +115,27 @@ async function requireAdminOrSupport(req, res, next) {
     }
 }
 
+function requireAdmin(req, res, next) {
+    if (!req.authUser || req.authUser.role !== 'admin') {
+        return res.status(403).json({
+            success: false,
+            message: 'Admin access required.'
+        });
+    }
+    return next();
+}
+
+function isSelfOrAdmin(req, targetUsername) {
+    if (!req.authUser) return false;
+    if (req.authUser.role === 'admin') return true;
+    return String(req.authUser.username || '').toLowerCase() === String(targetUsername || '').toLowerCase();
+}
+
 module.exports = {
     createAuthToken,
     verifyAuthToken,
     requireAuth,
-    requireAdminOrSupport
+    requireAdmin,
+    requireAdminOrSupport,
+    isSelfOrAdmin
 };

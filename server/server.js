@@ -77,7 +77,7 @@ const SupportChat = require('./models/SupportChat');
 const createSupportChatRouter = require('./routes/supportChatRoutes');
 const refundRoutes = require('./routes/refundRoutes');
 const adminSupportRoutes = require('./routes/adminSupportRoutes');
-const { createAuthToken, verifyAuthToken } = require('./utils/authToken');
+const { createAuthToken, verifyAuthToken, requireAuth, requireAdmin, isSelfOrAdmin } = require('./utils/authToken');
 const { startCampaignScheduler, sendCampaignNotification, INDIAN_FESTIVALS } = require('./campaignScheduler');
 
 // --- SEED DATA FOR MENU ---
@@ -382,16 +382,21 @@ async function createDefaultAdmin() {
         });
 
         if (!existingAdmin) {
+            const initialPassword = process.env.ADMIN_INITIAL_PASSWORD;
+            if (!initialPassword) {
+                console.warn('[SECURITY] Skipping default admin creation: set ADMIN_INITIAL_PASSWORD in environment to seed an admin account.');
+                return;
+            }
             const newAdmin = new User({
                 username: 'admin',
-                email: 'admin@foodexpress.com', // Placeholder email
-                password: 'admin', // Will be hashed by pre-save
-                phone: '0000000000', // Placeholder phone
+                email: process.env.ADMIN_EMAIL || 'admin@foodexpress.com',
+                password: initialPassword, // Will be hashed by pre-save
+                phone: '0000000000',
                 role: 'admin',
-                walletBalance: 999999
+                walletBalance: 0
             });
             await newAdmin.save();
-            console.log('👑 Default Admin User Created (username: admin, password: admin)');
+            console.log('👑 Initial Admin User Created (username: admin).');
         } else {
             // Ensure they have admin role if they exist
             if (existingAdmin.role !== 'admin') {
@@ -632,8 +637,8 @@ app.get('/api/orders/:id', async (req, res) => {
     }
 });
 
-// DELETE /api/orders/:id -> Delete an order
-app.delete('/api/orders/:id', async (req, res) => {
+// DELETE /api/orders/:id -> Delete an order (Admin only)
+app.delete('/api/orders/:id', requireAuth, requireAdmin, async (req, res) => {
     try {
         const { id } = req.params;
         await Order.findByIdAndDelete(id);
@@ -643,8 +648,8 @@ app.delete('/api/orders/:id', async (req, res) => {
     }
 });
 
-// PUT /api/users/:id/block
-app.put('/api/users/:id/block', async (req, res) => {
+// PUT /api/users/:id/block (Admin only)
+app.put('/api/users/:id/block', requireAuth, requireAdmin, async (req, res) => {
     try {
         const { isBlocked } = req.body;
         await User.findByIdAndUpdate(req.params.id, { isBlocked });
@@ -655,7 +660,7 @@ app.put('/api/users/:id/block', async (req, res) => {
 });
 
 // PUT /api/users/:id/reset-password (Admin Force Reset)
-app.put('/api/users/:id/reset-password', async (req, res) => {
+app.put('/api/users/:id/reset-password', requireAuth, requireAdmin, async (req, res) => {
     try {
         const user = await User.findById(req.params.id);
         if (!user) return res.status(404).json({ message: 'User not found' });
@@ -2472,8 +2477,8 @@ app.post('/api/reviews', async (req, res) => {
 });
 
 // Auth Routes
-// GET /api/users -> Fetch all users (Admin)
-app.get('/api/users', async (req, res) => {
+// GET /api/users -> Fetch all users (Admin only)
+app.get('/api/users', requireAuth, requireAdmin, async (req, res) => {
     try {
         const users = await User.find().select('-password -resetPasswordOTP -resetPasswordExpires');
         res.json(users);
@@ -2602,9 +2607,12 @@ app.get('/api/analytics/dashboard', async (req, res) => {
 });
 
 // POST /api/users/redeem-xp - Redeem XP for Wallet Balance (min 30 XP; 10 XP = ₹1)
-app.post('/api/users/redeem-xp', async (req, res) => {
+app.post('/api/users/redeem-xp', requireAuth, async (req, res) => {
     try {
         const { username, xpAmount } = req.body;
+        if (!isSelfOrAdmin(req, username)) {
+            return res.status(403).json({ message: 'Forbidden: you can only redeem XP from your own account.' });
+        }
         const parsedXp = Math.floor(Number(xpAmount));
 
         if (!Number.isFinite(parsedXp) || parsedXp < 30) {
@@ -3052,16 +3060,18 @@ app.post('/api/auth/reset-password', async (req, res) => {
     }
 });
 
-// GET /api/users/:username -> Fetch User Details
-app.get('/api/users/:username', async (req, res) => {
+// GET /api/users/:username -> Fetch User Details (Authenticated self or Admin only)
+app.get('/api/users/:username', requireAuth, async (req, res) => {
     try {
         const { username } = req.params;
+        if (!isSelfOrAdmin(req, username)) {
+            return res.status(403).json({ message: 'Forbidden: cannot access another user profile.' });
+        }
         const user = await User.findOne({ username });
         if (!user) {
             return res.status(404).json({ message: 'User not found' });
         }
-        const authToken = createAuthToken(user);
-        res.json({ ...user.toObject(), authToken });
+        res.json(user.toJSON());
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -3260,18 +3270,33 @@ app.post('/api/users/save-fcm-token', async (req, res) => {
     }
 });
 
-// PUT /api/users/:username -> Update User (Address, Wallet)
-// PUT /api/users/:username -> Update User (Address, Wallet, FCM)
-app.put('/api/users/:username', async (req, res) => {
+// PUT /api/users/:username -> Update User (Self or Admin only; protects sensitive fields)
+app.put('/api/users/:username', requireAuth, async (req, res) => {
     try {
         const { username } = req.params;
-        const updates = req.body;
+        if (!isSelfOrAdmin(req, username)) {
+            return res.status(403).json({ message: 'Forbidden: cannot modify another user profile.' });
+        }
+        const updates = { ...(req.body || {}) };
 
-        // Security: Prevent updating immutable fields
+        // Security: Prevent updating immutable / privileged fields from non-admin callers
         delete updates._id;
         delete updates.__v;
-        delete updates.username; // Username cannot be changed this way
+        delete updates.username;
+        delete updates.password;
+        delete updates.resetPasswordOTP;
+        delete updates.resetPasswordExpires;
 
+        if (req.authUser.role !== 'admin') {
+            delete updates.role;
+            delete updates.isBlocked;
+            delete updates.walletBalance;
+            delete updates.xp;
+            delete updates.credits;
+            delete updates.transactions;
+            delete updates.xpHistory;
+            delete updates.rank;
+        }
 
         // Special handling for FCM Token (Add to array + Cleanup)
         if (updates.fcmToken) {
@@ -3283,8 +3308,7 @@ app.put('/api/users/:username', async (req, res) => {
         if (!user) {
             return res.status(404).json({ message: 'User not found' });
         }
-        const authToken = createAuthToken(user);
-        res.json({ ...user.toObject(), authToken });
+        res.json(user.toJSON());
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

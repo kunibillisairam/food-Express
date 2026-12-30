@@ -1,10 +1,25 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import axios from 'axios'
 import './styles/tokens.css'
 import './index.css'
 import './styles/theme.css'
 import './styles/design-system.css'
 import App from './App.jsx'
+
+// Automatically attach signed authToken to all outgoing API requests
+axios.interceptors.request.use((config) => {
+  try {
+    const token = localStorage.getItem('authToken');
+    if (token && !config.headers?.Authorization) {
+      config.headers = config.headers || {};
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return config;
+});
 
 // Register Service Worker for Firebase Cloud Messaging
 if ("serviceWorker" in navigator) {
