@@ -813,9 +813,9 @@ const Support = ({ setView }) => {
                     <button
                         type="button"
                         className="fe-sup-contact-btn"
-                        onClick={() => openIssueForm(null, 'Other Issues')}
+                        onClick={() => setView('support-chat')}
                     >
-                        <FiMessageSquare size={16} /> Contact Support
+                        <FiMessageSquare size={16} /> Live Support Chat
                     </button>
 
                     <div className="fe-sup-hours">

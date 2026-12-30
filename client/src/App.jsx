@@ -10,6 +10,7 @@ import Wallet from './pages/Wallet';
 import XpRewards from './pages/XpRewards';
 import Support from './pages/Support';
 import SupportTickets from './pages/SupportTickets';
+import SupportChat from './pages/SupportChat';
 import NotificationPreferences from './pages/NotificationPreferences';
 import Home from './pages/Home';
 import Cart from './pages/Cart';
@@ -277,6 +278,7 @@ const Main = () => {
               case 'xp': return <XpRewards setView={handleViewChange} />;
               case 'support': return <Support setView={handleViewChange} />;
               case 'support-tickets': return <SupportTickets setView={handleViewChange} />;
+              case 'support-chat': return <SupportChat setView={handleViewChange} />;
               case 'notifications': return <NotificationPreferences setView={handleViewChange} />;
               case 'payment': return <Payment setView={handleViewChange} />;
               case 'success': return <Success setView={handleViewChange} />;

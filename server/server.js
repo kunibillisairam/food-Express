@@ -73,6 +73,8 @@ const Menu = require('./models/Menu'); // Added Menu Model
 const Address = require('./models/Address');
 const addressRoutes = require('./routes/addressRoutes');
 const supportTicketRoutes = require('./routes/supportTicketRoutes');
+const SupportChat = require('./models/SupportChat');
+const createSupportChatRouter = require('./routes/supportChatRoutes');
 const { createAuthToken, verifyAuthToken } = require('./utils/authToken');
 const { startCampaignScheduler, sendCampaignNotification, INDIAN_FESTIVALS } = require('./campaignScheduler');
 
@@ -1088,6 +1090,162 @@ app.use('/api/addresses', addressRoutes);
 
 // Mount secure Order Issue Reporting & Support Tickets API
 app.use('/api/support/tickets', supportTicketRoutes);
+
+// Real-Time Authenticated Support Chat (Socket.IO namespace /support-chat + REST fallback)
+const supportIo = io.of('/support-chat');
+const onlineSupportAgents = new Set();
+
+const broadcastAgentAvailability = () => {
+    supportIo.emit('agents-status', {
+        onlineCount: onlineSupportAgents.size,
+        available: onlineSupportAgents.size > 0
+    });
+};
+
+// Authenticate every socket connection via signed authToken
+supportIo.use((socket, next) => {
+    const rawToken = socket.handshake.auth?.token
+        || (socket.handshake.headers?.authorization || '').replace(/^Bearer\s+/i, '');
+    const payload = verifyAuthToken(rawToken);
+    if (!payload) {
+        return next(new Error('Authentication required'));
+    }
+    socket.authUser = {
+        id: payload.uid,
+        username: payload.username,
+        role: payload.role
+    };
+    return next();
+});
+
+supportIo.on('connection', (socket) => {
+    const isAgent = socket.authUser?.role === 'admin';
+    if (isAgent) {
+        onlineSupportAgents.add(socket.id);
+        socket.join('agents');
+        broadcastAgentAvailability();
+    } else {
+        socket.emit('agents-status', {
+            onlineCount: onlineSupportAgents.size,
+            available: onlineSupportAgents.size > 0
+        });
+    }
+
+    socket.on('join-conversation', async (conversationId, ack) => {
+        try {
+            const conv = await SupportChat.findOne({ conversationId: String(conversationId || '').trim() }).lean();
+            if (!conv) return ack && ack({ ok: false, error: 'Conversation not found' });
+            if (!createSupportChatRouter.canAccessConversation(conv, socket.authUser)) {
+                return ack && ack({ ok: false, error: 'Access denied' });
+            }
+            socket.join(conv.conversationId);
+            return ack && ack({ ok: true });
+        } catch (err) {
+            return ack && ack({ ok: false, error: err.message });
+        }
+    });
+
+    socket.on('send-message', async ({ conversationId, text = '', attachment = null } = {}, ack) => {
+        try {
+            const key = String(conversationId || '').trim();
+            const cleanText = String(text || '').trim();
+            const attCheck = createSupportChatRouter.validateAttachment(attachment);
+            if (!attCheck.valid) return ack && ack({ ok: false, error: attCheck.message });
+            if (!cleanText && !attCheck.attachment) return ack && ack({ ok: false, error: 'Message text or image is required' });
+            if (cleanText.length > 2000) return ack && ack({ ok: false, error: 'Message too long' });
+
+            const conv = await SupportChat.findOne({ conversationId: key });
+            if (!conv) return ack && ack({ ok: false, error: 'Conversation not found' });
+            if (!createSupportChatRouter.canAccessConversation(conv, socket.authUser)) {
+                return ack && ack({ ok: false, error: 'Access denied' });
+            }
+            if (conv.status === 'ended') {
+                return ack && ack({ ok: false, error: 'Conversation has ended' });
+            }
+
+            const senderRole = socket.authUser.role === 'admin' ? 'agent' : 'customer';
+            conv.messages.push({
+                senderRole,
+                senderName: socket.authUser.username,
+                senderId: String(socket.authUser.id),
+                text: cleanText,
+                attachment: attCheck.attachment,
+                status: 'delivered',
+                createdAt: new Date()
+            });
+            await conv.save();
+            const savedMsg = conv.messages[conv.messages.length - 1];
+
+            supportIo.to(conv.conversationId).emit('new-message', {
+                conversationId: conv.conversationId,
+                message: savedMsg
+            });
+            supportIo.to('agents').emit('conversation-activity', {
+                conversationId: conv.conversationId,
+                message: savedMsg
+            });
+            return ack && ack({ ok: true, message: savedMsg });
+        } catch (err) {
+            return ack && ack({ ok: false, error: err.message });
+        }
+    });
+
+    socket.on('mark-read', async ({ conversationId } = {}) => {
+        try {
+            const conv = await SupportChat.findOne({ conversationId: String(conversationId || '').trim() });
+            if (!conv || !createSupportChatRouter.canAccessConversation(conv, socket.authUser)) return;
+            const readerRole = socket.authUser.role === 'admin' ? 'agent' : 'customer';
+            let changed = false;
+            conv.messages.forEach(m => {
+                if (m.senderRole !== readerRole && m.status !== 'read') {
+                    m.status = 'read';
+                    changed = true;
+                }
+            });
+            if (changed) {
+                conv.markModified('messages');
+                await conv.save();
+                supportIo.to(conv.conversationId).emit('messages-read', {
+                    conversationId: conv.conversationId,
+                    readerRole
+                });
+            }
+        } catch { /* ignore */ }
+    });
+
+    socket.on('end-conversation', async ({ conversationId } = {}, ack) => {
+        try {
+            const conv = await SupportChat.findOne({ conversationId: String(conversationId || '').trim() });
+            if (!conv) return ack && ack({ ok: false, error: 'Conversation not found' });
+            if (!createSupportChatRouter.canAccessConversation(conv, socket.authUser)) {
+                return ack && ack({ ok: false, error: 'Access denied' });
+            }
+            conv.status = 'ended';
+            conv.endedAt = new Date();
+            conv.endedBy = socket.authUser.username;
+            await conv.save();
+            supportIo.to(conv.conversationId).emit('conversation-ended', {
+                conversationId: conv.conversationId,
+                endedAt: conv.endedAt,
+                endedBy: conv.endedBy
+            });
+            return ack && ack({ ok: true });
+        } catch (err) {
+            return ack && ack({ ok: false, error: err.message });
+        }
+    });
+
+    socket.on('disconnect', () => {
+        if (onlineSupportAgents.delete(socket.id)) {
+            broadcastAgentAvailability();
+        }
+    });
+});
+
+app.use('/api/support/chat', createSupportChatRouter({
+    supportIo,
+    onlineAgents: onlineSupportAgents
+}));
 
 // POST /api/orders
 app.post('/api/orders', async (req, res) => {
