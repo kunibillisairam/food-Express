@@ -1,12 +1,34 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useMemo, useRef } from 'react';
 import { CartContext } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
-import { FiArrowLeft, FiShoppingCart, FiStar, FiMinus, FiPlus, FiChevronDown, FiHeart } from 'react-icons/fi';
+import {
+    FiArrowLeft, FiShoppingCart, FiStar, FiMinus, FiPlus,
+    FiChevronDown, FiChevronLeft, FiChevronRight, FiHeart
+} from 'react-icons/fi';
 import axios from 'axios';
 import API_BASE_URL from '../config';
 import { toast } from 'react-hot-toast';
 import Footer from '../components/Footer';
 import './FoodDetails.css';
+
+const isVegDish = (dish) => {
+    const text = `${dish?.name || ''} ${dish?.category || ''}`;
+    return /veg|paneer|mushroom|cake|ice cream|spring roll|noodles|rice|pizza/i.test(text) &&
+        !/\b(chicken|mutton|egg|kavaabu)\b/i.test(text);
+};
+
+const PAIRING_MAP = {
+    biryani: ['kebab', 'kavaabu', 'starters', 'rice', 'dessert'],
+    burger: ['starters', 'pizza', 'noodles', 'dessert'],
+    pizza: ['burger', 'starters', 'noodles', 'dessert'],
+    noodles: ['rice', 'starters', 'mushroom', 'kebab', 'dessert'],
+    rice: ['noodles', 'mushroom', 'kebab', 'biryani', 'starters'],
+    kebab: ['biryani', 'rice', 'noodles', 'kavaabu', 'starters'],
+    kavaabu: ['biryani', 'rice', 'noodles', 'kebab', 'starters'],
+    mushroom: ['rice', 'noodles', 'starters', 'biryani', 'dessert'],
+    starters: ['biryani', 'burger', 'pizza', 'noodles', 'rice'],
+    dessert: ['burger', 'pizza', 'biryani', 'starters', 'noodles'],
+};
 
 const FoodDetails = ({ item, setView }) => {
     const { addToCart } = useContext(CartContext);
@@ -14,6 +36,81 @@ const FoodDetails = ({ item, setView }) => {
     const [qty, setQty] = useState(1);
     const [reviews, setReviews] = useState([]);
     const [showReviews, setShowReviews] = useState(false);
+    const [menuItems, setMenuItems] = useState(() => {
+        try {
+            const cached = localStorage.getItem('menu');
+            const parsed = cached ? JSON.parse(cached) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    });
+    const relatedRowRef = useRef(null);
+
+    // Fetch latest menu once for related suggestions (instant cache fallback above)
+    useEffect(() => {
+        let cancelled = false;
+        axios.get(`${API_BASE_URL}/api/menu`)
+            .then(res => {
+                if (!cancelled && Array.isArray(res.data) && res.data.length > 0) {
+                    setMenuItems(res.data);
+                }
+            })
+            .catch(() => { /* keep cached menu */ });
+        return () => { cancelled = true; };
+    }, []);
+
+    // Reset local state & scroll up when user switches to another suggested dish
+    useEffect(() => {
+        setQty(1);
+        setShowReviews(false);
+        if (relatedRowRef.current) relatedRowRef.current.scrollLeft = 0;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, [item?.id, item?._id, item?.name]);
+
+    const scrollRelatedRow = (direction) => {
+        if (!relatedRowRef.current) return;
+        const step = Math.max(240, Math.round(relatedRowRef.current.clientWidth * 0.75));
+        relatedRowRef.current.scrollBy({ left: direction * step, behavior: 'smooth' });
+    };
+
+    const relatedItems = useMemo(() => {
+        if (!item || menuItems.length === 0) return [];
+        const currentVeg = isVegDish(item);
+        const currentName = String(item.name || '').trim().toLowerCase();
+        const currentCat = String(item.category || '').trim().toLowerCase();
+        const currentPrice = Number(item.price || 0);
+        const pairings = PAIRING_MAP[currentCat] || [];
+
+        const candidates = menuItems.filter(cand => {
+            const candName = String(cand?.name || '').trim().toLowerCase();
+            if (!candName || candName === currentName) return false;
+            if (cand._id && item._id && String(cand._id) === String(item._id)) return false;
+            if (cand.id && item.id && String(cand.id) === String(item.id)) return false;
+            // Strict dietary rule: Veg item shows ONLY Veg items
+            if (currentVeg && !isVegDish(cand)) return false;
+            return true;
+        });
+
+        return candidates
+            .map(cand => {
+                const candCat = String(cand.category || '').trim().toLowerCase();
+                const candVeg = isVegDish(cand);
+                const candPrice = Number(cand.price || 0);
+                let score = 0;
+
+                // Non-Veg item prioritizes Non-Veg suggestions first
+                if (!currentVeg && !candVeg) score += 8;
+                if (candCat && candCat === currentCat) score += 6;
+                else if (pairings.includes(candCat)) score += 4;
+                if (currentPrice > 0 && Math.abs(candPrice - currentPrice) <= 60) score += 1;
+
+                return { item: cand, score };
+            })
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 8)
+            .map(entry => entry.item);
+    }, [item, menuItems]);
 
     const loadReviews = React.useCallback(() => {
         if (!item) return;
@@ -89,8 +186,18 @@ const FoodDetails = ({ item, setView }) => {
         toast.success(`Added ${qty} × ${item.name} to cart`);
     };
 
-    const isVeg = /veg|paneer|mushroom|cake|ice cream|spring roll|noodles|rice|pizza/i.test(`${item.name} ${item.category}`) &&
-        !/\b(chicken|mutton|egg|kavaabu)\b/i.test(`${item.name} ${item.category}`);
+    const handleAddSuggestedToCart = (e, suggested) => {
+        e.stopPropagation();
+        if (!user) {
+            toast('Please login or create an account to add items', { icon: '🔒' });
+            setView('login');
+            return;
+        }
+        addToCart(suggested);
+        toast.success(`Added ${suggested.name} to cart`);
+    };
+
+    const isVeg = isVegDish(item);
 
     return (
         <div style={{ maxWidth: '1060px', margin: '0 auto', width: '100%' }}>
@@ -253,6 +360,79 @@ const FoodDetails = ({ item, setView }) => {
                     </div>
                 )}
             </div>
+
+            {relatedItems.length > 0 && (
+                <div className="fe-details-section fe-related-section" aria-label="Similar and related dishes">
+                    <div className="fe-related-header">
+                        <div>
+                            <h2>Similar &amp; Related Dishes</h2>
+                            <p className="fe-related-subtitle">
+                                {isVeg ? 'Pure Veg picks curated for you' : 'Popular pairings & similar picks'}
+                            </p>
+                        </div>
+                        <div className="fe-related-arrows">
+                            <button
+                                type="button"
+                                className="fe-related-arrow-btn"
+                                aria-label="Scroll related dishes left"
+                                onClick={() => scrollRelatedRow(-1)}
+                            >
+                                <FiChevronLeft size={16} />
+                            </button>
+                            <button
+                                type="button"
+                                className="fe-related-arrow-btn"
+                                aria-label="Scroll related dishes right"
+                                onClick={() => scrollRelatedRow(1)}
+                            >
+                                <FiChevronRight size={16} />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="fe-related-row" ref={relatedRowRef}>
+                        {relatedItems.map((rel) => {
+                            const relVeg = isVegDish(rel);
+                            return (
+                                <article
+                                    key={rel._id || rel.id || rel.name}
+                                    className="fe-related-card"
+                                    onClick={() => setView('food-details', rel)}
+                                >
+                                    <div className="fe-related-img-wrap">
+                                        <img
+                                            src={rel.imageUrl || rel.image || '/images/veg_pizza.png'}
+                                            alt={rel.name}
+                                            loading="lazy"
+                                            decoding="async"
+                                            onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/veg_pizza.png'; }}
+                                        />
+                                        <span
+                                            className={`fe-related-diet-dot ${relVeg ? 'veg' : 'nonveg'}`}
+                                            title={relVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+                                            aria-label={relVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+                                        />
+                                    </div>
+                                    <div className="fe-related-body">
+                                        <h3 className="fe-related-title">{rel.name}</h3>
+                                        <span className="fe-related-cat">{rel.category}</span>
+                                        <div className="fe-related-foot">
+                                            <span className="fe-related-price">₹{rel.price}</span>
+                                            <button
+                                                type="button"
+                                                className="fe-related-add-btn"
+                                                onClick={(e) => handleAddSuggestedToCart(e, rel)}
+                                            >
+                                                + Add
+                                            </button>
+                                        </div>
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
         </div>
         <Footer setView={setView} />
         </div>
