@@ -1267,7 +1267,7 @@ app.use('/api/admin/support', adminSupportRoutes);
 // POST /api/orders
 app.post('/api/orders', async (req, res) => {
     try {
-        const { userName, items, totalAmount, couponCode, address, addressId, addressSnapshot: bodySnapshot, paymentMethod, useXp, senderToken } = req.body;
+        const { userName, items, totalAmount, couponCode, address, addressId, addressSnapshot: bodySnapshot, paymentMethod, useXp, useWalletWithCod, walletAmountToUse, senderToken } = req.body;
         console.log(`[Order] Received order from ${userName}, Address: ${address}, Method: ${paymentMethod}, Use XP: ${useXp}`);
 
         // Validate cart items & order total server-side
@@ -1478,6 +1478,37 @@ app.post('/api/orders', async (req, res) => {
             return res.status(400).json({ message: 'Delivery address is required to place an order.' });
         }
 
+        // Calculate COD + Wallet split payment safely on backend
+        let walletUsedAmount = 0;
+        let cashPayableAmount = 0;
+        const normalizedMethod = String(paymentMethod || '').toLowerCase();
+
+        if (normalizedMethod === 'wallet' && user) {
+            walletUsedAmount = Math.round(Math.min(Number(user.walletBalance || 0), finalAmount) * 100) / 100;
+            cashPayableAmount = Math.max(0, Math.round((finalAmount - walletUsedAmount) * 100) / 100);
+        } else if (normalizedMethod === 'cod') {
+            if (useWalletWithCod && user && Number(user.walletBalance || 0) > 0) {
+                const requestedWallet = Number(walletAmountToUse) > 0
+                    ? Number(walletAmountToUse)
+                    : Number(user.walletBalance || 0);
+                walletUsedAmount = Math.round(
+                    Math.min(Number(user.walletBalance || 0), requestedWallet, finalAmount) * 100
+                ) / 100;
+                if (walletUsedAmount > 0) {
+                    user.walletBalance = Math.round((Number(user.walletBalance || 0) - walletUsedAmount) * 100) / 100;
+                    user.transactions.push({
+                        type: 'Debit',
+                        amount: walletUsedAmount,
+                        description: `Split Payment (Wallet part) for COD Order`,
+                        category: 'wallet',
+                        date: new Date()
+                    });
+                    await user.save();
+                }
+            }
+            cashPayableAmount = Math.max(0, Math.round((finalAmount - walletUsedAmount) * 100) / 100);
+        }
+
         const newOrder = new Order({
             userName,
             items,
@@ -1485,6 +1516,8 @@ app.post('/api/orders', async (req, res) => {
             address: resolvedAddress,
             ...(resolvedSnapshot ? { addressSnapshot: resolvedSnapshot } : {}),
             paymentMethod,
+            walletUsedAmount,
+            cashPayableAmount,
             earnedXp,
             earnedCredits,
             xpUsed: xpDeducted,

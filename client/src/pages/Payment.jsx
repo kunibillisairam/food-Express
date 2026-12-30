@@ -32,6 +32,7 @@ const Payment = ({ setView }) => {
     const [processStatus, setProcessStatus] = useState('processing'); // 'processing', 'success', 'failure'
     const [isLocating, setIsLocating] = useState(false);
     const [useXp, setUseXp] = useState(false);
+    const [useWalletWithCod, setUseWalletWithCod] = useState(false);
     const [earnedRewards, setEarnedRewards] = useState(null);
 
     // Payment Details State
@@ -219,6 +220,10 @@ const Payment = ({ setView }) => {
                 totalAmount: finalAmount,
                 status: 'Pending',
                 paymentMethod: method,
+                useWalletWithCod: method === 'cod' && useWalletWithCod,
+                walletAmountToUse: method === 'cod' && useWalletWithCod
+                    ? Math.round(Math.min(Number(user?.walletBalance || 0), finalAmount) * 100) / 100
+                    : 0,
                 address: addressToUse || 'No Address Provided',
                 addressId: selectedAddress?._id || undefined,
                 addressSnapshot: addressSnapshot || undefined,
@@ -435,6 +440,37 @@ const Payment = ({ setView }) => {
                                     <input type="radio" value="cod" checked={method === 'cod'} onChange={() => { }} />
                                     <span style={{ fontWeight: '600' }}>Cash on Delivery</span>
                                 </label>
+
+                                {method === 'cod' && user && Number(user?.walletBalance || 0) > 0 && (() => {
+                                    const splitWallet = Math.round(Math.min(Number(user.walletBalance || 0), finalAmount) * 100) / 100;
+                                    const splitCash = Math.max(0, Math.round((finalAmount - splitWallet) * 100) / 100);
+                                    return (
+                                        <div style={{
+                                            marginTop: '-6px',
+                                            marginLeft: '1.5rem',
+                                            padding: '10px 12px',
+                                            borderRadius: '10px',
+                                            background: '#FFF9F2',
+                                            border: '1px solid #EFE8DF',
+                                            fontSize: '0.84rem'
+                                        }}>
+                                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: 600, color: '#222' }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={useWalletWithCod}
+                                                    onChange={(e) => setUseWalletWithCod(e.target.checked)}
+                                                />
+                                                Use Wallet Balance (₹{Number(user.walletBalance).toFixed(2)} available)
+                                            </label>
+                                            {useWalletWithCod && (
+                                                <div style={{ marginTop: '6px', color: '#555', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                                                    <span>Paid via Wallet: <strong style={{ color: '#299B55' }}>₹{splitWallet}</strong></span>
+                                                    <span>Pay Cash on Delivery: <strong style={{ color: '#E96612' }}>₹{splitCash}</strong></span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
 
                                 {user && (
                                     <label className={`payment-option-card ${method === 'wallet' ? 'selected' : ''}`} onClick={() => { setMethod('wallet'); setWalletError(''); setErrors({}); }}>

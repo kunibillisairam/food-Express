@@ -30,6 +30,8 @@ const OrderSchema = new mongoose.Schema({
         formattedAddress: { type: String, default: '' }
     },
     paymentMethod: { type: String, required: true },
+    walletUsedAmount: { type: Number, default: 0 },
+    cashPayableAmount: { type: Number, default: 0 },
     status: { type: String, default: 'Pending' },
     earnedXp: { type: Number, default: 0 },
     earnedCredits: { type: Number, default: 0 },

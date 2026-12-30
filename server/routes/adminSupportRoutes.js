@@ -375,7 +375,35 @@ router.get('/tickets', async (req, res) => {
     }
 });
 
-// GET /api/admin/support/tickets/:ticketId -> Full ticket + customer + order details
+const computeOrderRefundPolicy = (order) => {
+    if (!order) return null;
+    const method = String(order.paymentMethod || '').toLowerCase();
+    const isCod = method === 'cod';
+    const isDelivered = String(order.status || '') === 'Delivered';
+    const totalAmount = Number(order.totalAmount || 0);
+    const walletUsedAmount = Number(order.walletUsedAmount || 0);
+    const cashPayableAmount = isCod
+        ? (Number(order.cashPayableAmount) > 0 || walletUsedAmount > 0
+            ? Number(order.cashPayableAmount || Math.max(0, totalAmount - walletUsedAmount))
+            : totalAmount)
+        : 0;
+    const isSplitCodWallet = isCod && walletUsedAmount > 0;
+    const maxRefundable = isCod && !isDelivered
+        ? Math.min(totalAmount, walletUsedAmount) // Only refund wallet part on undelivered COD
+        : totalAmount;
+
+    return {
+        isCod,
+        isDelivered,
+        isSplitCodWallet,
+        totalAmount,
+        walletUsedAmount,
+        cashPayableAmount,
+        maxRefundable: Math.round(maxRefundable * 100) / 100,
+    };
+};
+
+// GET /api/admin/support/tickets/:ticketId -> Full ticket + customer + order details + refundPolicy
 router.get('/tickets/:ticketId', async (req, res) => {
     try {
         const ticket = await findTicketByKey(req.params.ticketId, true);
@@ -394,7 +422,13 @@ router.get('/tickets/:ticketId', async (req, res) => {
                 : null,
         ]);
 
-        return res.json({ success: true, ticket, customer, order });
+        return res.json({
+            success: true,
+            ticket,
+            customer,
+            order,
+            refundPolicy: computeOrderRefundPolicy(order),
+        });
     } catch (err) {
         return res.status(500).json({ success: false, message: 'Failed to load ticket details.', error: err.message });
     }
@@ -602,6 +636,23 @@ router.post('/tickets/:ticketId/wallet-action', async (req, res) => {
                 : await Order.findOne({ orderId: ticket.orderId });
         }
 
+        // COD Safety Guardrail: block refunding unpaid cash on undelivered COD / split COD+Wallet orders
+        const policy = computeOrderRefundPolicy(orderDoc);
+        if (!isCompensation && policy && policy.isCod && !policy.isDelivered) {
+            if (policy.maxRefundable <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Undelivered Cash on Delivery order: no payment was collected yet. Cancel the order instead of refunding (or use Compensation for goodwill credit).'
+                });
+            }
+            if (amount > policy.maxRefundable) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Undelivered COD + Wallet order: only ₹${policy.maxRefundable} was paid via Wallet. The unpaid ₹${policy.cashPayableAmount} cash cannot be refunded.`
+                });
+            }
+        }
+
         if (!isCompensation && orderDoc && amount > Number(orderDoc.totalAmount || 0)) {
             return res.status(400).json({
                 success: false,
@@ -773,6 +824,7 @@ router.post('/tickets/:ticketId/wallet-action', async (req, res) => {
                 walletBalance: customer.walletBalance,
             },
             order: orderDoc || null,
+            refundPolicy: computeOrderRefundPolicy(orderDoc),
             refund: refundDoc,
             emailSent: emailResult.sent,
             emailMethod: emailResult.method,

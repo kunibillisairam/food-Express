@@ -238,10 +238,16 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
             setStatusNote('');
             setMarkWaiting(false);
             setWalletActionType('refund');
-            setWalletActionAmount(data?.order?.totalAmount ? String(data.order.totalAmount) : '');
+            const maxRef = data?.refundPolicy?.maxRefundable;
+            const defaultAmt = maxRef !== undefined && maxRef !== null
+                ? (maxRef > 0 ? String(maxRef) : '')
+                : (data?.order?.totalAmount ? String(data.order.totalAmount) : '');
+            setWalletActionAmount(defaultAmt);
             setWalletActionReason(
                 data?.ticket?.issueCategory
-                    ? `Approved refund for ${data.ticket.issueCategory} (${data.ticket.ticketId})`
+                    ? (data?.refundPolicy?.isSplitCodWallet && !data?.refundPolicy?.isDelivered
+                        ? `Wallet portion refund for undelivered COD order (${data.ticket.ticketId})`
+                        : `Approved refund for ${data.ticket.issueCategory} (${data.ticket.ticketId})`)
                     : ''
             );
             setWalletCancelOrder(
@@ -310,6 +316,7 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
                 ticket: res.ticket || prev.ticket,
                 customer: res.customer ? { ...prev.customer, ...res.customer } : prev.customer,
                 order: res.order || prev.order,
+                refundPolicy: res.refundPolicy || prev.refundPolicy,
             } : prev);
             setWalletActionAmount(walletActionType === 'compensation' ? '' : walletActionAmount);
             setWalletActionReason('');
@@ -1178,7 +1185,13 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
                                             <>
                                                 <div className="asd-info-row"><span>Order ID</span><strong>#{String(selectedTicketDetail.order._id).slice(-6).toUpperCase()}</strong></div>
                                                 <div className="asd-info-row"><span>Total</span><strong>₹{selectedTicketDetail.order.totalAmount}</strong></div>
-                                                <div className="asd-info-row"><span>Payment</span><span>{selectedTicketDetail.order.paymentMethod}</span></div>
+                                                <div className="asd-info-row"><span>Payment</span><span>{selectedTicketDetail.order.paymentMethod}{selectedTicketDetail.refundPolicy?.isSplitCodWallet ? ' + Wallet Split' : ''}</span></div>
+                                                {selectedTicketDetail.refundPolicy?.isSplitCodWallet && (
+                                                    <>
+                                                        <div className="asd-info-row"><span>Paid via Wallet</span><strong style={{ color: '#299B55' }}>₹{selectedTicketDetail.refundPolicy.walletUsedAmount}</strong></div>
+                                                        <div className="asd-info-row"><span>Cash Payable</span><strong style={{ color: '#E96612' }}>₹{selectedTicketDetail.refundPolicy.cashPayableAmount}</strong></div>
+                                                    </>
+                                                )}
                                                 <div className="asd-info-row"><span>Status</span><span>{selectedTicketDetail.order.status}</span></div>
                                             </>
                                         ) : (
@@ -1302,6 +1315,30 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
                                         No automated bank/UPI gateway is connected yet — approving immediately credits the customer&apos;s FoodExpress Wallet, logs detailed history, and sends both an <strong>Email</strong> and <strong>Push Notification</strong>.
                                     </p>
 
+                                    {/* COD Safety Guardrail Banner */}
+                                    {walletActionType === 'refund' && selectedTicketDetail.refundPolicy?.isCod && !selectedTicketDetail.refundPolicy?.isDelivered && (
+                                        <div style={{
+                                            marginBottom: 10,
+                                            padding: '9px 12px',
+                                            borderRadius: 8,
+                                            fontSize: 12,
+                                            lineHeight: 1.45,
+                                            background: selectedTicketDetail.refundPolicy.maxRefundable <= 0 ? '#FDECEC' : '#FEF9E7',
+                                            border: selectedTicketDetail.refundPolicy.maxRefundable <= 0 ? '1px solid #F5C2C2' : '1px solid #F5E1A4',
+                                            color: selectedTicketDetail.refundPolicy.maxRefundable <= 0 ? '#9B2226' : '#7C5300',
+                                        }}>
+                                            {selectedTicketDetail.refundPolicy.maxRefundable <= 0 ? (
+                                                <>
+                                                    <strong>COD Safety Guardrail:</strong> This Cash on Delivery order is <strong>not delivered yet</strong>, so <strong>₹0 cash was collected</strong>. Cancel the order instead of refunding (or switch to <strong>Compensation</strong> for a goodwill credit).
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <strong>Split COD + Wallet Guardrail:</strong> This order is not delivered yet. Only the <strong>₹{selectedTicketDetail.refundPolicy.walletUsedAmount} Wallet portion</strong> is refundable. Do <strong>NOT</strong> refund the unpaid <strong>₹{selectedTicketDetail.refundPolicy.cashPayableAmount} cash</strong>.
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+
                                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
                                         {walletActionType === 'refund' && selectedTicketDetail.order?.totalAmount ? (
                                             <button
@@ -1365,7 +1402,13 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
                                         <button
                                             type="submit"
                                             className="asd-btn asd-btn-success"
-                                            disabled={actionBusy}
+                                            disabled={
+                                                actionBusy ||
+                                                (walletActionType === 'refund' &&
+                                                    selectedTicketDetail.refundPolicy?.isCod &&
+                                                    !selectedTicketDetail.refundPolicy?.isDelivered &&
+                                                    selectedTicketDetail.refundPolicy?.maxRefundable <= 0)
+                                            }
                                         >
                                             {walletActionType === 'refund' ? <FaWallet /> : <FaGift />}
                                             {actionBusy
