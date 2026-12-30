@@ -3,12 +3,14 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import {
     FaMoneyBillWave, FaWallet, FaBan, FaCommentDots, FaPlus,
-    FaSearch, FaSync, FaTimes, FaCheckCircle, FaClock, FaShieldAlt
+    FaSearch, FaSync, FaTimes, FaCheckCircle, FaClock, FaShieldAlt,
+    FaGift, FaCalendarAlt
 } from 'react-icons/fa';
 import API_BASE_URL from '../config';
 import {
     fetchAdminRefunds,
     fetchAdminRefundSummary,
+    fetchAdminCompensations,
     issueAdminWalletRefund,
     sendAdminRefundMessage,
     issueAdminDirectRefund,
@@ -16,7 +18,9 @@ import {
 } from '../services/adminSupportApi';
 import './AdminSupportDashboard.css';
 
-const REFUND_TABS = ['All', 'Requested', 'Under Review', 'Approved', 'Processing', 'Completed', 'Rejected'];
+const REFUND_TABS = ['All', 'Requested', 'Under Review', 'Approved', 'Processing', 'Completed', 'Rejected', 'Compensations'];
+
+const toDateInput = (d) => d.toISOString().split('T')[0];
 
 const NO_REFUND_PRESETS = [
     'Order was delivered accurately and within the promised time.',
@@ -56,12 +60,16 @@ const formatDate = (val) => {
 const AdminRefunds = () => {
     const [refunds, setRefunds] = useState([]);
     const [summary, setSummary] = useState(null);
+    const [compensations, setCompensations] = useState([]);
+    const [compSummary, setCompSummary] = useState({ totalAmount: 0, totalCount: 0, uniqueUsers: 0 });
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [authError, setAuthError] = useState('');
 
     const [activeStatus, setActiveStatus] = useState('All');
     const [searchQuery, setSearchQuery] = useState('');
+    const [fromDate, setFromDate] = useState('');
+    const [toDate, setToDate] = useState('');
     const [busy, setBusy] = useState(false);
 
     // Action modals
@@ -87,15 +95,23 @@ const AdminRefunds = () => {
     const [directReason, setDirectReason] = useState('');
     const [directMsg, setDirectMsg] = useState('');
 
-    const loadAll = useCallback(async () => {
+    const loadAll = useCallback(async (overrideFrom = fromDate, overrideTo = toDate) => {
         setLoading(true);
         try {
-            const [list, sum] = await Promise.all([
-                fetchAdminRefunds({ status: activeStatus, search: searchQuery.trim() }),
-                fetchAdminRefundSummary(),
+            const dateParams = {};
+            if (overrideFrom) dateParams.from = overrideFrom;
+            if (overrideTo) dateParams.to = overrideTo;
+
+            const refundTabParam = activeStatus === 'Compensations' ? 'All' : activeStatus;
+            const [list, sum, compData] = await Promise.all([
+                fetchAdminRefunds({ status: refundTabParam, search: searchQuery.trim(), ...dateParams }),
+                fetchAdminRefundSummary(dateParams),
+                fetchAdminCompensations({ search: searchQuery.trim(), ...dateParams }),
             ]);
             setRefunds(list);
             setSummary(sum);
+            setCompensations(Array.isArray(compData?.compensations) ? compData.compensations : []);
+            setCompSummary(compData?.summary || { totalAmount: 0, totalCount: 0, uniqueUsers: 0 });
             setAuthError('');
         } catch (err) {
             const msg = err.response?.data?.message || 'Failed to load refunds.';
@@ -107,7 +123,24 @@ const AdminRefunds = () => {
         } finally {
             setLoading(false);
         }
-    }, [activeStatus, searchQuery]);
+    }, [activeStatus, searchQuery, fromDate, toDate]);
+
+    const applyDatePreset = (days) => {
+        if (days === null) {
+            setFromDate('');
+            setToDate('');
+            loadAll('', '');
+            return;
+        }
+        const end = new Date();
+        const start = new Date();
+        if (days > 0) start.setDate(start.getDate() - (days - 1));
+        const f = toDateInput(start);
+        const t = toDateInput(end);
+        setFromDate(f);
+        setToDate(t);
+        loadAll(f, t);
+    };
 
     useEffect(() => {
         loadAll();
@@ -277,15 +310,15 @@ const AdminRefunds = () => {
                 </div>
             </div>
 
-            {/* 4 Live Refund KPI Cards */}
-            <div className="asd-kpi-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+            {/* 5 Live Refund & Compensation KPI Cards */}
+            <div className="asd-kpi-grid" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
                 <div className="asd-kpi-card">
                     <div className="asd-kpi-top">
                         <span className="asd-kpi-label">Total Requests</span>
                         <span className="asd-kpi-icon"><FaMoneyBillWave /></span>
                     </div>
                     <div className="asd-kpi-value">{s.totalRefunds}</div>
-                    <div className="asd-kpi-meta">All MongoDB refund records</div>
+                    <div className="asd-kpi-meta">{fromDate || toDate ? 'Filtered date range' : 'All MongoDB records'}</div>
                 </div>
 
                 <div className="asd-kpi-card">
@@ -308,12 +341,50 @@ const AdminRefunds = () => {
 
                 <div className="asd-kpi-card">
                     <div className="asd-kpi-top">
+                        <span className="asd-kpi-label">Compensation Given</span>
+                        <span className="asd-kpi-icon"><FaGift /></span>
+                    </div>
+                    <div className="asd-kpi-value">₹{compSummary.totalAmount}</div>
+                    <div className="asd-kpi-meta">{compSummary.totalCount} credits · {compSummary.uniqueUsers} users</div>
+                </div>
+
+                <div className="asd-kpi-card">
+                    <div className="asd-kpi-top">
                         <span className="asd-kpi-label">No Refund / Rejected</span>
                         <span className="asd-kpi-icon red"><FaBan /></span>
                     </div>
                     <div className="asd-kpi-value">{s.rejectedCount}</div>
                     <div className="asd-kpi-meta">Closed without refund</div>
                 </div>
+            </div>
+
+            {/* Custom Date Filter Bar */}
+            <div className="asd-panel" style={{ marginBottom: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, color: '#222' }}>
+                    <FaCalendarAlt style={{ color: '#F47721' }} /> Custom Date:
+                </span>
+                <input
+                    type="date"
+                    className="asd-input"
+                    style={{ width: 'auto', minWidth: 140 }}
+                    value={fromDate}
+                    onChange={(e) => setFromDate(e.target.value)}
+                />
+                <span style={{ fontSize: 12, color: '#777' }}>to</span>
+                <input
+                    type="date"
+                    className="asd-input"
+                    style={{ width: 'auto', minWidth: 140 }}
+                    value={toDate}
+                    onChange={(e) => setToDate(e.target.value)}
+                />
+                <button className="asd-btn asd-btn-primary asd-btn-sm" onClick={() => loadAll()}>Apply Date</button>
+                <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => applyDatePreset(1)}>Today</button>
+                <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => applyDatePreset(7)}>7 Days</button>
+                <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => applyDatePreset(30)}>30 Days</button>
+                {(fromDate || toDate) && (
+                    <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => applyDatePreset(null)}>All Time</button>
+                )}
             </div>
 
             {/* Status Tabs */}
@@ -324,7 +395,11 @@ const AdminRefunds = () => {
                         className={`asd-tab ${activeStatus === tab ? 'active' : ''}`}
                         onClick={() => setActiveStatus(tab)}
                     >
-                        {tab}
+                        {tab === 'Compensations' ? (
+                            <>
+                                <FaGift /> Compensations <span className="asd-badge-count">{compSummary.totalCount}</span>
+                            </>
+                        ) : tab}
                     </button>
                 ))}
             </div>
@@ -344,95 +419,134 @@ const AdminRefunds = () => {
                 <button className="asd-btn asd-btn-primary" onClick={loadAll}>Search</button>
             </div>
 
-            {/* Refunds Table with Quick Action Buttons */}
-            <div className="asd-table-wrap">
-                {refunds.length === 0 ? (
-                    <div className="asd-empty">No refund requests match this filter.</div>
-                ) : (
-                    <table className="asd-table">
-                        <thead>
-                            <tr>
-                                <th>Refund ID</th>
-                                <th>Customer</th>
-                                <th>Order</th>
-                                <th>Amount</th>
-                                <th>Status</th>
-                                <th>Reason</th>
-                                <th>Admin Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {refunds.map((r) => {
-                                const canAct = r.status !== 'Completed' && r.status !== 'Rejected';
-                                return (
-                                    <tr key={r.refundId}>
+            {/* Refunds OR Compensations Table */}
+            {activeStatus === 'Compensations' ? (
+                <div className="asd-table-wrap">
+                    {compensations.length === 0 ? (
+                        <div className="asd-empty">No wallet compensations given in the selected date range.</div>
+                    ) : (
+                        <table className="asd-table">
+                            <thead>
+                                <tr>
+                                    <th>Reference</th>
+                                    <th>Customer</th>
+                                    <th>Ticket / Order</th>
+                                    <th>Amount</th>
+                                    <th>Reason</th>
+                                    <th>Date &amp; Time</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {compensations.map((c) => (
+                                    <tr key={c.id}>
+                                        <td><strong>{c.refId}</strong></td>
                                         <td>
-                                            <strong>{r.refundId}</strong>
-                                            {r.ticketId && <div style={{ fontSize: 11, color: '#888' }}>{r.ticketId}</div>}
-                                        </td>
-                                        <td>{r.userName}</td>
-                                        <td>#{String(r.orderId || '').slice(-6).toUpperCase()}</td>
-                                        <td>
-                                            <strong>₹{r.requestedAmount}</strong>
-                                            <div style={{ fontSize: 11, color: '#777' }}>of ₹{r.originalOrderAmount}</div>
-                                        </td>
-                                        <td><span className={statusPillClass(r.status)}>{r.status}</span></td>
-                                        <td style={{ maxWidth: 200, fontSize: 12, color: '#555' }}>
-                                            {r.reason?.slice(0, 70)}{r.reason?.length > 70 ? '…' : ''}
+                                            <strong>{c.userName}</strong>
+                                            {c.userEmail && <div style={{ fontSize: 11, color: '#888' }}>{c.userEmail}</div>}
                                         </td>
                                         <td>
-                                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                                {canAct && (
-                                                    <>
-                                                        <button
-                                                            className="asd-btn asd-btn-success asd-btn-sm"
-                                                            onClick={() => {
-                                                                setWalletModal(r);
-                                                                setWalletAmt(String(r.requestedAmount));
-                                                                setWalletNote('');
-                                                            }}
-                                                        >
-                                                            <FaWallet /> Refund
-                                                        </button>
-                                                        <button
-                                                            className="asd-btn asd-btn-danger asd-btn-sm"
-                                                            onClick={() => {
-                                                                setRejectModal(r);
-                                                                setRejectReason('');
-                                                            }}
-                                                        >
-                                                            <FaBan /> No Refund
-                                                        </button>
-                                                    </>
-                                                )}
-                                                <button
-                                                    className="asd-btn asd-btn-outline asd-btn-sm"
-                                                    onClick={() => {
-                                                        setMsgModal(r);
-                                                        setMsgText('');
-                                                    }}
-                                                >
-                                                    <FaCommentDots /> Msg
-                                                </button>
-                                                <button
-                                                    className="asd-btn asd-btn-outline asd-btn-sm"
-                                                    onClick={() => {
-                                                        setDetailModal(r);
-                                                        setDetailNote('');
-                                                        setDetailRef(r.transactionReference || '');
-                                                    }}
-                                                >
-                                                    Details
-                                                </button>
-                                            </div>
+                                            {c.ticketId || '—'}
+                                            {c.orderId && <div style={{ fontSize: 11, color: '#888' }}>{c.orderId}</div>}
                                         </td>
+                                        <td><strong style={{ color: '#299B55' }}>+₹{c.amount}</strong></td>
+                                        <td style={{ maxWidth: 260, fontSize: 12, color: '#555' }}>{c.reason}</td>
+                                        <td style={{ fontSize: 11.5, color: '#666' }}>{formatDate(c.date)}</td>
                                     </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                )}
-            </div>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            ) : (
+                <div className="asd-table-wrap">
+                    {refunds.length === 0 ? (
+                        <div className="asd-empty">No refund requests match this filter.</div>
+                    ) : (
+                        <table className="asd-table">
+                            <thead>
+                                <tr>
+                                    <th>Refund ID</th>
+                                    <th>Customer</th>
+                                    <th>Order</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                    <th>Reason</th>
+                                    <th>Admin Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {refunds.map((r) => {
+                                    const canAct = r.status !== 'Completed' && r.status !== 'Rejected';
+                                    return (
+                                        <tr key={r.refundId}>
+                                            <td>
+                                                <strong>{r.refundId}</strong>
+                                                {r.ticketId && <div style={{ fontSize: 11, color: '#888' }}>{r.ticketId}</div>}
+                                            </td>
+                                            <td>{r.userName}</td>
+                                            <td>#{String(r.orderId || '').slice(-6).toUpperCase()}</td>
+                                            <td>
+                                                <strong>₹{r.requestedAmount}</strong>
+                                                <div style={{ fontSize: 11, color: '#777' }}>of ₹{r.originalOrderAmount}</div>
+                                            </td>
+                                            <td><span className={statusPillClass(r.status)}>{r.status}</span></td>
+                                            <td style={{ maxWidth: 200, fontSize: 12, color: '#555' }}>
+                                                {r.reason?.slice(0, 70)}{r.reason?.length > 70 ? '…' : ''}
+                                            </td>
+                                            <td>
+                                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                                    {canAct && (
+                                                        <>
+                                                            <button
+                                                                className="asd-btn asd-btn-success asd-btn-sm"
+                                                                onClick={() => {
+                                                                    setWalletModal(r);
+                                                                    setWalletAmt(String(r.requestedAmount));
+                                                                    setWalletNote('');
+                                                                }}
+                                                            >
+                                                                <FaWallet /> Refund
+                                                            </button>
+                                                            <button
+                                                                className="asd-btn asd-btn-danger asd-btn-sm"
+                                                                onClick={() => {
+                                                                    setRejectModal(r);
+                                                                    setRejectReason('');
+                                                                }}
+                                                            >
+                                                                <FaBan /> No Refund
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                    <button
+                                                        className="asd-btn asd-btn-outline asd-btn-sm"
+                                                        onClick={() => {
+                                                            setMsgModal(r);
+                                                            setMsgText('');
+                                                        }}
+                                                    >
+                                                        <FaCommentDots /> Msg
+                                                    </button>
+                                                    <button
+                                                        className="asd-btn asd-btn-outline asd-btn-sm"
+                                                        onClick={() => {
+                                                            setDetailModal(r);
+                                                            setDetailNote('');
+                                                            setDetailRef(r.transactionReference || '');
+                                                        }}
+                                                    >
+                                                        Details
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            )}
 
             {/* Instant Wallet Refund Modal */}
             {walletModal && (

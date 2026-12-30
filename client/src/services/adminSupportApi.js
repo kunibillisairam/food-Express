@@ -88,11 +88,20 @@ export const fetchAdminFeedbackAnalytics = async (token) => {
     return res.data;
 };
 
-export const fetchAdminRefundSummary = async (token) => {
+export const fetchAdminRefundSummary = async (params = {}, token) => {
     const res = await axios.get(`${API_BASE_URL}/api/admin/support/refunds/summary`, {
+        params,
         headers: getHeaders(token),
     });
     return res.data?.summary || null;
+};
+
+export const fetchAdminCompensations = async (params = {}, token) => {
+    const res = await axios.get(`${API_BASE_URL}/api/admin/support/compensations`, {
+        params,
+        headers: getHeaders(token),
+    });
+    return res.data;
 };
 
 export const issueAdminWalletRefund = async (refundId, payload = {}, token) => {

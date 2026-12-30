@@ -816,10 +816,102 @@ router.post('/tickets/:ticketId/internal-notes', async (req, res) => {
     }
 });
 
-// GET /api/admin/support/refunds/summary -> Live refund KPIs from MongoDB
+const buildDateRangeFilter = (fromStr, toStr) => {
+    const f = String(fromStr || '').trim();
+    const t = String(toStr || '').trim();
+    const range = {};
+    if (f) {
+        const d = new Date(`${f}T00:00:00.000`);
+        if (!Number.isNaN(d.getTime())) range.$gte = d;
+    }
+    if (t) {
+        const d = new Date(`${t}T23:59:59.999`);
+        if (!Number.isNaN(d.getTime())) range.$lte = d;
+    }
+    return Object.keys(range).length > 0 ? range : null;
+};
+
+// GET /api/admin/support/compensations -> Real MongoDB history of ALL wallet compensations given
+router.get('/compensations', async (req, res) => {
+    try {
+        const { from = '', to = '', search = '' } = req.query || {};
+        const dateRange = buildDateRangeFilter(from, to);
+        const cleanSearch = String(search || '').trim().toLowerCase();
+
+        const users = await User.find(
+            { 'transactions.type': 'Credit' },
+            'username email phone transactions'
+        ).lean();
+
+        const compensations = [];
+        const uniqueUsers = new Set();
+
+        for (const u of users) {
+            const txs = Array.isArray(u.transactions) ? u.transactions : [];
+            for (const tx of txs) {
+                if (tx.type !== 'Credit') continue;
+                const desc = String(tx.description || '');
+                if (!/compensation|COMP-/i.test(desc)) continue;
+
+                const txDate = tx.date ? new Date(tx.date) : null;
+                if (dateRange && txDate) {
+                    if (dateRange.$gte && txDate < dateRange.$gte) continue;
+                    if (dateRange.$lte && txDate > dateRange.$lte) continue;
+                }
+
+                const refMatch = desc.match(/\((COMP-[^)]+)\)/i);
+                const tktMatch = desc.match(/Ticket\s+(TKT-\d+)/i);
+                const ordMatch = desc.match(/Order\s+#([A-Za-z0-9]+)/i);
+                const reasonPart = desc.includes('—') ? desc.split('—').slice(1).join('—').trim() : desc;
+
+                const entry = {
+                    id: String(tx._id || `${u._id}-${txDate?.getTime() || Math.random()}`),
+                    refId: refMatch ? refMatch[1] : 'COMP',
+                    userId: String(u._id),
+                    userName: u.username,
+                    userEmail: u.email || '',
+                    amount: Number(tx.amount) || 0,
+                    ticketId: tktMatch ? tktMatch[1] : '',
+                    orderId: ordMatch ? `#${ordMatch[1]}` : '',
+                    reason: reasonPart || desc,
+                    description: desc,
+                    date: tx.date,
+                };
+
+                if (cleanSearch) {
+                    const hay = `${entry.refId} ${entry.userName} ${entry.userEmail} ${entry.ticketId} ${entry.orderId} ${entry.reason}`.toLowerCase();
+                    if (!hay.includes(cleanSearch)) continue;
+                }
+
+                compensations.push(entry);
+                uniqueUsers.add(String(u._id));
+            }
+        }
+
+        compensations.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+        const totalAmount = Math.round(compensations.reduce((s, c) => s + (Number(c.amount) || 0), 0) * 100) / 100;
+
+        return res.json({
+            success: true,
+            summary: {
+                totalAmount,
+                totalCount: compensations.length,
+                uniqueUsers: uniqueUsers.size,
+            },
+            compensations,
+        });
+    } catch (err) {
+        console.error('[Admin Compensations Error]', err);
+        return res.status(500).json({ success: false, message: 'Failed to load compensations.', error: err.message });
+    }
+});
+
+// GET /api/admin/support/refunds/summary -> Live refund KPIs from MongoDB (supports ?from=&to=)
 router.get('/refunds/summary', async (req, res) => {
     try {
-        const refunds = await RefundRequest.find({}, 'status requestedAmount originalOrderAmount').lean();
+        const dateRange = buildDateRangeFilter(req.query?.from, req.query?.to);
+        const query = dateRange ? { createdAt: dateRange } : {};
+        const refunds = await RefundRequest.find(query, 'status requestedAmount originalOrderAmount').lean();
         const totalRefunds = refunds.length;
         const pendingCount = refunds.filter((r) => ['Requested', 'Under Review'].includes(r.status)).length;
         const approvedCount = refunds.filter((r) => r.status === 'Approved').length;
@@ -1201,11 +1293,15 @@ router.patch('/chats/:conversationId/end', async (req, res) => {
     }
 });
 
-// GET /api/admin/support/refunds -> All refund requests with filters
+// GET /api/admin/support/refunds -> All refund requests with filters (supports ?from=&to=)
 router.get('/refunds', async (req, res) => {
     try {
-        const { search = '', status = 'All' } = req.query || {};
+        const { search = '', status = 'All', from = '', to = '' } = req.query || {};
         const query = {};
+        const dateRange = buildDateRangeFilter(from, to);
+        if (dateRange) {
+            query.createdAt = dateRange;
+        }
         if (status && status !== 'All') {
             query.status = String(status).trim();
         }

@@ -2503,6 +2503,41 @@ app.get('/api/analytics/dashboard', async (req, res) => {
 
         const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
+        // Optional custom date range (?from=YYYY-MM-DD&to=YYYY-MM-DD)
+        const rawFrom = String(req.query?.from || '').trim();
+        const rawTo = String(req.query?.to || '').trim();
+        let rangeStart = null;
+        let rangeEnd = null;
+        if (rawFrom) {
+            const d = new Date(`${rawFrom}T00:00:00.000`);
+            if (!Number.isNaN(d.getTime())) rangeStart = d;
+        }
+        if (rawTo) {
+            const d = new Date(`${rawTo}T23:59:59.999`);
+            if (!Number.isNaN(d.getTime())) rangeEnd = d;
+        }
+        if (rangeStart && !rangeEnd) {
+            rangeEnd = new Date(now);
+            rangeEnd.setHours(23, 59, 59, 999);
+        }
+        if (!rangeStart && rangeEnd) {
+            rangeStart = new Date(rangeEnd);
+            rangeStart.setDate(rangeStart.getDate() - 29);
+            rangeStart.setHours(0, 0, 0, 0);
+        }
+        if (rangeStart && rangeEnd && rangeStart > rangeEnd) {
+            const tmp = rangeStart;
+            rangeStart = new Date(rangeEnd);
+            rangeStart.setHours(0, 0, 0, 0);
+            rangeEnd = new Date(tmp);
+            rangeEnd.setHours(23, 59, 59, 999);
+        }
+
+        const rangeActive = Boolean(rangeStart && rangeEnd);
+        const orderMatch = rangeActive
+            ? { createdAt: { $gte: rangeStart, $lte: rangeEnd } }
+            : {};
+
         // Daily Metrics
         const dailyOrders = await Order.countDocuments({ createdAt: { $gte: today } });
         const dailyRevenueAgg = await Order.aggregate([
@@ -2519,30 +2554,38 @@ app.get('/api/analytics/dashboard', async (req, res) => {
         ]);
         const monthlyRevenue = monthlyRevenueAgg.length > 0 ? monthlyRevenueAgg[0].total : 0;
 
-        // All-time Totals & Status Counts
-        const totalOrders = await Order.countDocuments();
-        const pendingOrders = await Order.countDocuments({ status: 'Pending' });
-        const deliveredOrders = await Order.countDocuments({ status: 'Delivered' });
-        const cancelledOrders = await Order.countDocuments({ status: 'Cancelled' });
+        // Scoped Totals & Status Counts (custom range if provided, else all-time)
+        const totalOrders = await Order.countDocuments(orderMatch);
+        const pendingOrders = await Order.countDocuments({ ...orderMatch, status: 'Pending' });
+        const deliveredOrders = await Order.countDocuments({ ...orderMatch, status: 'Delivered' });
+        const cancelledOrders = await Order.countDocuments({ ...orderMatch, status: 'Cancelled' });
         const totalRevenueAgg = await Order.aggregate([
-            { $match: { status: { $ne: 'Cancelled' } } },
+            { $match: { ...orderMatch, status: { $ne: 'Cancelled' } } },
             { $group: { _id: null, total: { $sum: '$totalAmount' } } }
         ]);
         const totalRevenue = totalRevenueAgg.length > 0 ? totalRevenueAgg[0].total : 0;
 
         // User Metrics
         const totalUsers = await User.countDocuments();
-        const newUsersThisMonth = await User.countDocuments({ createdAt: { $gte: startOfMonth } });
-        const monthlyUniqueOrderUsers = await Order.distinct('customerName', { createdAt: { $gte: startOfMonth } });
+        const newUsersThisMonth = await User.countDocuments(
+            rangeActive ? { createdAt: { $gte: rangeStart, $lte: rangeEnd } } : { createdAt: { $gte: startOfMonth } }
+        );
+        const monthlyUniqueOrderUsers = await Order.distinct(
+            'userName',
+            rangeActive ? { createdAt: { $gte: rangeStart, $lte: rangeEnd } } : { createdAt: { $gte: startOfMonth } }
+        );
         const monthlyUniqueUsers = monthlyUniqueOrderUsers.length;
 
-        // Popular Items (include both _id and name for Recharts labels/legend)
-        const popularItemsRaw = await Order.aggregate([
+        // Popular Items (scoped to custom date range if active)
+        const popularItemsPipeline = [];
+        if (rangeActive) popularItemsPipeline.push({ $match: orderMatch });
+        popularItemsPipeline.push(
             { $unwind: '$items' },
             { $group: { _id: '$items.name', count: { $sum: '$items.quantity' } } },
             { $sort: { count: -1 } },
             { $limit: 5 }
-        ]);
+        );
+        const popularItemsRaw = await Order.aggregate(popularItemsPipeline);
         const popularItems = popularItemsRaw.map(item => ({
             _id: item._id,
             name: item._id,
@@ -2550,20 +2593,26 @@ app.get('/api/analytics/dashboard', async (req, res) => {
         }));
 
         // Order Status Breakdown for Pie Chart
-        const statusAgg = await Order.aggregate([
+        const statusPipeline = [];
+        if (rangeActive) statusPipeline.push({ $match: orderMatch });
+        statusPipeline.push(
             { $group: { _id: '$status', value: { $sum: 1 } } },
             { $sort: { value: -1 } }
-        ]);
+        );
+        const statusAgg = await Order.aggregate(statusPipeline);
         const orderStatusBreakdown = statusAgg.map(s => ({
             name: s._id || 'Unknown',
             value: s.value
         }));
 
-        // Last 7 Days Revenue & Orders Trend
-        const sevenDaysAgo = new Date(today);
-        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+        // Revenue & Orders Trend (custom range up to 60 days, or default last 7 days)
+        const trendStart = rangeActive ? new Date(rangeStart) : new Date(today);
+        if (!rangeActive) trendStart.setDate(trendStart.getDate() - 6);
+        const trendEnd = rangeActive ? new Date(rangeEnd) : new Date(today);
+        trendEnd.setHours(23, 59, 59, 999);
+
         const dailyTrendAgg = await Order.aggregate([
-            { $match: { createdAt: { $gte: sevenDaysAgo } } },
+            { $match: { createdAt: { $gte: trendStart, $lte: trendEnd } } },
             {
                 $group: {
                     _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
@@ -2578,9 +2627,13 @@ app.get('/api/analytics/dashboard', async (req, res) => {
         ]);
         const trendMap = new Map(dailyTrendAgg.map(d => [d._id, d]));
         const revenueTrend = [];
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date(today);
-            d.setDate(d.getDate() - i);
+        const dayMs = 24 * 60 * 60 * 1000;
+        const totalDays = Math.min(60, Math.max(1, Math.round((trendEnd.getTime() - trendStart.getTime()) / dayMs) + 1));
+        for (let i = 0; i < totalDays; i++) {
+            const d = new Date(trendStart);
+            d.setHours(0, 0, 0, 0);
+            d.setDate(d.getDate() + i);
+            if (d > trendEnd) break;
             const key = d.toISOString().split('T')[0];
             const label = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
             const entry = trendMap.get(key);
@@ -2598,6 +2651,11 @@ app.get('/api/analytics/dashboard', async (req, res) => {
             monthlyRevenue: Math.round(monthlyRevenue),
             totalOrders,
             totalRevenue: Math.round(totalRevenue),
+            rangeActive,
+            rangeFrom: rangeActive ? trendStart.toISOString().split('T')[0] : null,
+            rangeTo: rangeActive ? trendEnd.toISOString().split('T')[0] : null,
+            rangeOrders: totalOrders,
+            rangeRevenue: Math.round(totalRevenue),
             pendingOrders,
             deliveredOrders,
             cancelledOrders,
