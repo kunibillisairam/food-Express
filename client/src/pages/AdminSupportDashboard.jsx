@@ -1538,6 +1538,101 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
                                     </form>
                                 </div>
 
+                                {/* Customer Orders & Itemized Breakdown */}
+                                <div className="asd-info-box">
+                                    <h4>Customer Orders &amp; Items ({(selectedTicketDetail.customerOrders || []).length})</h4>
+                                    {selectedTicketDetail.order && Array.isArray(selectedTicketDetail.order.items) && selectedTicketDetail.order.items.length > 0 && (
+                                        <div style={{
+                                            marginBottom: 12,
+                                            padding: '10px 12px',
+                                            background: '#FFFFFF',
+                                            border: '1px solid #F2D8C0',
+                                            borderRadius: 8,
+                                        }}>
+                                            <div style={{ fontSize: 12, fontWeight: 700, color: '#E96612', marginBottom: 6 }}>
+                                                Linked Order #{String(selectedTicketDetail.order._id).slice(-6).toUpperCase()} — Ordered Items
+                                            </div>
+                                            {selectedTicketDetail.order.items.map((it, i) => {
+                                                const qty = Number(it.quantity || 1);
+                                                const price = Number(String(it.price || 0).replace(/[^\d.]/g, '')) || 0;
+                                                return (
+                                                    <div key={i} className="asd-info-row" style={{ borderBottom: '1px dashed #F0E6DA', padding: '4px 0' }}>
+                                                        <span>{qty} × <strong>{it.name}</strong></span>
+                                                        <span>₹{(price * qty).toFixed(0)}</span>
+                                                    </div>
+                                                );
+                                            })}
+                                            <div className="asd-info-row" style={{ paddingTop: 6, fontWeight: 700, color: '#222' }}>
+                                                <span>Order Total ({String(selectedTicketDetail.order.paymentMethod || '').toUpperCase()})</span>
+                                                <span>₹{selectedTicketDetail.order.totalAmount}</span>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {(selectedTicketDetail.customerOrders || []).length === 0 ? (
+                                        <div style={{ fontSize: 12, color: '#777' }}>No orders found for this customer.</div>
+                                    ) : (
+                                        <div style={{ overflowX: 'auto' }}>
+                                            <table className="asd-table" style={{ minWidth: 560, fontSize: 12 }}>
+                                                <thead>
+                                                    <tr>
+                                                        <th>Order ID</th>
+                                                        <th>Items Placed</th>
+                                                        <th>Total</th>
+                                                        <th>Payment</th>
+                                                        <th>Status</th>
+                                                        <th>Date</th>
+                                                        <th>Action</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {selectedTicketDetail.customerOrders.map((ord) => {
+                                                        const shortId = String(ord._id).slice(-6).toUpperCase();
+                                                        const isLinked = selectedTicketDetail.order && String(selectedTicketDetail.order._id) === String(ord._id);
+                                                        const itemsSummary = (ord.items || [])
+                                                            .map((it) => `${it.quantity || 1}× ${it.name}`)
+                                                            .join(', ');
+                                                        const method = String(ord.paymentMethod || '').toUpperCase();
+                                                        const wUsed = Number(ord.walletUsedAmount || 0);
+                                                        return (
+                                                            <tr key={ord._id} style={isLinked ? { background: '#FFF7EF' } : undefined}>
+                                                                <td>
+                                                                    <strong>#{shortId}</strong>
+                                                                    {isLinked && <div style={{ fontSize: 10, color: '#E96612', fontWeight: 700 }}>LINKED</div>}
+                                                                </td>
+                                                                <td style={{ maxWidth: 220 }}>{itemsSummary || '—'}</td>
+                                                                <td><strong>₹{ord.totalAmount}</strong></td>
+                                                                <td>
+                                                                    {method}
+                                                                    {method === 'COD' && wUsed > 0 && (
+                                                                        <div style={{ fontSize: 10.5, color: '#299B55' }}>Wallet: ₹{wUsed}</div>
+                                                                    )}
+                                                                </td>
+                                                                <td><span className={statusPillClass(ord.status)}>{ord.status}</span></td>
+                                                                <td style={{ fontSize: 11, color: '#666', whiteSpace: 'nowrap' }}>{formatDate(ord.createdAt)}</td>
+                                                                <td>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="asd-btn asd-btn-outline asd-btn-sm"
+                                                                        onClick={() => {
+                                                                            setWalletActionType('refund');
+                                                                            setWalletActionAmount(String(ord.totalAmount || ''));
+                                                                            setWalletActionReason(`Refund for Order #${shortId} (${selectedTicketDetail.ticket.ticketId})`);
+                                                                            toast.success(`Filled ₹${ord.totalAmount} from Order #${shortId} in refund box above.`);
+                                                                        }}
+                                                                    >
+                                                                        Use ₹{ord.totalAmount}
+                                                                    </button>
+                                                                </td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    )}
+                                </div>
+
                                 {/* Ticket Audit History */}
                                 <div className="asd-info-box">
                                     <h4><FaHistory /> Ticket Audit History</h4>

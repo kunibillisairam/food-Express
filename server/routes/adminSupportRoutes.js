@@ -427,11 +427,20 @@ router.get('/tickets/:ticketId', async (req, res) => {
                 : null,
         ]);
 
+        const lookupUserName = customer?.username || ticket.userName;
+        const customerOrders = lookupUserName
+            ? await Order.find({ userName: lookupUserName })
+                .sort({ createdAt: -1 })
+                .limit(10)
+                .lean()
+            : [];
+
         return res.json({
             success: true,
             ticket,
             customer,
             order,
+            customerOrders,
             refundPolicy: computeOrderRefundPolicy(order),
         });
     } catch (err) {
