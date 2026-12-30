@@ -1,5 +1,6 @@
 const express = require('express');
 const mongoose = require('mongoose');
+const admin = require('firebase-admin');
 const SupportTicket = require('../models/SupportTicket');
 const SupportFeedback = require('../models/SupportFeedback');
 const RefundRequest = require('../models/RefundRequest');
@@ -63,6 +64,34 @@ const pushAudit = (doc, authUser, action, details = '') => {
         details: String(details || '').slice(0, 500),
         timestamp: new Date(),
     });
+};
+
+// Best-effort real FCM push notification for ticket / refund updates (respects user prefs)
+const notifyCustomer = async (userId, title, body, data = {}) => {
+    try {
+        if (!userId || !admin.apps || admin.apps.length === 0) return;
+        const target = await User.findById(userId)
+            .select('fcmTokens fcmToken notificationPreferences')
+            .lean();
+        if (!target) return;
+        if (target.notificationPreferences?.push?.orders === false) return;
+
+        const tokens = Array.from(new Set([
+            ...(Array.isArray(target.fcmTokens) ? target.fcmTokens : []),
+            ...(target.fcmToken ? [target.fcmToken] : []),
+        ].filter(Boolean)));
+        if (tokens.length === 0) return;
+
+        await admin.messaging().sendEachForMulticast({
+            tokens,
+            notification: { title, body },
+            data: Object.fromEntries(
+                Object.entries({ url: '/#support-tickets', ...data }).map(([k, v]) => [k, String(v)])
+            ),
+        });
+    } catch (err) {
+        console.warn('[Support Push Notification Warning]', err.message);
+    }
 };
 
 // GET /api/admin/support/overview -> Real MongoDB KPIs & analytics
@@ -370,6 +399,12 @@ router.patch('/tickets/:ticketId/status', async (req, res) => {
             `${currentStatus} → ${nextStatus}${note ? ` | Note: ${note}` : ''}`
         );
         await ticket.save();
+        notifyCustomer(
+            ticket.userId,
+            `Ticket ${ticket.ticketId} Updated`,
+            `Your support ticket status is now ${nextStatus}.`,
+            { ticketId: ticket.ticketId, url: '/#support-tickets' }
+        );
 
         return res.json({ success: true, message: `Ticket status updated to ${nextStatus}.`, ticket });
     } catch (err) {
@@ -423,6 +458,12 @@ router.post('/tickets/:ticketId/reply', async (req, res) => {
             cleanMsg.slice(0, 120)
         );
         await ticket.save();
+        notifyCustomer(
+            ticket.userId,
+            `New Support Reply • ${ticket.ticketId}`,
+            cleanMsg.slice(0, 120),
+            { ticketId: ticket.ticketId, url: '/#support-tickets' }
+        );
 
         return res.json({ success: true, message: 'Response sent to customer.', ticket });
     } catch (err) {
@@ -563,6 +604,14 @@ router.patch('/refunds/:refundId/status', async (req, res) => {
             `${currentStatus} → ${nextStatus}${transactionReference ? ` | Ref: ${transactionReference}` : ''}${nextStatus === 'Rejected' ? ` | Reason: ${rejectionReason}` : ''}`
         );
         await refund.save();
+        notifyCustomer(
+            refund.userId,
+            `Refund ${refund.refundId} • ${nextStatus}`,
+            nextStatus === 'Rejected'
+                ? `Your refund request was rejected: ${rejectionReason.slice(0, 100)}`
+                : `Your refund request (₹${refund.requestedAmount}) is now ${nextStatus}.`,
+            { refundId: refund.refundId, url: '/#refund-support' }
+        );
 
         return res.json({
             success: true,

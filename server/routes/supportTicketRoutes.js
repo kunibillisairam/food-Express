@@ -211,6 +211,7 @@ router.post('/', async (req, res) => {
 router.get('/my-tickets', async (req, res) => {
     try {
         const tickets = await SupportTicket.find({ userId: req.authUser.id })
+            .select('-internalNotes -auditLog')
             .sort({ updatedAt: -1, createdAt: -1 })
             .lean();
         return res.json({
@@ -227,9 +228,9 @@ router.get('/my-tickets', async (req, res) => {
 router.get('/:ticketId', async (req, res) => {
     try {
         const key = String(req.params.ticketId || '').trim();
-        let ticket = await SupportTicket.findOne({ ticketId: key }).lean();
+        let ticket = await SupportTicket.findOne({ ticketId: key }).select('-internalNotes -auditLog').lean();
         if (!ticket && mongoose.Types.ObjectId.isValid(key)) {
-            ticket = await SupportTicket.findById(key).lean();
+            ticket = await SupportTicket.findById(key).select('-internalNotes -auditLog').lean();
         }
         if (!ticket) {
             return res.status(404).json({ success: false, message: 'Support ticket not found.' });
@@ -364,9 +365,9 @@ router.patch('/:ticketId/reopen', async (req, res) => {
 router.get('/:ticketId/feedback', async (req, res) => {
     try {
         const key = String(req.params.ticketId || '').trim();
-        let ticket = await SupportTicket.findOne({ ticketId: key }).lean();
+        let ticket = await SupportTicket.findOne({ ticketId: key }).select('-internalNotes -auditLog').lean();
         if (!ticket && mongoose.Types.ObjectId.isValid(key)) {
-            ticket = await SupportTicket.findById(key).lean();
+            ticket = await SupportTicket.findById(key).select('-internalNotes -auditLog').lean();
         }
         if (!ticket) {
             return res.status(404).json({ success: false, message: 'Support ticket not found.' });

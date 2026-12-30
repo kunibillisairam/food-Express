@@ -145,8 +145,11 @@ const AdminSupportDashboard = () => {
             });
             setTickets(list);
         } catch (err) {
+            const msg = err.response?.data?.message || 'Failed to load tickets.';
             if (err.response?.status === 401 || err.response?.status === 403) {
-                setAuthError(err.response?.data?.message || 'Access denied.');
+                setAuthError(msg);
+            } else {
+                toast.error(msg);
             }
         }
     }, [ticketSearch, ticketCategory, ticketStatus]);
@@ -159,8 +162,11 @@ const AdminSupportDashboard = () => {
             });
             setRefunds(list);
         } catch (err) {
+            const msg = err.response?.data?.message || 'Failed to load refund requests.';
             if (err.response?.status === 401 || err.response?.status === 403) {
-                setAuthError(err.response?.data?.message || 'Access denied.');
+                setAuthError(msg);
+            } else {
+                toast.error(msg);
             }
         }
     }, [refundSearch, refundStatus]);
@@ -170,8 +176,11 @@ const AdminSupportDashboard = () => {
             const data = await fetchAdminFeedbackAnalytics();
             setFeedbackAnalytics(data);
         } catch (err) {
+            const msg = err.response?.data?.message || 'Failed to load feedback analytics.';
             if (err.response?.status === 401 || err.response?.status === 403) {
-                setAuthError(err.response?.data?.message || 'Access denied.');
+                setAuthError(msg);
+            } else {
+                toast.error(msg);
             }
         }
     }, []);

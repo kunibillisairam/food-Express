@@ -137,6 +137,20 @@ const SupportTickets = ({ setView, initialTicketId = null }) => {
         loadAllTickets();
     }, [user?._id, user?.username, user?.authToken]);
 
+    // Ensure existing feedback is always loaded when opening any resolved/closed ticket (including deep links)
+    useEffect(() => {
+        if (!selectedTicket?.ticketId || !['Resolved', 'Closed'].includes(selectedTicket.status)) {
+            return;
+        }
+        let cancelled = false;
+        fetchTicketFeedback(selectedTicket.ticketId)
+            .then((fb) => {
+                if (!cancelled) setFeedbackData(fb);
+            })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [selectedTicket?.ticketId, selectedTicket?.status]);
+
     const openTicketDetail = async (tkt) => {
         setSelectedTicket(tkt);
         setReplyText('');

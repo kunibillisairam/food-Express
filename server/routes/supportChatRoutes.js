@@ -48,9 +48,12 @@ const validateAttachment = (raw) => {
     };
 };
 
+const isStaffRole = (authUser) =>
+    Boolean(authUser && ['admin', 'support'].includes(String(authUser.role || '').toLowerCase()));
+
 const canAccessConversation = (conv, authUser) => {
     if (!conv || !authUser) return false;
-    return String(conv.userId) === String(authUser.id) || authUser.role === 'admin';
+    return String(conv.userId) === String(authUser.id) || isStaffRole(authUser);
 };
 
 // Factory accepts live Socket.IO namespace + real onlineAgents Set
@@ -68,10 +71,10 @@ module.exports = function createSupportChatRouter({ supportIo, onlineAgents }) {
         });
     });
 
-    // GET /api/support/chat/my-conversations -> Customer's own conversations (admins see all)
+    // GET /api/support/chat/my-conversations -> Customer's own conversations (admin/support see all)
     router.get('/my-conversations', async (req, res) => {
         try {
-            const filter = req.authUser.role === 'admin'
+            const filter = isStaffRole(req.authUser)
                 ? {}
                 : { userId: req.authUser.id };
             const conversations = await SupportChat.find(filter)
@@ -93,7 +96,7 @@ module.exports = function createSupportChatRouter({ supportIo, onlineAgents }) {
 
             const initialMessages = cleanText
                 ? [{
-                    senderRole: req.authUser.role === 'admin' ? 'agent' : 'customer',
+                    senderRole: isStaffRole(req.authUser) ? 'agent' : 'customer',
                     senderName: req.authUser.username,
                     senderId: String(req.authUser.id),
                     text: cleanText,
@@ -174,7 +177,7 @@ module.exports = function createSupportChatRouter({ supportIo, onlineAgents }) {
                 return res.status(400).json({ success: false, message: 'This conversation has ended. Start a new chat.' });
             }
 
-            const senderRole = req.authUser.role === 'admin' ? 'agent' : 'customer';
+            const senderRole = isStaffRole(req.authUser) ? 'agent' : 'customer';
             const msg = {
                 senderRole,
                 senderName: req.authUser.username,
@@ -215,7 +218,7 @@ module.exports = function createSupportChatRouter({ supportIo, onlineAgents }) {
                 return res.status(403).json({ success: false, message: 'Access denied.' });
             }
 
-            const readerRole = req.authUser.role === 'admin' ? 'agent' : 'customer';
+            const readerRole = isStaffRole(req.authUser) ? 'agent' : 'customer';
             let changed = false;
             conv.messages.forEach(m => {
                 if (m.senderRole !== readerRole && m.status !== 'read') {
