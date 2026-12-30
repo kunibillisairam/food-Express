@@ -23,7 +23,6 @@ import MyOrders from './pages/MyOrders';
 import Profile from './pages/Profile';
 import Company from './pages/Company';
 const AdminOrders = React.lazy(() => import('./pages/AdminOrders'));
-const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard'));
 const DeliveryTracker = React.lazy(() => import('./pages/DeliveryTracker'));
 const Fabricator = React.lazy(() => import('./pages/Fabricator'));
 const DeliveryDashboard = React.lazy(() => import('./pages/DeliveryDashboard'));
