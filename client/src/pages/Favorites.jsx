@@ -42,13 +42,24 @@ const Favorites = ({ setView }) => {
         );
     }
 
-    const favoriteIds = Array.isArray(user.favorites) ? user.favorites.map(Number) : [];
-    const favoriteItems = menuItems.filter(item => favoriteIds.includes(Number(item.id)));
+    const favoriteIds = new Set(
+        (Array.isArray(user.favorites) ? user.favorites : [])
+            .map(fav => String(fav ?? '').trim())
+            .filter(Boolean)
+    );
+    const favoriteItems = menuItems.filter(item => {
+        const mongoId = item._id !== undefined && item._id !== null ? String(item._id) : '';
+        const legacyId = item.id !== undefined && item.id !== null ? String(item.id) : '';
+        return (mongoId && favoriteIds.has(mongoId)) || (legacyId && favoriteIds.has(legacyId));
+    });
 
     const handleRemove = async (item) => {
-        const res = await toggleFavorite(item.id);
+        const key = String(item._id ?? item.id ?? '').trim();
+        const res = await toggleFavorite(key);
         if (res.success) {
             toast(`${item.name} removed from Favorites`, { icon: '💔' });
+        } else {
+            toast.error(res.message || 'Could not remove from favorites');
         }
     };
 

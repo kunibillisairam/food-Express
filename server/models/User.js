@@ -83,8 +83,8 @@ const userSchema = new mongoose.Schema({
     // Personal Info
     dob: { type: Date, default: null },
 
-    // Favorites
-    favorites: { type: [Number], default: [] },
+    // Favorites (stores Menu _id ObjectId strings or legacy numeric ids as strings)
+    favorites: { type: [String], default: [] },
 
     // Notification Preferences (Push, In-App, SMS, Email, WhatsApp)
     notificationPreferences: { type: notificationPreferencesSchema, default: () => ({}) }

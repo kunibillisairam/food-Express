@@ -26,7 +26,8 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
     const { user, toggleFavorite } = useContext(AuthContext);
     const [isHovered, setIsHovered] = useState(false);
 
-    const isFavorite = user?.favorites?.includes(item.id);
+    const favKey = String(item._id ?? item.id ?? '').trim();
+    const isFavorite = Boolean(favKey) && Array.isArray(user?.favorites) && user.favorites.map(String).includes(favKey);
     const isVeg = /veg|paneer|mushroom|cake|ice cream|spring roll|noodles|rice|pizza/i.test(`${item.name} ${item.category}`) &&
         !/\b(chicken|mutton|egg|kavaabu)\b/i.test(`${item.name} ${item.category}`);
     const stableKey = item.id ?? item._id ?? item.name;
@@ -49,7 +50,7 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
             return;
         }
 
-        const result = await toggleFavorite(item.id);
+        const result = await toggleFavorite(favKey);
         if (result.success) {
             toast(result.isFavorite ? "Added to Favorites" : "Removed from Favorites", {
                 icon: result.isFavorite ? '❤️' : '💔',
@@ -59,6 +60,8 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
                     color: '#fff',
                 },
             });
+        } else {
+            toast.error(result.message || "Could not update favorites");
         }
     };
 

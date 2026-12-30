@@ -286,20 +286,23 @@ export const AuthProvider = ({ children }) => {
         if (!user) {
             return { success: false, message: "Please login to add favorites" };
         }
+        const idStr = String(foodId ?? '').trim();
+        if (!idStr || idStr === 'undefined' || idStr === 'null' || idStr === 'NaN') {
+            return { success: false, message: "Invalid item" };
+        }
         try {
             const res = await axios.post(`${API_BASE_URL}/api/users/favorites/toggle`, {
                 username: user.username,
-                foodId
+                foodId: idStr
             });
-            // Update local state
-            const newFavorites = res.data;
+            const newFavorites = Array.isArray(res.data) ? res.data.map(String) : [];
             const updatedUser = { ...user, favorites: newFavorites };
             setUser(updatedUser);
             localStorage.setItem('user', JSON.stringify(updatedUser));
-            return { success: true, isFavorite: newFavorites.includes(Number(foodId)) };
+            return { success: true, isFavorite: newFavorites.includes(idStr) };
         } catch (err) {
             console.error("Failed to toggle favorite", err);
-            return { success: false, message: "Failed to update favorites" };
+            return { success: false, message: err.response?.data?.message || "Failed to update favorites" };
         }
     };
 

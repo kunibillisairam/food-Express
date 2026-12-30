@@ -144,7 +144,8 @@ const FoodDetails = ({ item, setView }) => {
         ? (reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length).toFixed(1)
         : (Number(item.averageRating || 0) > 0 ? Number(item.averageRating).toFixed(1) : null);
     const isAvailable = item.isAvailable !== false && item.available !== false;
-    const isFavorite = Array.isArray(user?.favorites) && user.favorites.map(Number).includes(Number(item.id));
+    const favKey = String(item._id ?? item.id ?? '').trim();
+    const isFavorite = Boolean(favKey) && Array.isArray(user?.favorites) && user.favorites.map(String).includes(favKey);
 
     const topReviews = [...reviews]
         .sort((a, b) => {
@@ -162,11 +163,13 @@ const FoodDetails = ({ item, setView }) => {
             setView('login');
             return;
         }
-        const res = await toggleFavorite(item.id);
+        const res = await toggleFavorite(favKey);
         if (res?.success) {
             toast(res.isFavorite ? 'Added to Favorites' : 'Removed from Favorites', {
                 icon: res.isFavorite ? '❤️' : '💔',
             });
+        } else {
+            toast.error(res?.message || 'Could not update favorites');
         }
     };
 

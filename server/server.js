@@ -751,21 +751,29 @@ app.get('/api/users/:username/favorites', async (req, res) => {
     }
 });
 
-// POST /api/users/favorites/toggle -> Toggle favorite status
+// POST /api/users/favorites/toggle -> Toggle favorite status (supports Menu _id strings & numeric ids)
 app.post('/api/users/favorites/toggle', async (req, res) => {
     try {
         const { username, foodId } = req.body;
-        const user = await User.findOne({ username });
-
-        if (!user) return res.status(404).json({ message: 'User not found' });
-
-        const id = Number(foodId);
-        if (user.favorites.includes(id)) {
-            user.favorites = user.favorites.filter(fav => fav !== id);
-        } else {
-            user.favorites.push(id);
+        const idStr = String(foodId ?? '').trim();
+        if (!username || !idStr || idStr === 'undefined' || idStr === 'null' || idStr === 'NaN') {
+            return res.status(400).json({ message: 'Valid username and foodId are required' });
         }
 
+        const user = await User.findOne({ username });
+        if (!user) return res.status(404).json({ message: 'User not found' });
+
+        const normalized = (Array.isArray(user.favorites) ? user.favorites : [])
+            .map(fav => String(fav ?? '').trim())
+            .filter(fav => fav && fav !== 'NaN' && fav !== 'undefined' && fav !== 'null');
+
+        if (normalized.includes(idStr)) {
+            user.favorites = normalized.filter(fav => fav !== idStr);
+        } else {
+            user.favorites = [...normalized, idStr];
+        }
+
+        user.markModified('favorites');
         await user.save();
         res.json(user.favorites);
     } catch (err) {
