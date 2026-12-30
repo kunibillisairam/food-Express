@@ -14,6 +14,7 @@ import './CustomerPages.css';
 import './Support.css';
 import './SupportTickets.css';
 import './RefundSupport.css';
+import { LoadingBlock } from '../components/LoadingSpinner';
 
 const STATUS_TABS = ['All', 'Requested', 'Under Review', 'Approved', 'Rejected', 'Processing', 'Completed'];
 
@@ -275,7 +276,7 @@ const RefundSupport = ({ setView }) => {
             </div>
 
             {loading ? (
-                <div className="fe-sup-empty">Loading refund requests...</div>
+                <LoadingBlock label="Loading refund requests..." />
             ) : filteredRefunds.length === 0 ? (
                 <div className="fe-sup-empty" style={{ padding: '32px 16px' }}>
                     <FiDollarSign size={24} color="#F47721" />

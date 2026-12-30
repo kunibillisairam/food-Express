@@ -2787,45 +2787,11 @@ app.get('/api/analytics/dashboard', async (req, res) => {
             ? { createdAt: { $gte: rangeStart, $lte: rangeEnd } }
             : {};
 
-        // Daily Metrics
-        const dailyOrders = await Order.countDocuments({ createdAt: { $gte: today } });
-        const dailyRevenueAgg = await Order.aggregate([
-            { $match: { createdAt: { $gte: today }, status: { $ne: 'Cancelled' } } },
-            { $group: { _id: null, total: { $sum: '$totalAmount' } } }
-        ]);
-        const dailyRevenue = dailyRevenueAgg.length > 0 ? dailyRevenueAgg[0].total : 0;
+        const trendStart = rangeActive ? new Date(rangeStart) : new Date(today);
+        if (!rangeActive) trendStart.setDate(trendStart.getDate() - 6);
+        const trendEnd = rangeActive ? new Date(rangeEnd) : new Date(today);
+        trendEnd.setHours(23, 59, 59, 999);
 
-        // Monthly Metrics
-        const monthlyOrders = await Order.countDocuments({ createdAt: { $gte: startOfMonth } });
-        const monthlyRevenueAgg = await Order.aggregate([
-            { $match: { createdAt: { $gte: startOfMonth }, status: { $ne: 'Cancelled' } } },
-            { $group: { _id: null, total: { $sum: '$totalAmount' } } }
-        ]);
-        const monthlyRevenue = monthlyRevenueAgg.length > 0 ? monthlyRevenueAgg[0].total : 0;
-
-        // Scoped Totals & Status Counts (custom range if provided, else all-time)
-        const totalOrders = await Order.countDocuments(orderMatch);
-        const pendingOrders = await Order.countDocuments({ ...orderMatch, status: 'Pending' });
-        const deliveredOrders = await Order.countDocuments({ ...orderMatch, status: 'Delivered' });
-        const cancelledOrders = await Order.countDocuments({ ...orderMatch, status: 'Cancelled' });
-        const totalRevenueAgg = await Order.aggregate([
-            { $match: { ...orderMatch, status: { $ne: 'Cancelled' } } },
-            { $group: { _id: null, total: { $sum: '$totalAmount' } } }
-        ]);
-        const totalRevenue = totalRevenueAgg.length > 0 ? totalRevenueAgg[0].total : 0;
-
-        // User Metrics
-        const totalUsers = await User.countDocuments();
-        const newUsersThisMonth = await User.countDocuments(
-            rangeActive ? { createdAt: { $gte: rangeStart, $lte: rangeEnd } } : { createdAt: { $gte: startOfMonth } }
-        );
-        const monthlyUniqueOrderUsers = await Order.distinct(
-            'userName',
-            rangeActive ? { createdAt: { $gte: rangeStart, $lte: rangeEnd } } : { createdAt: { $gte: startOfMonth } }
-        );
-        const monthlyUniqueUsers = monthlyUniqueOrderUsers.length;
-
-        // Popular Items (scoped to custom date range if active)
         const popularItemsPipeline = [];
         if (rangeActive) popularItemsPipeline.push({ $match: orderMatch });
         popularItemsPipeline.push(
@@ -2834,46 +2800,89 @@ app.get('/api/analytics/dashboard', async (req, res) => {
             { $sort: { count: -1 } },
             { $limit: 5 }
         );
-        const popularItemsRaw = await Order.aggregate(popularItemsPipeline);
-        const popularItems = popularItemsRaw.map(item => ({
-            _id: item._id,
-            name: item._id,
-            count: item.count
-        }));
 
-        // Order Status Breakdown for Pie Chart
         const statusPipeline = [];
         if (rangeActive) statusPipeline.push({ $match: orderMatch });
         statusPipeline.push(
             { $group: { _id: '$status', value: { $sum: 1 } } },
             { $sort: { value: -1 } }
         );
-        const statusAgg = await Order.aggregate(statusPipeline);
+
+        // Execute all MongoDB aggregations concurrently for fast response times
+        const [
+            dailyOrders,
+            dailyRevenueAgg,
+            monthlyOrders,
+            monthlyRevenueAgg,
+            totalOrders,
+            pendingOrders,
+            deliveredOrders,
+            cancelledOrders,
+            totalRevenueAgg,
+            totalUsers,
+            newUsersThisMonth,
+            monthlyUniqueOrderUsers,
+            popularItemsRaw,
+            statusAgg,
+            dailyTrendAgg,
+        ] = await Promise.all([
+            Order.countDocuments({ createdAt: { $gte: today } }),
+            Order.aggregate([
+                { $match: { createdAt: { $gte: today }, status: { $ne: 'Cancelled' } } },
+                { $group: { _id: null, total: { $sum: '$totalAmount' } } }
+            ]),
+            Order.countDocuments({ createdAt: { $gte: startOfMonth } }),
+            Order.aggregate([
+                { $match: { createdAt: { $gte: startOfMonth }, status: { $ne: 'Cancelled' } } },
+                { $group: { _id: null, total: { $sum: '$totalAmount' } } }
+            ]),
+            Order.countDocuments(orderMatch),
+            Order.countDocuments({ ...orderMatch, status: 'Pending' }),
+            Order.countDocuments({ ...orderMatch, status: 'Delivered' }),
+            Order.countDocuments({ ...orderMatch, status: 'Cancelled' }),
+            Order.aggregate([
+                { $match: { ...orderMatch, status: { $ne: 'Cancelled' } } },
+                { $group: { _id: null, total: { $sum: '$totalAmount' } } }
+            ]),
+            User.countDocuments(),
+            User.countDocuments(
+                rangeActive ? { createdAt: { $gte: rangeStart, $lte: rangeEnd } } : { createdAt: { $gte: startOfMonth } }
+            ),
+            Order.distinct(
+                'userName',
+                rangeActive ? { createdAt: { $gte: rangeStart, $lte: rangeEnd } } : { createdAt: { $gte: startOfMonth } }
+            ),
+            Order.aggregate(popularItemsPipeline),
+            Order.aggregate(statusPipeline),
+            Order.aggregate([
+                { $match: { createdAt: { $gte: trendStart, $lte: trendEnd } } },
+                {
+                    $group: {
+                        _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+                        orders: { $sum: 1 },
+                        revenue: {
+                            $sum: {
+                                $cond: [{ $ne: ['$status', 'Cancelled'] }, '$totalAmount', 0]
+                            }
+                        }
+                    }
+                }
+            ]),
+        ]);
+
+        const dailyRevenue = dailyRevenueAgg.length > 0 ? dailyRevenueAgg[0].total : 0;
+        const monthlyRevenue = monthlyRevenueAgg.length > 0 ? monthlyRevenueAgg[0].total : 0;
+        const totalRevenue = totalRevenueAgg.length > 0 ? totalRevenueAgg[0].total : 0;
+        const monthlyUniqueUsers = monthlyUniqueOrderUsers.length;
+        const popularItems = popularItemsRaw.map(item => ({
+            _id: item._id,
+            name: item._id,
+            count: item.count
+        }));
         const orderStatusBreakdown = statusAgg.map(s => ({
             name: s._id || 'Unknown',
             value: s.value
         }));
-
-        // Revenue & Orders Trend (custom range up to 60 days, or default last 7 days)
-        const trendStart = rangeActive ? new Date(rangeStart) : new Date(today);
-        if (!rangeActive) trendStart.setDate(trendStart.getDate() - 6);
-        const trendEnd = rangeActive ? new Date(rangeEnd) : new Date(today);
-        trendEnd.setHours(23, 59, 59, 999);
-
-        const dailyTrendAgg = await Order.aggregate([
-            { $match: { createdAt: { $gte: trendStart, $lte: trendEnd } } },
-            {
-                $group: {
-                    _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-                    orders: { $sum: 1 },
-                    revenue: {
-                        $sum: {
-                            $cond: [{ $ne: ['$status', 'Cancelled'] }, '$totalAmount', 0]
-                        }
-                    }
-                }
-            }
-        ]);
         const trendMap = new Map(dailyTrendAgg.map(d => [d._id, d]));
         const revenueTrend = [];
         const dayMs = 24 * 60 * 60 * 1000;

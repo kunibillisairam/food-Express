@@ -18,6 +18,7 @@ import {
     updateAdminRefundStatus,
 } from '../services/adminSupportApi';
 import './AdminSupportDashboard.css';
+import { LoadingOverlay, Spinner } from '../components/LoadingSpinner';
 
 const REFUND_TABS = ['All', 'Requested', 'Under Review', 'Approved', 'Processing', 'Completed', 'Rejected', 'Compensations'];
 
@@ -387,7 +388,9 @@ const AdminRefunds = () => {
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
                 />
-                <button className="asd-btn asd-btn-primary asd-btn-sm" onClick={() => loadAll()}>Apply Date</button>
+                <button className="asd-btn asd-btn-primary asd-btn-sm" onClick={() => loadAll()} disabled={loading}>
+                    {loading ? <Spinner size="sm" light /> : null} {loading ? 'Loading...' : 'Apply Date'}
+                </button>
                 <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => applyDatePreset(1)}>Today</button>
                 <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => applyDatePreset(7)}>7 Days</button>
                 <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => applyDatePreset(30)}>30 Days</button>
@@ -429,6 +432,7 @@ const AdminRefunds = () => {
             </div>
 
             {/* Refunds OR Compensations Table */}
+            <LoadingOverlay active={loading} label="Loading refund records...">
             {activeStatus === 'Compensations' ? (
                 <div className="asd-table-wrap">
                     {compensations.length === 0 ? (
@@ -556,6 +560,7 @@ const AdminRefunds = () => {
                     )}
                 </div>
             )}
+            </LoadingOverlay>
 
             {/* Instant Wallet Refund Modal */}
             {walletModal && (

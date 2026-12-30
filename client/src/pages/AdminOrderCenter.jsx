@@ -20,6 +20,7 @@ import {
     exportAdminOrdersCsv,
 } from '../services/adminOrderApi';
 import './AdminOrderCenter.css';
+import { LoadingBlock, Spinner } from '../components/LoadingSpinner';
 
 const STATUS_TABS = ['All', 'Pending', 'Preparing', 'Ready', 'Out for Delivery', 'Delivered', 'Cancelled'];
 const ALL_STATUSES = ['Pending', 'Preparing', 'Ready', 'Out for Delivery', 'Delivered', 'Cancelled'];
@@ -496,7 +497,7 @@ const AdminOrderCenter = ({ onOpenSupport }) => {
                     {/* Advanced Orders Table */}
                     <div className="aoc-table-card">
                         {loading ? (
-                            <div className="aoc-empty">Loading orders...</div>
+                            <LoadingBlock label="Loading orders..." />
                         ) : orders.length === 0 ? (
                             <div className="aoc-empty">No orders match the current search or filters.</div>
                         ) : (

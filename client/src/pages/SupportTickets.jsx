@@ -18,6 +18,7 @@ import {
 import './CustomerPages.css';
 import './Support.css';
 import './SupportTickets.css';
+import { LoadingBlock, Spinner } from '../components/LoadingSpinner';
 
 const STATUS_TABS = ['All', 'Open', 'In Progress', 'Resolved', 'Closed'];
 const MAX_ATTACHMENTS = 3;
@@ -414,7 +415,9 @@ const SupportTickets = ({ setView, initialTicketId = null }) => {
                 </div>
 
                 {loadingDetail && (
-                    <div style={{ fontSize: '12px', color: '#888888' }}>Refreshing latest ticket updates...</div>
+                    <div style={{ fontSize: '12px', color: '#888888', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <Spinner size="sm" /> Refreshing latest ticket updates...
+                    </div>
                 )}
 
                 <div className="fe-tkt-detail-grid">
@@ -712,7 +715,7 @@ const SupportTickets = ({ setView, initialTicketId = null }) => {
             </div>
 
             {loading ? (
-                <div className="fe-sup-empty">Loading your support tickets...</div>
+                <LoadingBlock label="Loading your support tickets..." />
             ) : filteredTickets.length === 0 ? (
                 <div className="fe-sup-empty" style={{ padding: '36px 16px' }}>
                     <FiCheckCircle size={26} color="#F47721" />

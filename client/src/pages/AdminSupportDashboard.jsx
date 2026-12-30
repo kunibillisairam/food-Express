@@ -28,6 +28,7 @@ import {
     executeTicketWalletAction,
 } from '../services/adminSupportApi';
 import './AdminSupportDashboard.css';
+import { LoadingOverlay, LoadingBlock } from '../components/LoadingSpinner';
 
 const ISSUE_CATEGORIES = [
     'All',
@@ -520,6 +521,7 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
             </div>
 
             {/* 6 Real Overview KPIs */}
+            <LoadingOverlay active={loading} label="Refreshing support data...">
             <div className="asd-kpi-grid">
                 <div className="asd-kpi-card">
                     <div className="asd-kpi-top">
@@ -575,6 +577,7 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
                     <div className="asd-kpi-meta">From real timestamps</div>
                 </div>
             </div>
+            </LoadingOverlay>
 
             {/* Sub-Navigation Tabs */}
             <div className="asd-tabs">
@@ -1182,7 +1185,7 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
                         </div>
 
                         {detailLoading ? (
-                            <div className="asd-empty">Loading ticket details...</div>
+                            <LoadingBlock label="Loading ticket details..." />
                         ) : (
                             <div className="asd-modal-body">
                                 <div className="asd-detail-grid">

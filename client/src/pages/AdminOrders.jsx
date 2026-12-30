@@ -8,6 +8,7 @@ import CouponManager from './CouponManager';
 import AdminSupportDashboard from './AdminSupportDashboard';
 import AdminRefunds from './AdminRefunds';
 import AdminOrderCenter from './AdminOrderCenter';
+import { Spinner, LoadingOverlay } from '../components/LoadingSpinner';
 import toast from 'react-hot-toast';
 import { AuthContext } from '../context/AuthContext';
 import { useRealtimeUpdates } from '../hooks/useRealtimeUpdates';
@@ -389,9 +390,11 @@ const AdminOrders = ({ setView }) => {
                                     />
                                     <button
                                         onClick={() => fetchAnalytics()}
-                                        style={{ background: '#F47721', color: '#fff', border: 'none', borderRadius: 6, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                                        disabled={loading}
+                                        style={{ background: '#F47721', color: '#fff', border: 'none', borderRadius: 6, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: loading ? 'wait' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
                                     >
-                                        Apply
+                                        {loading && <Spinner size="sm" light />}
+                                        {loading ? 'Loading...' : 'Apply'}
                                     </button>
                                     <button onClick={() => applyDashDatePreset(1)} style={{ background: '#FFF2E5', color: '#E96612', border: '1px solid #F2D8C0', borderRadius: 6, padding: '5px 9px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>Today</button>
                                     <button onClick={() => applyDashDatePreset(7)} style={{ background: '#FFF2E5', color: '#E96612', border: '1px solid #F2D8C0', borderRadius: 6, padding: '5px 9px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>7D</button>
@@ -416,6 +419,7 @@ const AdminOrders = ({ setView }) => {
                                 </div>
                             )}
 
+                            <LoadingOverlay active={loading} label="Updating dashboard data...">
                             {/* Stats Row 1 */}
                             <div className="stats-row">
                                 <div className="modern-stat-card">
@@ -550,6 +554,7 @@ const AdminOrders = ({ setView }) => {
                                 </div>
                             </div>
 
+                            </LoadingOverlay>
                         </div>
                     )}
 
