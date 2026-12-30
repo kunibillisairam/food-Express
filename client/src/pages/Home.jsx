@@ -477,15 +477,18 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         const hasCat = derivedCategories.some(c => c.toLowerCase() === restaurant.category.toLowerCase());
         setCategory(hasCat ? derivedCategories.find(c => c.toLowerCase() === restaurant.category.toLowerCase()) : 'All');
         setSearchTerm('');
-        // Wait for React to commit the filtered layout before scrolling so #recommended-section lands in view
+        // Wait for React to commit the collapsed category layout, then scroll with sticky header offset
         setTimeout(() => {
-            const target = document.getElementById('recommended-section');
-            if (target) {
-                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-        }, 80);
+            requestAnimationFrame(() => {
+                const target = document.getElementById('recommended-section');
+                if (target) {
+                    const top = target.getBoundingClientRect().top + window.scrollY - 84;
+                    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+                } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            });
+        }, 120);
     };
 
     const renderOfferIcon = (tone) => {

@@ -2475,20 +2475,8 @@ app.post('/api/reviews', async (req, res) => {
 // GET /api/users -> Fetch all users (Admin)
 app.get('/api/users', async (req, res) => {
     try {
-        const users = await User.find();
+        const users = await User.find().select('-password -resetPasswordOTP -resetPasswordExpires');
         res.json(users);
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-// PUT /api/users/:id/block -> Block/Unblock User (Admin)
-app.put('/api/users/:id/block', async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { isBlocked } = req.body;
-        const user = await User.findByIdAndUpdate(id, { isBlocked }, { new: true });
-        res.json(user);
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

@@ -44,3 +44,20 @@ export const reopenSupportTicket = async (ticketId, reason = '', token) => {
     );
     return res.data;
 };
+
+export const fetchTicketFeedback = async (ticketId, token) => {
+    const res = await axios.get(
+        `${API_BASE_URL}/api/support/tickets/${encodeURIComponent(ticketId)}/feedback`,
+        { headers: getAuthHeaders(token) }
+    );
+    return res.data?.feedback || null;
+};
+
+export const submitTicketFeedback = async (ticketId, payload, token) => {
+    const res = await axios.post(
+        `${API_BASE_URL}/api/support/tickets/${encodeURIComponent(ticketId)}/feedback`,
+        payload,
+        { headers: getAuthHeaders(token) }
+    );
+    return res.data;
+};

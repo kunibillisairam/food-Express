@@ -111,6 +111,17 @@ userSchema.pre('save', async function () {
     }
 });
 
+// Never leak password hashes or password-reset OTPs in JSON / object responses
+const sanitizeUserDoc = (_doc, ret) => {
+    delete ret.password;
+    delete ret.resetPasswordOTP;
+    delete ret.resetPasswordExpires;
+    return ret;
+};
+
+userSchema.set('toJSON', { transform: sanitizeUserDoc });
+userSchema.set('toObject', { transform: sanitizeUserDoc });
+
 // Method to check password
 userSchema.methods.comparePassword = async function (candidatePassword) {
     return await bcrypt.compare(candidatePassword, this.password);

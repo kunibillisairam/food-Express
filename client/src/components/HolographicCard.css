@@ -224,5 +224,15 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        top: 6px !important;
+        right: 6px !important;
+    }
+
+    .holo-card .offer-badge {
+        max-width: calc(100% - 58px);
+        font-size: 9.5px;
+        padding: 3px 6px;
+        top: 8px;
+        left: 6px;
     }
 }

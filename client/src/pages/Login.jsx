@@ -246,6 +246,7 @@ const Login = ({ setView }) => {
                             <button
                                 type="button"
                                 className="password-toggle"
+                                aria-label={showPassword ? "Hide password" : "Show password"}
                                 onClick={() => setShowPassword(!showPassword)}
                             >
                                 {showPassword ? <FaEyeSlash /> : <FaEye />}
@@ -303,6 +304,7 @@ const Login = ({ setView }) => {
                             <button
                                 type="button"
                                 className="password-toggle"
+                                aria-label={showPassword ? "Hide password" : "Show password"}
                                 onClick={() => setShowPassword(!showPassword)}
                             >
                                 {showPassword ? <FaEyeSlash /> : <FaEye />}

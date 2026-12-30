@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const SupportTicket = require('../models/SupportTicket');
+const SupportFeedback = require('../models/SupportFeedback');
 const Order = require('../models/Order');
 const { requireAuth } = require('../utils/authToken');
 
@@ -356,6 +357,104 @@ router.patch('/:ticketId/reopen', async (req, res) => {
         });
     } catch (err) {
         return res.status(500).json({ success: false, message: 'Failed to reopen ticket.', error: err.message });
+    }
+});
+
+// GET /api/support/tickets/:ticketId/feedback -> Fetch customer's submitted feedback for a ticket
+router.get('/:ticketId/feedback', async (req, res) => {
+    try {
+        const key = String(req.params.ticketId || '').trim();
+        let ticket = await SupportTicket.findOne({ ticketId: key }).lean();
+        if (!ticket && mongoose.Types.ObjectId.isValid(key)) {
+            ticket = await SupportTicket.findById(key).lean();
+        }
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: 'Support ticket not found.' });
+        }
+        if (String(ticket.userId) !== String(req.authUser.id)) {
+            return res.status(403).json({ success: false, message: 'Access denied to this ticket feedback.' });
+        }
+        const feedback = await SupportFeedback.findOne({ ticketId: ticket.ticketId }).lean();
+        return res.json({ success: true, feedback: feedback || null });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: 'Failed to load feedback.', error: err.message });
+    }
+});
+
+// POST /api/support/tickets/:ticketId/feedback -> Rate resolved/closed ticket (duplicate prevented)
+router.post('/:ticketId/feedback', async (req, res) => {
+    try {
+        const key = String(req.params.ticketId || '').trim();
+        let ticket = await SupportTicket.findOne({ ticketId: key });
+        if (!ticket && mongoose.Types.ObjectId.isValid(key)) {
+            ticket = await SupportTicket.findById(key);
+        }
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: 'Support ticket not found.' });
+        }
+        if (String(ticket.userId) !== String(req.authUser.id)) {
+            return res.status(403).json({ success: false, message: 'You can only rate your own support tickets.' });
+        }
+        if (!['Resolved', 'Closed'].includes(ticket.status)) {
+            return res.status(400).json({ success: false, message: 'Feedback can only be submitted after a ticket is resolved.' });
+        }
+
+        const existing = await SupportFeedback.findOne({ ticketId: ticket.ticketId }).lean();
+        if (existing) {
+            return res.status(409).json({
+                success: false,
+                message: 'You have already submitted feedback for this ticket.',
+                feedback: existing,
+            });
+        }
+
+        const parseStar = (v) => {
+            const n = Number(v);
+            return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
+        };
+
+        const overallRating = parseStar(req.body?.overallRating);
+        const responseQualityRating = parseStar(req.body?.responseQualityRating);
+        const resolutionRating = parseStar(req.body?.resolutionRating);
+        const comment = String(req.body?.comment || '').trim().slice(0, 1000);
+
+        if (!overallRating || !responseQualityRating || !resolutionRating) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide 1–5 star ratings for overall support, response quality, and issue resolution.'
+            });
+        }
+
+        const feedback = await SupportFeedback.create({
+            ticketId: ticket.ticketId,
+            userId: req.authUser.id,
+            userName: req.authUser.username,
+            issueCategory: ticket.issueCategory || 'Other Issues',
+            overallRating,
+            responseQualityRating,
+            resolutionRating,
+            comment,
+        });
+
+        ticket.timeline.push({
+            event: 'Customer Feedback Submitted',
+            note: `Rated ${overallRating}/5 stars`,
+            actor: req.authUser.username,
+            timestamp: new Date(),
+        });
+        await ticket.save();
+
+        return res.status(201).json({
+            success: true,
+            message: 'Thank you for rating FoodExpress Support!',
+            feedback,
+        });
+    } catch (err) {
+        if (err.code === 11000) {
+            return res.status(409).json({ success: false, message: 'Feedback has already been submitted for this ticket.' });
+        }
+        console.error('[SupportFeedback Create Error]', err);
+        return res.status(500).json({ success: false, message: 'Failed to submit feedback.', error: err.message });
     }
 });
 

@@ -1,6 +1,9 @@
 const crypto = require('crypto');
 
 const TOKEN_SECRET = process.env.AUTH_TOKEN_SECRET || process.env.JWT_SECRET || 'food-express-secure-address-token-key-v1';
+if (process.env.NODE_ENV === 'production' && !process.env.AUTH_TOKEN_SECRET && !process.env.JWT_SECRET) {
+    console.warn('[SECURITY] AUTH_TOKEN_SECRET / JWT_SECRET is not set in production. Please configure a strong secret env var.');
+}
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 function createAuthToken(user) {

@@ -20,9 +20,8 @@ export const registerForPush = async (username) => {
             return;
         }
 
-        // 🔥 CRITICAL FIX: Store locally to identify THIS device
+        // Store locally to identify THIS device (do not log full token)
         localStorage.setItem("fcmToken", token);
-        console.log("🔥 DEVICE FCM TOKEN:", token);
 
         // Send to backend
         const response = await fetch(`${API_BASE_URL}/api/users/save-fcm-token`, {

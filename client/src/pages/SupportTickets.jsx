@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useMemo, useState, useCallback } from 're
 import { toast } from 'react-hot-toast';
 import {
     FiArrowLeft, FiSearch, FiMessageSquare, FiUpload, FiX,
-    FiSend, FiRefreshCw, FiChevronRight, FiCheckCircle
+    FiSend, FiRefreshCw, FiChevronRight, FiCheckCircle, FiStar
 } from 'react-icons/fi';
 import { AuthContext } from '../context/AuthContext';
 import { readDeviceCache, writeDeviceCache } from '../utils/deviceCache';
@@ -11,6 +11,8 @@ import {
     fetchSupportTicketById,
     replyToSupportTicket,
     reopenSupportTicket,
+    fetchTicketFeedback,
+    submitTicketFeedback,
 } from '../services/supportApi';
 import './CustomerPages.css';
 import './Support.css';
@@ -89,6 +91,14 @@ const SupportTickets = ({ setView, initialTicketId = null }) => {
     const [reopenReason, setReopenReason] = useState('');
     const [reopening, setReopening] = useState(false);
 
+    // Support experience feedback
+    const [feedbackData, setFeedbackData] = useState(null);
+    const [overallRating, setOverallRating] = useState(0);
+    const [responseRating, setResponseRating] = useState(0);
+    const [resolutionRating, setResolutionRating] = useState(0);
+    const [feedbackComment, setFeedbackComment] = useState('');
+    const [submittingFeedback, setSubmittingFeedback] = useState(false);
+
     const loadAllTickets = useCallback(async (retryCount = 0) => {
         if (!user) {
             setTickets([]);
@@ -132,6 +142,11 @@ const SupportTickets = ({ setView, initialTicketId = null }) => {
         setReplyText('');
         setReplyAttachments([]);
         setReopenReason('');
+        setFeedbackData(null);
+        setOverallRating(0);
+        setResponseRating(0);
+        setResolutionRating(0);
+        setFeedbackComment('');
         setLoadingDetail(true);
         try {
             const fresh = await fetchSupportTicketById(tkt.ticketId);
@@ -142,6 +157,14 @@ const SupportTickets = ({ setView, initialTicketId = null }) => {
                     writeDeviceCache('support_tickets', user, next);
                     return next;
                 });
+            }
+            if (['Resolved', 'Closed'].includes((fresh || tkt).status)) {
+                try {
+                    const fb = await fetchTicketFeedback((fresh || tkt).ticketId);
+                    setFeedbackData(fb);
+                } catch {
+                    // Ignore feedback fetch error on initial view
+                }
             }
         } catch {
             // Keep cached ticket snapshot
@@ -241,6 +264,53 @@ const SupportTickets = ({ setView, initialTicketId = null }) => {
             setReopening(false);
         }
     };
+
+    const handleSubmitFeedback = async (e) => {
+        e.preventDefault();
+        if (!selectedTicket) return;
+        if (!overallRating || !responseRating || !resolutionRating) {
+            toast.error('Please select 1–5 stars for all three rating items.');
+            return;
+        }
+
+        setSubmittingFeedback(true);
+        try {
+            const res = await submitTicketFeedback(selectedTicket.ticketId, {
+                overallRating,
+                responseQualityRating: responseRating,
+                resolutionRating,
+                comment: feedbackComment.trim(),
+            });
+            setFeedbackData(res.feedback);
+            toast.success(res.message || 'Thank you for your feedback!');
+        } catch (err) {
+            if (err.response?.status === 409 && err.response?.data?.feedback) {
+                setFeedbackData(err.response.data.feedback);
+            }
+            toast.error(err.response?.data?.message || 'Could not submit feedback.');
+        } finally {
+            setSubmittingFeedback(false);
+        }
+    };
+
+    const renderStarPicker = (value, onChange, label) => (
+        <div className="fe-fb-row">
+            <span className="fe-fb-label">{label}</span>
+            <div className="fe-fb-stars" role="radiogroup" aria-label={label}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                        key={star}
+                        type="button"
+                        aria-label={`${star} star${star > 1 ? 's' : ''}`}
+                        className={`fe-fb-star-btn ${value >= star ? 'active' : ''}`}
+                        onClick={() => onChange(star)}
+                    >
+                        <FiStar fill={value >= star ? '#F47721' : 'none'} />
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
 
     const filteredTickets = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
@@ -457,6 +527,55 @@ const SupportTickets = ({ setView, initialTicketId = null }) => {
                                     </button>
                                 </div>
                             </form>
+                        )}
+
+                        {/* Customer Feedback on Resolved / Closed Tickets */}
+                        {canReopen && (
+                            feedbackData ? (
+                                <div className="fe-fb-thanks">
+                                    <div className="fe-fb-thanks-head">
+                                        <FiCheckCircle size={18} /> Thank you for your feedback!
+                                    </div>
+                                    <div style={{ fontSize: '12.5px' }}>
+                                        Your rating helps us improve FoodExpress Support.
+                                    </div>
+                                    <div className="fe-fb-summary-grid">
+                                        <span><strong>Overall:</strong> {feedbackData.overallRating}/5 ★</span>
+                                        <span><strong>Response:</strong> {feedbackData.responseQualityRating}/5 ★</span>
+                                        <span><strong>Resolution:</strong> {feedbackData.resolutionRating}/5 ★</span>
+                                    </div>
+                                    {feedbackData.comment && (
+                                        <div className="fe-fb-comment-box">“{feedbackData.comment}”</div>
+                                    )}
+                                </div>
+                            ) : (
+                                <form className="fe-fb-card" onSubmit={handleSubmitFeedback}>
+                                    <h3>Rate Your Support Experience</h3>
+                                    <p className="fe-fb-sub">
+                                        This ticket is {selectedTicket.status.toLowerCase()}. Let us know how our team did.
+                                    </p>
+                                    {renderStarPicker(overallRating, setOverallRating, 'Overall Support')}
+                                    {renderStarPicker(responseRating, setResponseRating, 'Response Quality')}
+                                    {renderStarPicker(resolutionRating, setResolutionRating, 'Issue Resolution')}
+                                    <textarea
+                                        rows={2}
+                                        maxLength={1000}
+                                        className="fe-sup-textarea"
+                                        style={{ marginTop: '10px' }}
+                                        placeholder="Optional written feedback (tell us what went well or could be better)..."
+                                        value={feedbackComment}
+                                        onChange={(e) => setFeedbackComment(e.target.value)}
+                                    />
+                                    <button
+                                        type="submit"
+                                        className="fe-sup-help-btn"
+                                        disabled={submittingFeedback}
+                                        style={{ marginTop: '10px' }}
+                                    >
+                                        {submittingFeedback ? 'Submitting...' : 'Submit Feedback'}
+                                    </button>
+                                </form>
+                            )
                         )}
 
                         {/* Reopen Ticket with Reason */}

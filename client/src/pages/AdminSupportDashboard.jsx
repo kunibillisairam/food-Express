@@ -3,7 +3,8 @@ import toast from 'react-hot-toast';
 import {
     FaHeadset, FaSync, FaTicketAlt, FaFolderOpen, FaSpinner,
     FaCheckCircle, FaMoneyBillWave, FaClock, FaSearch, FaTimes,
-    FaPaperPlane, FaLock, FaHistory, FaChartBar, FaUserTie, FaShieldAlt
+    FaPaperPlane, FaLock, FaHistory, FaChartBar, FaUserTie, FaShieldAlt,
+    FaStar, FaThumbsUp, FaThumbsDown
 } from 'react-icons/fa';
 import {
     ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -19,6 +20,7 @@ import {
     addAdminInternalNote,
     fetchAdminRefunds,
     updateAdminRefundStatus,
+    fetchAdminFeedbackAnalytics,
 } from '../services/adminSupportApi';
 import './AdminSupportDashboard.css';
 
@@ -92,6 +94,7 @@ const AdminSupportDashboard = () => {
     const [overview, setOverview] = useState(null);
     const [tickets, setTickets] = useState([]);
     const [refunds, setRefunds] = useState([]);
+    const [feedbackAnalytics, setFeedbackAnalytics] = useState(null);
 
     // Ticket filters
     const [ticketSearch, setTicketSearch] = useState('');
@@ -162,11 +165,22 @@ const AdminSupportDashboard = () => {
         }
     }, [refundSearch, refundStatus]);
 
+    const loadFeedbackAnalytics = useCallback(async () => {
+        try {
+            const data = await fetchAdminFeedbackAnalytics();
+            setFeedbackAnalytics(data);
+        } catch (err) {
+            if (err.response?.status === 401 || err.response?.status === 403) {
+                setAuthError(err.response?.data?.message || 'Access denied.');
+            }
+        }
+    }, []);
+
     const refreshAll = useCallback(async () => {
         setLoading(true);
-        await Promise.all([loadOverview(), loadTickets(), loadRefunds()]);
+        await Promise.all([loadOverview(), loadTickets(), loadRefunds(), loadFeedbackAnalytics()]);
         setLoading(false);
-    }, [loadOverview, loadTickets, loadRefunds]);
+    }, [loadOverview, loadTickets, loadRefunds, loadFeedbackAnalytics]);
 
     useEffect(() => {
         refreshAll();
@@ -417,6 +431,12 @@ const AdminSupportDashboard = () => {
                     onClick={() => { setActiveSubTab('refunds'); loadRefunds(); }}
                 >
                     <FaMoneyBillWave /> Refunds <span className="asd-badge-count">{refunds.length}</span>
+                </button>
+                <button
+                    className={`asd-tab ${activeSubTab === 'feedback' ? 'active' : ''}`}
+                    onClick={() => { setActiveSubTab('feedback'); loadFeedbackAnalytics(); }}
+                >
+                    <FaStar /> Feedback <span className="asd-badge-count">{feedbackAnalytics?.summary?.totalFeedback ?? 0}</span>
                 </button>
                 <button
                     className={`asd-tab ${activeSubTab === 'audit' ? 'active' : ''}`}
@@ -677,6 +697,141 @@ const AdminSupportDashboard = () => {
                     </div>
                 </div>
             )}
+
+            {/* FEEDBACK ANALYTICS */}
+            {activeSubTab === 'feedback' && (() => {
+                const fbSum = feedbackAnalytics?.summary || {
+                    totalFeedback: 0,
+                    avgOverallRating: null,
+                    avgResponseQuality: null,
+                    avgResolutionRating: null,
+                    positiveCount: 0,
+                    neutralCount: 0,
+                    negativeCount: 0,
+                };
+                const dist = feedbackAnalytics?.ratingDistribution || [];
+                const complaints = feedbackAnalytics?.commonComplaints || [];
+                const recent = feedbackAnalytics?.recentFeedback || [];
+                return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        <div className="asd-kpi-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', marginBottom: 0 }}>
+                            <div className="asd-kpi-card">
+                                <div className="asd-kpi-top">
+                                    <span className="asd-kpi-label">Avg Support Rating</span>
+                                    <span className="asd-kpi-icon"><FaStar /></span>
+                                </div>
+                                <div className="asd-kpi-value">
+                                    {fbSum.avgOverallRating !== null ? `${fbSum.avgOverallRating} / 5` : 'N/A'}
+                                </div>
+                                <div className="asd-kpi-meta">
+                                    Resp: {fbSum.avgResponseQuality ?? '—'} · Res: {fbSum.avgResolutionRating ?? '—'}
+                                </div>
+                            </div>
+                            <div className="asd-kpi-card">
+                                <div className="asd-kpi-top">
+                                    <span className="asd-kpi-label">Total Feedback</span>
+                                    <span className="asd-kpi-icon"><FaTicketAlt /></span>
+                                </div>
+                                <div className="asd-kpi-value">{fbSum.totalFeedback}</div>
+                                <div className="asd-kpi-meta">Verified ticket ratings</div>
+                            </div>
+                            <div className="asd-kpi-card">
+                                <div className="asd-kpi-top">
+                                    <span className="asd-kpi-label">Positive (4–5★)</span>
+                                    <span className="asd-kpi-icon green"><FaThumbsUp /></span>
+                                </div>
+                                <div className="asd-kpi-value">{fbSum.positiveCount}</div>
+                                <div className="asd-kpi-meta">{fbSum.neutralCount} neutral (3★)</div>
+                            </div>
+                            <div className="asd-kpi-card">
+                                <div className="asd-kpi-top">
+                                    <span className="asd-kpi-label">Negative (1–2★)</span>
+                                    <span className="asd-kpi-icon red"><FaThumbsDown /></span>
+                                </div>
+                                <div className="asd-kpi-value">{fbSum.negativeCount}</div>
+                                <div className="asd-kpi-meta">Needs follow-up</div>
+                            </div>
+                        </div>
+
+                        <div className="asd-charts-grid">
+                            <div className="asd-panel">
+                                <div className="asd-panel-head">
+                                    <h3 className="asd-panel-title">Rating Distribution</h3>
+                                </div>
+                                <div style={{ width: '100%', height: 240 }}>
+                                    <ResponsiveContainer>
+                                        <BarChart data={dist} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+                                            <CartesianGrid strokeDasharray="3 3" stroke="#EFE8DF" />
+                                            <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#666' }} />
+                                            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#666' }} />
+                                            <Tooltip />
+                                            <Bar dataKey="count" name="Ratings" fill="#F47721" radius={[5, 5, 0, 0]} />
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+
+                            <div className="asd-panel">
+                                <div className="asd-panel-head">
+                                    <h3 className="asd-panel-title">Common Customer Complaints</h3>
+                                </div>
+                                {complaints.length === 0 ? (
+                                    <div className="asd-empty">No complaint data recorded yet.</div>
+                                ) : (
+                                    <div style={{ width: '100%', height: 240 }}>
+                                        <ResponsiveContainer>
+                                            <BarChart data={complaints} margin={{ top: 8, right: 12, left: -12, bottom: 24 }}>
+                                                <CartesianGrid strokeDasharray="3 3" stroke="#EFE8DF" />
+                                                <XAxis dataKey="shortName" tick={{ fontSize: 11, fill: '#666' }} angle={-16} textAnchor="end" interval={0} />
+                                                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#666' }} />
+                                                <Tooltip />
+                                                <Legend wrapperStyle={{ fontSize: '12px' }} />
+                                                <Bar dataKey="totalTickets" name="Total Tickets" fill="#F47721" radius={[4, 4, 0, 0]} />
+                                                <Bar dataKey="negativeFeedback" name="Negative Ratings" fill="#D94B4B" radius={[4, 4, 0, 0]} />
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="asd-table-wrap">
+                            {recent.length === 0 ? (
+                                <div className="asd-empty">No customer support ratings received yet.</div>
+                            ) : (
+                                <table className="asd-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Ticket ID</th>
+                                            <th>Customer</th>
+                                            <th>Category</th>
+                                            <th>Overall</th>
+                                            <th>Response</th>
+                                            <th>Resolution</th>
+                                            <th>Comment</th>
+                                            <th>Date</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {recent.map((fb) => (
+                                            <tr key={fb.ticketId}>
+                                                <td><strong>{fb.ticketId}</strong></td>
+                                                <td>{fb.userName}</td>
+                                                <td>{fb.issueCategory}</td>
+                                                <td><strong style={{ color: fb.overallRating >= 4 ? '#299B55' : fb.overallRating <= 2 ? '#D94B4B' : '#B7791F' }}>{fb.overallRating}/5 ★</strong></td>
+                                                <td>{fb.responseQualityRating}/5</td>
+                                                <td>{fb.resolutionRating}/5</td>
+                                                <td style={{ maxWidth: 260, fontSize: '12px', color: '#555' }}>{fb.comment || '—'}</td>
+                                                <td style={{ fontSize: '11.5px', color: '#666' }}>{formatDate(fb.createdAt)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            )}
+                        </div>
+                    </div>
+                );
+            })()}
 
             {/* AUDIT LOG */}
             {activeSubTab === 'audit' && (

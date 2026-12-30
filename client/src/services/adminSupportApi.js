@@ -80,3 +80,10 @@ export const updateAdminRefundStatus = async (refundId, payload, token) => {
     );
     return res.data;
 };
+
+export const fetchAdminFeedbackAnalytics = async (token) => {
+    const res = await axios.get(`${API_BASE_URL}/api/admin/support/feedback/analytics`, {
+        headers: getHeaders(token),
+    });
+    return res.data;
+};

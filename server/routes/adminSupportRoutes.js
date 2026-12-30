@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const SupportTicket = require('../models/SupportTicket');
+const SupportFeedback = require('../models/SupportFeedback');
 const RefundRequest = require('../models/RefundRequest');
 const User = require('../models/User');
 const Order = require('../models/Order');
@@ -570,6 +571,75 @@ router.patch('/refunds/:refundId/status', async (req, res) => {
         });
     } catch (err) {
         return res.status(500).json({ success: false, message: 'Failed to update refund status.', error: err.message });
+    }
+});
+
+// GET /api/admin/support/feedback/analytics -> Real MongoDB customer support feedback analytics
+router.get('/feedback/analytics', async (req, res) => {
+    try {
+        const [feedbackList, allTickets] = await Promise.all([
+            SupportFeedback.find({}).sort({ createdAt: -1 }).lean(),
+            SupportTicket.find({}, 'issueCategory').lean(),
+        ]);
+
+        const totalFeedback = feedbackList.length;
+        const avg = (arr) => arr.length > 0
+            ? Math.round((arr.reduce((s, v) => s + v, 0) / arr.length) * 10) / 10
+            : null;
+
+        const avgOverallRating = avg(feedbackList.map((f) => Number(f.overallRating) || 0));
+        const avgResponseQuality = avg(feedbackList.map((f) => Number(f.responseQualityRating) || 0));
+        const avgResolutionRating = avg(feedbackList.map((f) => Number(f.resolutionRating) || 0));
+
+        const positiveCount = feedbackList.filter((f) => f.overallRating >= 4).length;
+        const neutralCount = feedbackList.filter((f) => f.overallRating === 3).length;
+        const negativeCount = feedbackList.filter((f) => f.overallRating <= 2).length;
+
+        const ratingDistribution = [5, 4, 3, 2, 1].map((stars) => ({
+            label: `${stars}★`,
+            stars,
+            count: feedbackList.filter((f) => f.overallRating === stars).length,
+        }));
+
+        // Common complaints aggregated from real tickets + negative feedback counts
+        const complaintMap = {};
+        for (const t of allTickets) {
+            const cat = t.issueCategory || 'Other Issues';
+            if (!complaintMap[cat]) complaintMap[cat] = { name: cat, totalTickets: 0, negativeFeedback: 0 };
+            complaintMap[cat].totalTickets += 1;
+        }
+        for (const f of feedbackList) {
+            const cat = f.issueCategory || 'Other Issues';
+            if (!complaintMap[cat]) complaintMap[cat] = { name: cat, totalTickets: 0, negativeFeedback: 0 };
+            if (f.overallRating <= 2) complaintMap[cat].negativeFeedback += 1;
+        }
+
+        const commonComplaints = Object.values(complaintMap)
+            .sort((a, b) => b.totalTickets - a.totalTickets || b.negativeFeedback - a.negativeFeedback)
+            .slice(0, 6)
+            .map((c) => ({
+                ...c,
+                shortName: c.name.length > 16 ? `${c.name.slice(0, 14)}…` : c.name,
+            }));
+
+        return res.json({
+            success: true,
+            summary: {
+                totalFeedback,
+                avgOverallRating,
+                avgResponseQuality,
+                avgResolutionRating,
+                positiveCount,
+                neutralCount,
+                negativeCount,
+            },
+            ratingDistribution,
+            commonComplaints,
+            recentFeedback: feedbackList.slice(0, 30),
+        });
+    } catch (err) {
+        console.error('[Admin Feedback Analytics Error]', err);
+        return res.status(500).json({ success: false, message: 'Failed to load feedback analytics.', error: err.message });
     }
 });
 
