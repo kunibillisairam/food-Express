@@ -121,7 +121,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
     const [coupons, setCoupons] = useState([]);
     const [copiedCode, setCopiedCode] = useState('');
     const [pastOrderItems, setPastOrderItems] = useState([]);
-    const [recFilter, setRecFilter] = useState('all');
+    const [activeFilters, setActiveFilters] = useState([]);
     const [sortBy, setSortBy] = useState('default');
     const [visibleCount, setVisibleCount] = useState(8);
     const sentinelRef = useRef(null);
@@ -357,6 +357,23 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         return FALLBACK_OFFERS;
     }, [coupons]);
 
+    const toggleFilter = (filterId) => {
+        if (filterId === 'all') {
+            setActiveFilters([]);
+            return;
+        }
+        setActiveFilters((prev) => {
+            const exists = prev.includes(filterId);
+            if (exists) {
+                return prev.filter((id) => id !== filterId);
+            }
+            // veg and nonveg are mutually exclusive; other filters stack freely
+            if (filterId === 'veg') return [...prev.filter((id) => id !== 'nonveg'), 'veg'];
+            if (filterId === 'nonveg') return [...prev.filter((id) => id !== 'veg'), 'nonveg'];
+            return [...prev, filterId];
+        });
+    };
+
     // Recommended For You filter + multi-field search + sorting memoized
     const filteredFood = useMemo(() => {
         const normalizedSearch = String(searchTerm || '').trim().toLowerCase();
@@ -366,10 +383,10 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
             const matchesSearch = !normalizedSearch || haystack.includes(normalizedSearch);
             if (!matchesCategory || !matchesSearch) return false;
 
-            if (recFilter === 'veg') return isVegItem(item);
-            if (recFilter === 'nonveg') return !isVegItem(item);
-            if (recFilter === 'top-rated') return getItemRating(item) >= 4.5;
-            if (recFilter === 'budget') return Number(item.price) <= 200;
+            if (activeFilters.includes('veg') && !isVegItem(item)) return false;
+            if (activeFilters.includes('nonveg') && isVegItem(item)) return false;
+            if (activeFilters.includes('top-rated') && getItemRating(item) < 4.5) return false;
+            if (activeFilters.includes('budget') && Number(item.price) > 200) return false;
             return true;
         });
 
@@ -383,13 +400,13 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
             return [...filtered].sort((a, b) => getItemRating(b) - getItemRating(a));
         }
         return filtered;
-    }, [foodItems, activeCategory, searchTerm, recFilter, sortBy, getItemRating]);
+    }, [foodItems, activeCategory, searchTerm, activeFilters, sortBy, getItemRating]);
 
-    const hasActiveFilters = activeCategory !== 'All' || recFilter !== 'all' || sortBy !== 'default' || Boolean(String(searchTerm || '').trim());
+    const hasActiveFilters = activeCategory !== 'All' || activeFilters.length > 0 || sortBy !== 'default' || Boolean(String(searchTerm || '').trim());
 
     const handleResetFilters = () => {
         setCategory('All');
-        setRecFilter('all');
+        setActiveFilters([]);
         setSortBy('default');
         setSearchTerm('');
     };
@@ -447,7 +464,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
 
     useEffect(() => {
         setVisibleCount(8);
-    }, [activeCategory, searchTerm, recFilter]);
+    }, [activeCategory, searchTerm, activeFilters, sortBy]);
 
     useEffect(() => {
         if (loading || filteredFood.length <= visibleCount) return;
@@ -494,7 +511,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     <button
                         type="button"
                         className="fe-section-action"
-                        onClick={() => { setCategory('All'); setSearchTerm(''); setRecFilter('all'); }}
+                        onClick={() => { setCategory('All'); setSearchTerm(''); setActiveFilters([]); }}
                     >
                         See all
                     </button>
@@ -649,22 +666,24 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                         </span>
                     </div>
 
-                    <div className="fe-filter-bar" role="tablist" aria-label="Dish filters" style={{ justifyContent: 'space-between' }}>
+                    <div className="fe-filter-bar" role="group" aria-label="Dish filters" style={{ justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            {FILTER_OPTIONS.map((f) => (
-                                <button
-                                    key={f.id}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={recFilter === f.id}
-                                    className={`fe-filter-chip ${recFilter === f.id ? 'active' : ''}`}
-                                    onClick={() => setRecFilter(f.id)}
-                                >
-                                    {f.id === 'veg' && <span className="fe-diet-dot" />}
-                                    {f.id === 'nonveg' && <span className="fe-diet-dot nonveg" />}
-                                    {f.label}
-                                </button>
-                            ))}
+                            {FILTER_OPTIONS.map((f) => {
+                                const isActive = f.id === 'all' ? activeFilters.length === 0 : activeFilters.includes(f.id);
+                                return (
+                                    <button
+                                        key={f.id}
+                                        type="button"
+                                        aria-pressed={isActive}
+                                        className={`fe-filter-chip ${isActive ? 'active' : ''}`}
+                                        onClick={() => toggleFilter(f.id)}
+                                    >
+                                        {f.id === 'veg' && <span className="fe-diet-dot" />}
+                                        {f.id === 'nonveg' && <span className="fe-diet-dot nonveg" />}
+                                        {f.label}
+                                    </button>
+                                );
+                            })}
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -763,7 +782,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                                     No items match your filters.{' '}
                                     <button
                                         type="button"
-                                        onClick={() => { setRecFilter('all'); setCategory('All'); setSearchTerm(''); }}
+                                        onClick={() => { setActiveFilters([]); setSortBy('default'); setCategory('All'); setSearchTerm(''); }}
                                         style={{ background: 'none', border: 'none', color: '#F47721', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
                                     >
                                         Clear filters
