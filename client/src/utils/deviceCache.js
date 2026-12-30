@@ -2,7 +2,7 @@
 // Scoped by user ID/username so accounts on the same device never leak data.
 
 const PREFIX = 'fe_cache_';
-const USER_SCOPED_BUCKETS = ['orders', 'favorites', 'ratings', 'notification_prefs'];
+const USER_SCOPED_BUCKETS = ['orders', 'favorites', 'ratings', 'notification_prefs', 'support_tickets'];
 
 const getUserId = (user) => user?._id || user?.username || '';
 

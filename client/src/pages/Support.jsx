@@ -1,21 +1,31 @@
-import React, { useState, useContext, useEffect, useMemo } from 'react';
+import React, { useState, useContext, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import {
     FiSearch, FiX, FiPackage, FiCreditCard, FiTruck, FiSlash,
     FiUser, FiTag, FiHeadphones, FiMail, FiPhone, FiClock,
     FiChevronDown, FiChevronRight, FiThumbsUp, FiThumbsDown,
-    FiMessageSquare, FiCheckCircle
+    FiMessageSquare, FiCheckCircle, FiUpload, FiRefreshCw
 } from 'react-icons/fi';
 import { AuthContext } from '../context/AuthContext';
 import API_BASE_URL from '../config';
 import { readDeviceCache, writeDeviceCache } from '../utils/deviceCache';
+import {
+    createSupportTicket,
+    fetchMyTickets,
+    fetchSupportTicketById,
+    reopenSupportTicket,
+} from '../services/supportApi';
 import './CustomerPages.css';
 import './Support.css';
 
 const SUPPORT_EMAIL = 'support@foodexpress.app';
 const SUPPORT_PHONE = '+9118001234567';
 const SUPPORT_PHONE_DISPLAY = '+91 1800 123 4567';
+
+const MAX_ATTACHMENTS = 3;
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const POPULAR_SEARCHES = [
     'Order tracking',
@@ -26,43 +36,26 @@ const POPULAR_SEARCHES = [
 ];
 
 const SUPPORT_CATEGORIES = [
-    {
-        id: 'orders',
-        title: 'Orders & Tracking',
-        desc: 'Track or report order problems',
-        icon: FiPackage,
-    },
-    {
-        id: 'payments',
-        title: 'Payments & Refunds',
-        desc: 'Payment, refund and billing',
-        icon: FiCreditCard,
-    },
-    {
-        id: 'delivery',
-        title: 'Delivery Problems',
-        desc: 'Late delivery or missing items',
-        icon: FiTruck,
-    },
-    {
-        id: 'cancellations',
-        title: 'Cancellations',
-        desc: 'Cancel orders and refund rules',
-        icon: FiSlash,
-    },
-    {
-        id: 'account',
-        title: 'Account & Profile',
-        desc: 'Login, address and notifications',
-        icon: FiUser,
-    },
-    {
-        id: 'offers',
-        title: 'Offers & Coupons',
-        desc: 'Use promo codes and rewards',
-        icon: FiTag,
-    },
+    { id: 'orders', title: 'Orders & Tracking', desc: 'Track or report order problems', icon: FiPackage },
+    { id: 'payments', title: 'Payments & Refunds', desc: 'Payment, refund and billing', icon: FiCreditCard },
+    { id: 'delivery', title: 'Delivery Problems', desc: 'Late delivery or missing items', icon: FiTruck },
+    { id: 'cancellations', title: 'Cancellations', desc: 'Cancel orders and refund rules', icon: FiSlash },
+    { id: 'account', title: 'Account & Profile', desc: 'Login, address and notifications', icon: FiUser },
+    { id: 'offers', title: 'Offers & Coupons', desc: 'Use promo codes and rewards', icon: FiTag },
 ];
+
+const COMPLAINT_CATEGORIES = [
+    'Missing Item',
+    'Wrong Item Delivered',
+    'Food Quality Issue',
+    'Damaged Packaging',
+    'Late Delivery',
+    'Order Not Delivered',
+    'Payment Deducted but Order Not Confirmed',
+    'Other Issues',
+];
+
+const RESOLUTION_OPTIONS = ['Refund', 'Replacement', 'Support Assistance'];
 
 const FAQS = [
     {
@@ -70,7 +63,7 @@ const FAQS = [
         category: 'payments',
         frequent: true,
         q: 'How do I get a refund?',
-        a: 'Cancelled orders are refunded to your FoodExpress Wallet automatically. If you paid online and have not received your refund within 3–5 business days, click Get Help on that order to submit a request.'
+        a: 'Cancelled orders are refunded to your FoodExpress Wallet automatically. If you paid online and have not received your refund within 3–5 business days, click Get Help on that order to submit a complaint.'
     },
     {
         id: 'faq-cancel',
@@ -112,7 +105,7 @@ const FAQS = [
         category: 'delivery',
         frequent: false,
         q: 'What if an item is missing from my order?',
-        a: 'Select your recent order under "Your Recent Orders" above, click Get Help, and choose Delivery Problems to report the missing item right away.'
+        a: 'Select your recent order under "Your Recent Orders" above, click Get Help, choose Missing Item, attach a photo if available, and submit your complaint.'
     },
     {
         id: 'faq-burger-offer',
@@ -159,10 +152,12 @@ const formatDateShort = (value) => {
     }
 };
 
-const getTicketStorageKey = (user) => {
-    const uid = user?._id || user?.username;
-    return uid ? `fe_support_tickets_${uid}` : null;
-};
+const fileToDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+});
 
 const Support = ({ setView }) => {
     const { user } = useContext(AuthContext);
@@ -179,43 +174,70 @@ const Support = ({ setView }) => {
         }
     });
 
-    // Real recent orders from MongoDB + instant device cache
+    // Real recent orders (instant device cache + MongoDB sync)
     const [recentOrders, setRecentOrders] = useState(() => {
         const cached = readDeviceCache('orders', user);
         return Array.isArray(cached) ? cached.slice(0, 3) : [];
     });
     const [loadingOrders, setLoadingOrders] = useState(false);
 
-    // Phase 1 local ticket drafts (MongoDB Ticket backend planned for Phase 2)
+    // Real MongoDB support tickets (instant device cache + MongoDB sync)
     const [tickets, setTickets] = useState(() => {
-        const key = getTicketStorageKey(user);
-        if (!key) return [];
-        try {
-            const raw = localStorage.getItem(key);
-            const parsed = raw ? JSON.parse(raw) : [];
-            return Array.isArray(parsed) ? parsed : [];
-        } catch {
-            return [];
-        }
+        const cached = readDeviceCache('support_tickets', user);
+        return Array.isArray(cached) ? cached : [];
     });
+    const [loadingTickets, setLoadingTickets] = useState(false);
 
-    // Modals
+    // Issue Submission Modal states
     const [showIssueModal, setShowIssueModal] = useState(false);
     const [issueOrder, setIssueOrder] = useState(null);
-    const [issueCategory, setIssueCategory] = useState('orders');
-    const [issueSubject, setIssueSubject] = useState('');
+    const [issueCategory, setIssueCategory] = useState('Missing Item');
     const [issueDesc, setIssueDesc] = useState('');
-    const [activeTicket, setActiveTicket] = useState(null);
+    const [requestedResolution, setRequestedResolution] = useState('Refund');
+    const [attachments, setAttachments] = useState([]);
+    const [formError, setFormError] = useState('');
+    const [submittingTicket, setSubmittingTicket] = useState(false);
 
-    // Load real orders for logged-in user
+    // Ticket Details Modal states
+    const [activeTicket, setActiveTicket] = useState(null);
+    const [loadingDetail, setLoadingDetail] = useState(false);
+    const [reopening, setReopening] = useState(false);
+
+    const loadTickets = useCallback(async (retryCount = 0) => {
+        if (!user) {
+            setTickets([]);
+            return;
+        }
+        const cached = readDeviceCache('support_tickets', user);
+        if (Array.isArray(cached)) {
+            setTickets(cached);
+        } else {
+            setLoadingTickets(true);
+        }
+        try {
+            const list = await fetchMyTickets();
+            setTickets(list);
+            writeDeviceCache('support_tickets', user, list);
+        } catch (err) {
+            if (err.response?.status === 401 && retryCount < 1 && localStorage.getItem('authToken')) {
+                setTimeout(() => loadTickets(retryCount + 1), 350);
+                return;
+            }
+            console.warn('Could not load support tickets:', err.message);
+        } finally {
+            setLoadingTickets(false);
+        }
+    }, [user]);
+
     useEffect(() => {
         if (!user?.username) {
             setRecentOrders([]);
+            setTickets([]);
             return;
         }
-        const cached = readDeviceCache('orders', user);
-        if (Array.isArray(cached) && cached.length > 0) {
-            setRecentOrders(cached.slice(0, 3));
+        const cachedOrders = readDeviceCache('orders', user);
+        if (Array.isArray(cachedOrders) && cachedOrders.length > 0) {
+            setRecentOrders(cachedOrders.slice(0, 3));
         } else {
             setLoadingOrders(true);
         }
@@ -228,36 +250,21 @@ const Support = ({ setView }) => {
             })
             .catch(() => { /* keep cached orders */ })
             .finally(() => setLoadingOrders(false));
-    }, [user?._id, user?.username]);
 
-    // Sync local tickets when account changes
-    useEffect(() => {
-        const key = getTicketStorageKey(user);
-        if (!key) {
-            setTickets([]);
-            return;
-        }
-        try {
-            const raw = localStorage.getItem(key);
-            const parsed = raw ? JSON.parse(raw) : [];
-            setTickets(Array.isArray(parsed) ? parsed : []);
-        } catch {
-            setTickets([]);
-        }
-    }, [user?._id, user?.username]);
+        loadTickets();
+    }, [user?._id, user?.username, user?.authToken]);
 
-    // Close modals on Escape
     useEffect(() => {
         if (!showIssueModal && !activeTicket) return;
         const onKey = (e) => {
-            if (e.key === 'Escape') {
+            if (e.key === 'Escape' && !submittingTicket && !reopening) {
                 setShowIssueModal(false);
                 setActiveTicket(null);
             }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [showIssueModal, activeTicket]);
+    }, [showIssueModal, activeTicket, submittingTicket, reopening]);
 
     const scrollToFaq = () => {
         const el = document.getElementById('fe-sup-faq-section');
@@ -275,7 +282,7 @@ const Support = ({ setView }) => {
 
     const handlePopularChip = (term) => {
         if (term === 'Contact support') {
-            openIssueForm(null, 'orders');
+            openIssueForm(null, 'Other Issues');
             return;
         }
         setSearchQuery(term);
@@ -283,49 +290,145 @@ const Support = ({ setView }) => {
         scrollToFaq();
     };
 
-    const openIssueForm = (order = null, defaultCategory = 'orders') => {
+    const openIssueForm = (order = null, defaultCategory = 'Missing Item') => {
         if (!user) {
-            toast('Please login to submit a support request', { icon: '🔒' });
+            toast('Please login to report an issue', { icon: '🔒' });
             setView('login');
             return;
         }
         setIssueOrder(order);
         setIssueCategory(defaultCategory);
-        setIssueSubject(order ? `Help with Order #${String(order._id || '').slice(-6).toUpperCase()}` : '');
         setIssueDesc('');
+        setRequestedResolution(order ? 'Refund' : 'Support Assistance');
+        setAttachments([]);
+        setFormError('');
         setShowIssueModal(true);
     };
 
-    const handleSubmitTicket = (e) => {
-        e.preventDefault();
-        if (!issueSubject.trim() || !issueDesc.trim()) {
-            toast.error('Please enter both a subject and issue description.');
+    const handleFileSelect = async (e) => {
+        const files = Array.from(e.target.files || []);
+        e.target.value = '';
+        if (files.length === 0) return;
+        setFormError('');
+
+        if (attachments.length + files.length > MAX_ATTACHMENTS) {
+            setFormError(`You can upload up to ${MAX_ATTACHMENTS} evidence images.`);
             return;
         }
-        const catMeta = SUPPORT_CATEGORIES.find(c => c.id === issueCategory);
-        const nowIso = new Date().toISOString();
-        const ticketId = `TKT-${String(Date.now()).slice(-5)}`;
-        const newTicket = {
-            ticketId,
-            orderId: issueOrder?._id ? `#${String(issueOrder._id).slice(-6).toUpperCase()}` : 'General',
-            category: catMeta?.title || 'General Inquiry',
-            subject: issueSubject.trim(),
-            description: issueDesc.trim(),
-            status: 'Open',
-            createdAt: nowIso,
-            updatedAt: nowIso,
-        };
-        const updated = [newTicket, ...tickets];
-        setTickets(updated);
-        const key = getTicketStorageKey(user);
-        if (key) {
+
+        const added = [];
+        for (const file of files) {
+            if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+                setFormError('Only JPEG, PNG, and WEBP image files are allowed.');
+                return;
+            }
+            if (file.size > MAX_FILE_BYTES) {
+                setFormError(`"${file.name}" exceeds the 2 MB size limit.`);
+                return;
+            }
             try {
-                localStorage.setItem(key, JSON.stringify(updated));
-            } catch { /* ignore */ }
+                const dataUrl = await fileToDataUrl(file);
+                added.push({
+                    name: file.name,
+                    mimeType: file.type,
+                    size: file.size,
+                    dataUrl,
+                });
+            } catch {
+                setFormError(`Could not read "${file.name}".`);
+                return;
+            }
         }
-        setShowIssueModal(false);
-        setIssueOrder(null);
-        toast.success(`Support request ${ticketId} saved! Backend ticket sync arrives in Phase 2.`);
+        setAttachments(prev => [...prev, ...added]);
+    };
+
+    const handleRemoveAttachment = (idx) => {
+        setAttachments(prev => prev.filter((_, i) => i !== idx));
+    };
+
+    const handleSubmitTicket = async (e) => {
+        e.preventDefault();
+        setFormError('');
+
+        const cleanDesc = issueDesc.trim();
+        if (cleanDesc.length < 10) {
+            setFormError('Please describe the issue in at least 10 characters.');
+            return;
+        }
+
+        setSubmittingTicket(true);
+        try {
+            const payload = {
+                orderId: issueOrder?._id || null,
+                restaurantName: 'FoodExpress',
+                issueCategory,
+                description: cleanDesc,
+                attachments,
+                requestedResolution,
+            };
+            const res = await createSupportTicket(payload);
+            const created = res.ticket;
+            if (created) {
+                const updated = [created, ...tickets.filter(t => t.ticketId !== created.ticketId)];
+                setTickets(updated);
+                writeDeviceCache('support_tickets', user, updated);
+                toast.success(`Complaint submitted! Ticket ID: ${created.ticketId}`);
+            } else {
+                toast.success('Complaint submitted successfully!');
+                loadTickets();
+            }
+            setShowIssueModal(false);
+            setIssueOrder(null);
+            setAttachments([]);
+            setIssueDesc('');
+        } catch (err) {
+            const msg = err.response?.data?.message || 'Failed to submit complaint. Please try again.';
+            setFormError(msg);
+            toast.error(msg);
+        } finally {
+            setSubmittingTicket(false);
+        }
+    };
+
+    const handleOpenTicket = async (tkt) => {
+        setActiveTicket(tkt);
+        setLoadingDetail(true);
+        try {
+            const fresh = await fetchSupportTicketById(tkt.ticketId);
+            if (fresh) {
+                setActiveTicket(fresh);
+                setTickets(prev => {
+                    const next = prev.map(item => item.ticketId === fresh.ticketId ? fresh : item);
+                    writeDeviceCache('support_tickets', user, next);
+                    return next;
+                });
+            }
+        } catch {
+            // Keep cached ticket snapshot
+        } finally {
+            setLoadingDetail(false);
+        }
+    };
+
+    const handleReopenTicket = async (ticketId) => {
+        setReopening(true);
+        try {
+            const res = await reopenSupportTicket(ticketId);
+            const updatedTicket = res.ticket;
+            if (updatedTicket) {
+                setActiveTicket(updatedTicket);
+                setTickets(prev => {
+                    const next = prev.map(item => item.ticketId === updatedTicket.ticketId ? updatedTicket : item);
+                    writeDeviceCache('support_tickets', user, next);
+                    return next;
+                });
+            }
+            toast.success(`Ticket ${ticketId} reopened!`);
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Could not reopen ticket.');
+        } finally {
+            setReopening(false);
+        }
     };
 
     const handleVote = (faqId, choice) => {
@@ -435,9 +538,7 @@ const Support = ({ setView }) => {
                                 className={`fe-sup-cat-card ${isActive ? 'active' : ''}`}
                                 onClick={() => handleCategoryClick(cat.id)}
                             >
-                                <span className="fe-sup-cat-icon">
-                                    <Icon />
-                                </span>
+                                <span className="fe-sup-cat-icon"><Icon /></span>
                                 <span className="fe-sup-cat-name">{cat.title}</span>
                                 <span className="fe-sup-cat-desc">{cat.desc}</span>
                                 <span className="fe-sup-cat-cta">Get assistance →</span>
@@ -459,7 +560,7 @@ const Support = ({ setView }) => {
 
                     {!user ? (
                         <div className="fe-sup-empty">
-                            <p>Sign in to view your recent orders and get order-specific help.</p>
+                            <p>Sign in to view your recent orders and report order-specific issues.</p>
                             <button type="button" className="fe-sup-help-btn" onClick={() => setView('login')}>
                                 Sign In
                             </button>
@@ -505,7 +606,7 @@ const Support = ({ setView }) => {
                                         <button
                                             type="button"
                                             className="fe-sup-help-btn"
-                                            onClick={() => openIssueForm(order, 'orders')}
+                                            onClick={() => openIssueForm(order, 'Missing Item')}
                                         >
                                             Get Help
                                         </button>
@@ -516,13 +617,13 @@ const Support = ({ setView }) => {
                     )}
                 </section>
 
-                <section className="fe-sup-panel" aria-label="My support requests">
+                <section className="fe-sup-panel" aria-label="My support tickets">
                     <div className="fe-sup-section-head">
                         <h2 className="fe-sup-section-title">My Support Tickets</h2>
                         <button
                             type="button"
                             className="fe-sup-link-btn"
-                            onClick={() => openIssueForm(null, 'orders')}
+                            onClick={() => openIssueForm(null, 'Other Issues')}
                         >
                             + New ticket
                         </button>
@@ -535,6 +636,8 @@ const Support = ({ setView }) => {
                                 Sign In
                             </button>
                         </div>
+                    ) : loadingTickets ? (
+                        <div className="fe-sup-empty">Loading your support tickets...</div>
                     ) : tickets.length === 0 ? (
                         <div className="fe-sup-empty">
                             <FiCheckCircle size={22} color="#F47721" />
@@ -542,12 +645,12 @@ const Support = ({ setView }) => {
                         </div>
                     ) : (
                         <div className="fe-sup-ticket-list">
-                            {tickets.slice(0, 4).map(tkt => (
+                            {tickets.slice(0, 6).map(tkt => (
                                 <button
                                     key={tkt.ticketId}
                                     type="button"
                                     className="fe-sup-ticket-card"
-                                    onClick={() => setActiveTicket(tkt)}
+                                    onClick={() => handleOpenTicket(tkt)}
                                 >
                                     <span className="fe-sup-ticket-icon">
                                         <FiMessageSquare size={17} />
@@ -555,7 +658,7 @@ const Support = ({ setView }) => {
                                     <span className="fe-sup-ticket-body">
                                         <span className="fe-sup-ticket-id">#{tkt.ticketId}</span>
                                         <span className="fe-sup-ticket-sub" style={{ display: 'block' }}>
-                                            {tkt.category} • {tkt.orderId !== 'General' ? `Order ${tkt.orderId}` : tkt.subject}
+                                            {tkt.issueCategory}{tkt.orderId ? ` • Order #${String(tkt.orderId).slice(-6).toUpperCase()}` : ''}
                                         </span>
                                     </span>
                                     <span className="fe-sup-ticket-right">
@@ -574,7 +677,7 @@ const Support = ({ setView }) => {
                 </section>
             </div>
 
-            {/* 5 & 6. Frequently Asked Questions + Contact Support */}
+            {/* 5 & 6. FAQ + Contact Support */}
             <div className="fe-sup-bottom-grid" id="fe-sup-faq-section">
                 <section className="fe-sup-panel" aria-label="Frequently asked questions">
                     <div className="fe-sup-faq-head">
@@ -710,7 +813,7 @@ const Support = ({ setView }) => {
                     <button
                         type="button"
                         className="fe-sup-contact-btn"
-                        onClick={() => openIssueForm(null, 'orders')}
+                        onClick={() => openIssueForm(null, 'Other Issues')}
                     >
                         <FiMessageSquare size={16} /> Contact Support
                     </button>
@@ -722,82 +825,140 @@ const Support = ({ setView }) => {
                 </aside>
             </div>
 
-            {/* Issue Submission Modal */}
+            {/* Order Issue Reporting Modal (Connected to MongoDB) */}
             {showIssueModal && (
-                <div className="fe-sup-modal-backdrop" onClick={() => setShowIssueModal(false)}>
+                <div className="fe-sup-modal-backdrop" onClick={() => !submittingTicket && setShowIssueModal(false)}>
                     <div
                         className="fe-sup-modal"
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Submit a support request"
+                        aria-label="Report an order issue"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="fe-sup-modal-head">
                             <h3>
                                 {issueOrder
-                                    ? `Get Help • Order #${String(issueOrder._id || '').slice(-6).toUpperCase()}`
-                                    : 'Submit Support Request'}
+                                    ? `Report Issue • Order #${String(issueOrder._id || '').slice(-6).toUpperCase()}`
+                                    : 'Submit Support Complaint'}
                             </h3>
                             <button
                                 type="button"
                                 className="fe-sup-modal-close"
                                 aria-label="Close modal"
+                                disabled={submittingTicket}
                                 onClick={() => setShowIssueModal(false)}
                             >
                                 <FiX size={16} />
                             </button>
                         </div>
 
-                        <div className="fe-sup-modal-note">
-                            Phase 1 preview: requests are saved locally on your device. Full MongoDB ticket tracking &amp; admin replies will be connected in Phase 2.
-                        </div>
+                        {issueOrder && (
+                            <div className="fe-sup-order-info-box">
+                                <div>
+                                    <strong>FoodExpress</strong>
+                                    <div style={{ color: '#666666', fontSize: '11.5px' }}>
+                                        Order #{String(issueOrder._id || '').slice(-6).toUpperCase()} • ₹{issueOrder.totalAmount}
+                                    </div>
+                                </div>
+                                <span className={`fe-sup-status-pill ${getStatusClass(issueOrder.status)}`}>
+                                    {issueOrder.status}
+                                </span>
+                            </div>
+                        )}
 
                         <form onSubmit={handleSubmitTicket}>
                             <div className="fe-sup-form-group">
-                                <label htmlFor="sup-cat">Issue Category</label>
+                                <label htmlFor="sup-cat">Issue Category *</label>
                                 <select
                                     id="sup-cat"
                                     className="fe-sup-select"
                                     value={issueCategory}
                                     onChange={(e) => setIssueCategory(e.target.value)}
+                                    required
                                 >
-                                    {SUPPORT_CATEGORIES.map(cat => (
-                                        <option key={cat.id} value={cat.id}>{cat.title}</option>
+                                    {COMPLAINT_CATEGORIES.map(cat => (
+                                        <option key={cat} value={cat}>{cat}</option>
                                     ))}
                                 </select>
                             </div>
 
                             <div className="fe-sup-form-group">
-                                <label htmlFor="sup-subject">Subject</label>
-                                <input
-                                    id="sup-subject"
-                                    type="text"
-                                    className="fe-sup-input"
-                                    placeholder="Briefly summarize the issue"
-                                    value={issueSubject}
-                                    onChange={(e) => setIssueSubject(e.target.value)}
-                                    required
-                                />
+                                <label>Preferred Resolution</label>
+                                <div className="fe-sup-res-pills" role="radiogroup" aria-label="Preferred resolution">
+                                    {RESOLUTION_OPTIONS.map(opt => (
+                                        <button
+                                            key={opt}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={requestedResolution === opt}
+                                            className={`fe-sup-res-pill ${requestedResolution === opt ? 'active' : ''}`}
+                                            onClick={() => setRequestedResolution(opt)}
+                                        >
+                                            {opt}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
 
                             <div className="fe-sup-form-group">
-                                <label htmlFor="sup-desc">Description</label>
+                                <label htmlFor="sup-desc">
+                                    Detailed Issue Description *{' '}
+                                    <span style={{ color: '#888888', fontWeight: 400 }}>({issueDesc.length}/2000)</span>
+                                </label>
                                 <textarea
                                     id="sup-desc"
                                     rows={3}
+                                    maxLength={2000}
                                     className="fe-sup-textarea"
-                                    placeholder="Tell us what happened so we can help quickly..."
+                                    placeholder="Describe what went wrong (minimum 10 characters)..."
                                     value={issueDesc}
                                     onChange={(e) => setIssueDesc(e.target.value)}
                                     required
                                 />
                             </div>
 
+                            <div className="fe-sup-form-group">
+                                <label>Evidence Photos (optional, max 3 • JPEG/PNG/WEBP • 2 MB each)</label>
+                                {attachments.length < MAX_ATTACHMENTS && (
+                                    <label className="fe-sup-upload-box">
+                                        <FiUpload size={15} />
+                                        <span>Upload Evidence Image</span>
+                                        <input
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            multiple
+                                            style={{ display: 'none' }}
+                                            onChange={handleFileSelect}
+                                        />
+                                    </label>
+                                )}
+                                {attachments.length > 0 && (
+                                    <div className="fe-sup-att-grid">
+                                        {attachments.map((att, idx) => (
+                                            <div key={`${att.name}-${idx}`} className="fe-sup-att-item">
+                                                <img src={att.dataUrl} alt={att.name} />
+                                                <button
+                                                    type="button"
+                                                    className="fe-sup-att-remove"
+                                                    aria-label={`Remove ${att.name}`}
+                                                    onClick={() => handleRemoveAttachment(idx)}
+                                                >
+                                                    <FiX size={11} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            {formError && <div className="fe-sup-error-text">{formError}</div>}
+
                             <div style={{ display: 'flex', gap: '10px', marginTop: '14px' }}>
                                 <button
                                     type="button"
                                     className="fe-secondary-btn"
                                     style={{ flex: 1 }}
+                                    disabled={submittingTicket}
                                     onClick={() => setShowIssueModal(false)}
                                 >
                                     Cancel
@@ -805,9 +966,10 @@ const Support = ({ setView }) => {
                                 <button
                                     type="submit"
                                     className="fe-sup-help-btn"
-                                    style={{ flex: 1, height: '40px' }}
+                                    style={{ flex: 1, height: '40px', opacity: submittingTicket ? 0.7 : 1 }}
+                                    disabled={submittingTicket}
                                 >
-                                    Submit Request
+                                    {submittingTicket ? 'Submitting...' : 'Submit Complaint'}
                                 </button>
                             </div>
                         </form>
@@ -817,7 +979,7 @@ const Support = ({ setView }) => {
 
             {/* Ticket Details Modal */}
             {activeTicket && (
-                <div className="fe-sup-modal-backdrop" onClick={() => setActiveTicket(null)}>
+                <div className="fe-sup-modal-backdrop" onClick={() => !reopening && setActiveTicket(null)}>
                     <div
                         className="fe-sup-modal"
                         role="dialog"
@@ -837,6 +999,12 @@ const Support = ({ setView }) => {
                             </button>
                         </div>
 
+                        {loadingDetail && (
+                            <div style={{ fontSize: '12px', color: '#888888', marginBottom: '8px' }}>
+                                Refreshing latest status...
+                            </div>
+                        )}
+
                         <div className="fe-sup-detail-row">
                             <span>Status</span>
                             <span className={`fe-sup-status-pill ${getStatusClass(activeTicket.status)}`}>
@@ -845,11 +1013,19 @@ const Support = ({ setView }) => {
                         </div>
                         <div className="fe-sup-detail-row">
                             <span>Related Order</span>
-                            <strong>{activeTicket.orderId}</strong>
+                            <strong>{activeTicket.orderId ? `#${String(activeTicket.orderId).slice(-6).toUpperCase()}` : 'General'}</strong>
+                        </div>
+                        <div className="fe-sup-detail-row">
+                            <span>Restaurant</span>
+                            <strong>{activeTicket.restaurantName || 'FoodExpress'}</strong>
                         </div>
                         <div className="fe-sup-detail-row">
                             <span>Category</span>
-                            <strong>{activeTicket.category}</strong>
+                            <strong>{activeTicket.issueCategory}</strong>
+                        </div>
+                        <div className="fe-sup-detail-row">
+                            <span>Resolution</span>
+                            <strong>{activeTicket.requestedResolution || 'Support Assistance'}</strong>
                         </div>
                         <div className="fe-sup-detail-row">
                             <span>Submitted</span>
@@ -862,21 +1038,62 @@ const Support = ({ setView }) => {
 
                         <div style={{ marginTop: '12px' }}>
                             <div style={{ fontSize: '12px', fontWeight: 700, color: '#444444', marginBottom: '4px' }}>
-                                {activeTicket.subject}
+                                Issue Description
                             </div>
                             <p style={{ margin: 0, fontSize: '13px', color: '#555555', lineHeight: 1.5 }}>
                                 {activeTicket.description}
                             </p>
                         </div>
 
-                        <button
-                            type="button"
-                            className="fe-sup-contact-btn"
-                            style={{ marginTop: '16px', height: '38px' }}
-                            onClick={() => setActiveTicket(null)}
-                        >
-                            Close
-                        </button>
+                        {Array.isArray(activeTicket.attachments) && activeTicket.attachments.length > 0 && (
+                            <div style={{ marginTop: '12px' }}>
+                                <div style={{ fontSize: '12px', fontWeight: 700, color: '#444444', marginBottom: '6px' }}>
+                                    Evidence Photos ({activeTicket.attachments.length})
+                                </div>
+                                <div className="fe-sup-att-grid">
+                                    {activeTicket.attachments.map((att, idx) => (
+                                        <a
+                                            key={idx}
+                                            href={att.dataUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="fe-sup-att-item"
+                                        >
+                                            <img src={att.dataUrl} alt={att.name || `Evidence ${idx + 1}`} />
+                                        </a>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTicket.adminResponse && (
+                            <div className="fe-sup-admin-reply">
+                                <strong>FoodExpress Support Reply:</strong>
+                                <div>{activeTicket.adminResponse}</div>
+                            </div>
+                        )}
+
+                        <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
+                            {['Resolved', 'Closed'].includes(activeTicket.status) && (
+                                <button
+                                    type="button"
+                                    className="fe-secondary-btn"
+                                    style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                                    disabled={reopening}
+                                    onClick={() => handleReopenTicket(activeTicket.ticketId)}
+                                >
+                                    <FiRefreshCw size={14} /> {reopening ? 'Reopening...' : 'Reopen Ticket'}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className="fe-sup-contact-btn"
+                                style={{ flex: 1, height: '38px' }}
+                                onClick={() => setActiveTicket(null)}
+                            >
+                                Close
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

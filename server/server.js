@@ -72,6 +72,7 @@ const Coupon = require('./models/Coupon');
 const Menu = require('./models/Menu'); // Added Menu Model
 const Address = require('./models/Address');
 const addressRoutes = require('./routes/addressRoutes');
+const supportTicketRoutes = require('./routes/supportTicketRoutes');
 const { createAuthToken, verifyAuthToken } = require('./utils/authToken');
 const { startCampaignScheduler, sendCampaignNotification, INDIAN_FESTIVALS } = require('./campaignScheduler');
 
@@ -293,7 +294,7 @@ io.on('connection', (socket) => {
 
 // Middleware
 app.use(cors());
-app.use(bodyParser.json());
+app.use(bodyParser.json({ limit: '8mb' }));
 
 
 // MongoDB Connection
@@ -1084,6 +1085,9 @@ app.get('/api/offers/first-burger-eligibility/:username', async (req, res) => {
 
 // Mount secure Saved Addresses CRUD API
 app.use('/api/addresses', addressRoutes);
+
+// Mount secure Order Issue Reporting & Support Tickets API
+app.use('/api/support/tickets', supportTicketRoutes);
 
 // POST /api/orders
 app.post('/api/orders', async (req, res) => {
