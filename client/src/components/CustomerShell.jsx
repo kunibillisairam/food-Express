@@ -159,6 +159,7 @@ const CustomerShell = ({
         { id: 'offers', label: 'Offers', icon: FiTag },
         { id: 'favorites', label: 'Favorites', icon: FiHeart },
         { id: 'profile', label: 'Profile', icon: FiUser },
+        ...(user?.role === 'admin' ? [{ id: 'admin-orders', label: 'Admin', icon: FiShield }] : []),
     ];
 
     const handleNav = (id) => {
