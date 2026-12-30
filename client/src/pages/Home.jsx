@@ -122,6 +122,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
     const [copiedCode, setCopiedCode] = useState('');
     const [pastOrderItems, setPastOrderItems] = useState([]);
     const [recFilter, setRecFilter] = useState('all');
+    const [sortBy, setSortBy] = useState('default');
     const [visibleCount, setVisibleCount] = useState(8);
     const sentinelRef = useRef(null);
     const popularRowRef = useRef(null);
@@ -356,12 +357,13 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         return FALLBACK_OFFERS;
     }, [coupons]);
 
-    // Recommended For You filter logic memoized
+    // Recommended For You filter + multi-field search + sorting memoized
     const filteredFood = useMemo(() => {
-        const normalizedSearch = String(searchTerm || '').toLowerCase();
-        return foodItems.filter(item => {
+        const normalizedSearch = String(searchTerm || '').trim().toLowerCase();
+        const filtered = foodItems.filter(item => {
             const matchesCategory = activeCategory === 'All' || item.category === activeCategory;
-            const matchesSearch = String(item.name || '').toLowerCase().includes(normalizedSearch);
+            const haystack = `${item.name || ''} ${item.category || ''} ${item.description || ''}`.toLowerCase();
+            const matchesSearch = !normalizedSearch || haystack.includes(normalizedSearch);
             if (!matchesCategory || !matchesSearch) return false;
 
             if (recFilter === 'veg') return isVegItem(item);
@@ -370,7 +372,27 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
             if (recFilter === 'budget') return Number(item.price) <= 200;
             return true;
         });
-    }, [foodItems, activeCategory, searchTerm, recFilter, getItemRating]);
+
+        if (sortBy === 'price-asc') {
+            return [...filtered].sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+        }
+        if (sortBy === 'price-desc') {
+            return [...filtered].sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+        }
+        if (sortBy === 'rating-desc') {
+            return [...filtered].sort((a, b) => getItemRating(b) - getItemRating(a));
+        }
+        return filtered;
+    }, [foodItems, activeCategory, searchTerm, recFilter, sortBy, getItemRating]);
+
+    const hasActiveFilters = activeCategory !== 'All' || recFilter !== 'all' || sortBy !== 'default' || Boolean(String(searchTerm || '').trim());
+
+    const handleResetFilters = () => {
+        setCategory('All');
+        setRecFilter('all');
+        setSortBy('default');
+        setSearchTerm('');
+    };
 
     const handleAdd = useCallback((item) => {
         if (!user) {
@@ -627,21 +649,69 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                         </span>
                     </div>
 
-                    <div className="fe-filter-bar" role="tablist" aria-label="Dish filters">
-                        {FILTER_OPTIONS.map((f) => (
-                            <button
-                                key={f.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={recFilter === f.id}
-                                className={`fe-filter-chip ${recFilter === f.id ? 'active' : ''}`}
-                                onClick={() => setRecFilter(f.id)}
+                    <div className="fe-filter-bar" role="tablist" aria-label="Dish filters" style={{ justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            {FILTER_OPTIONS.map((f) => (
+                                <button
+                                    key={f.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={recFilter === f.id}
+                                    className={`fe-filter-chip ${recFilter === f.id ? 'active' : ''}`}
+                                    onClick={() => setRecFilter(f.id)}
+                                >
+                                    {f.id === 'veg' && <span className="fe-diet-dot" />}
+                                    {f.id === 'nonveg' && <span className="fe-diet-dot nonveg" />}
+                                    {f.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <select
+                                aria-label="Sort dishes"
+                                value={sortBy}
+                                onChange={(e) => setSortBy(e.target.value)}
+                                style={{
+                                    height: '34px',
+                                    padding: '0 10px',
+                                    borderRadius: '999px',
+                                    border: '1px solid var(--fe-border-strong, #E2D6C8)',
+                                    background: '#FFFFFF',
+                                    color: '#333333',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    fontFamily: 'inherit',
+                                    cursor: 'pointer',
+                                }}
                             >
-                                {f.id === 'veg' && <span className="fe-diet-dot" />}
-                                {f.id === 'nonveg' && <span className="fe-diet-dot nonveg" />}
-                                {f.label}
-                            </button>
-                        ))}
+                                <option value="default">Sort: Recommended</option>
+                                <option value="price-asc">Price: Low to High</option>
+                                <option value="price-desc">Price: High to Low</option>
+                                <option value="rating-desc">Rating: High to Low</option>
+                            </select>
+
+                            {hasActiveFilters && (
+                                <button
+                                    type="button"
+                                    onClick={handleResetFilters}
+                                    style={{
+                                        height: '34px',
+                                        padding: '0 12px',
+                                        borderRadius: '999px',
+                                        border: '1px solid #F3D1B8',
+                                        background: '#FDECE0',
+                                        color: '#C2520A',
+                                        fontSize: '12px',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        fontFamily: 'inherit',
+                                    }}
+                                >
+                                    Reset filters
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     {error ? (
