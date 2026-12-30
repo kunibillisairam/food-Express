@@ -21,7 +21,7 @@ const AboutUs = ({ setView }) => {
                 </div>
                 <div className="about-image-container">
                     <img
-                        src="/images/about_us.png"
+                        src="/images/about_us.webp"
                         alt="Our Restaurant Interior"
                         className="about-image"
                         width="320"

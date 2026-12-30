@@ -43,7 +43,7 @@ const Company = () => {
                     </div>
                     <div className="story-img-wrapper">
                         {/* Using existing placeholder or relevant image */}
-                        <img src="/images/about_us.png" alt="Our Restaurant" />
+                        <img src="/images/about_us.webp" alt="Our Restaurant" />
                     </div>
                 </div>
             </section>

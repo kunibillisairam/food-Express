@@ -44,7 +44,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: url('/images/about_us.png') center/cover no-repeat;
+    background: url('/images/about_us.webp') center/cover no-repeat;
     opacity: 0.18;
 }
 

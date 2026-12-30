@@ -86,12 +86,12 @@ const Hero = ({ setView, featuredItems = [] }) => {
 
             <div className="fe-hero-media">
                 <img
-                    src="/images/cheese_burger.png"
+                    src="/images/cheese_burger.webp"
                     alt="Delicious burger from FoodExpress"
                     loading="eager"
                     fetchPriority="high"
                     decoding="async"
-                    onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/hero_food.png'; }}
+                    onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/cheese_burger.png'; }}
                 />
             </div>
         </section>

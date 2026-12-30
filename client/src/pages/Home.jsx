@@ -50,7 +50,7 @@ const POPULAR_RESTAURANTS = [
         time: '25-35 min',
         distance: '1.8 km away',
         offer: '40% OFF up to ₹80',
-        image: '/images/veg_pizza.png',
+        image: '/images/veg_pizza.webp',
         category: 'Pizza',
     },
     {
@@ -61,7 +61,7 @@ const POPULAR_RESTAURANTS = [
         time: '30-40 min',
         distance: '2.4 km away',
         offer: 'FREE Delivery',
-        image: '/images/chicken_biryani.png',
+        image: '/images/chicken_biryani.webp',
         category: 'Biryani',
     },
     {
@@ -72,7 +72,7 @@ const POPULAR_RESTAURANTS = [
         time: '20-30 min',
         distance: '1.2 km away',
         offer: '50% OFF First Order',
-        image: '/images/cheese_burger.png',
+        image: '/images/cheese_burger.webp',
         category: 'Burger',
     },
     {
@@ -83,7 +83,7 @@ const POPULAR_RESTAURANTS = [
         time: '25-35 min',
         distance: '2.1 km away',
         offer: 'Flat ₹75 OFF',
-        image: '/images/schezwan_noodles.png',
+        image: '/images/schezwan_noodles.webp',
         category: 'Noodles',
     },
 ];
