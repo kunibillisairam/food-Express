@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useContext, useEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react';
 import { CartContext } from '../context/CartContext';
 import axios from 'axios';
 import API_BASE_URL from '../config';
@@ -406,9 +406,11 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         });
     };
 
+    const deferredSearchTerm = useDeferredValue(searchTerm);
+
     // Recommended For You filter + multi-field search + sorting memoized
     const filteredFood = useMemo(() => {
-        const normalizedSearch = String(searchTerm || '').trim().toLowerCase();
+        const normalizedSearch = String(deferredSearchTerm || '').trim().toLowerCase();
         const filtered = foodItems.filter(item => {
             const matchesCategory = activeCategory === 'All' || item.category === activeCategory;
             const haystack = `${item.name || ''} ${item.category || ''} ${item.description || ''}`.toLowerCase();
@@ -432,7 +434,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
             return [...filtered].sort((a, b) => getItemRating(b) - getItemRating(a));
         }
         return filtered;
-    }, [foodItems, activeCategory, searchTerm, activeFilters, sortBy, getItemRating]);
+    }, [foodItems, activeCategory, deferredSearchTerm, activeFilters, sortBy, getItemRating]);
 
     const hasActiveFilters = activeCategory !== 'All' || activeFilters.length > 0 || sortBy !== 'default' || Boolean(String(searchTerm || '').trim());
 

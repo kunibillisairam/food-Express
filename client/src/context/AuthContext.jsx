@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect } from 'react';
+import React, { createContext, useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import API_BASE_URL from '../config';
@@ -336,29 +336,32 @@ export const AuthProvider = ({ children }) => {
         return { success: true, isFavorite: nextIsFavorite };
     };
 
-    const syncLocalUser = (updates) => {
+    const syncLocalUser = useCallback((updates) => {
         setUser(prev => {
             if (!prev) return prev;
             const next = { ...prev, ...updates };
             localStorage.setItem('user', JSON.stringify(next));
             return next;
         });
-    };
+    }, []);
+
+    const authValue = useMemo(() => ({
+        user,
+        login,
+        loginWithGoogle,
+        signup,
+        logout,
+        updateUser,
+        syncLocalUser,
+        forgotPassword,
+        verifyOtp,
+        resetPassword,
+        toggleFavorite
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [user, syncLocalUser]);
 
     return (
-        <AuthContext.Provider value={{
-            user,
-            login,
-            loginWithGoogle,
-            signup,
-            logout,
-            updateUser,
-            syncLocalUser,
-            forgotPassword,
-            verifyOtp,
-            resetPassword,
-            toggleFavorite
-        }}>
+        <AuthContext.Provider value={authValue}>
             {children}
         </AuthContext.Provider>
     );
