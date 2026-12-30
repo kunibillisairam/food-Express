@@ -4,7 +4,7 @@ import {
     FaHeadset, FaSync, FaTicketAlt, FaFolderOpen, FaSpinner,
     FaCheckCircle, FaMoneyBillWave, FaClock, FaSearch, FaTimes,
     FaPaperPlane, FaLock, FaHistory, FaChartBar, FaUserTie, FaShieldAlt,
-    FaStar, FaThumbsUp, FaThumbsDown, FaComments
+    FaStar, FaThumbsUp, FaThumbsDown, FaComments, FaWallet, FaGift
 } from 'react-icons/fa';
 import {
     ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -24,6 +24,7 @@ import {
     fetchAdminSupportChats,
     replyAdminSupportChat,
     endAdminSupportChat,
+    executeTicketWalletAction,
 } from '../services/adminSupportApi';
 import './AdminSupportDashboard.css';
 
@@ -125,6 +126,10 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
     const [markWaiting, setMarkWaiting] = useState(false);
     const [internalNoteText, setInternalNoteText] = useState('');
     const [statusNote, setStatusNote] = useState('');
+    const [walletActionType, setWalletActionType] = useState('refund'); // 'refund' | 'compensation'
+    const [walletActionAmount, setWalletActionAmount] = useState('');
+    const [walletActionReason, setWalletActionReason] = useState('');
+    const [walletCancelOrder, setWalletCancelOrder] = useState(false);
     const [actionBusy, setActionBusy] = useState(false);
     const [lightboxImg, setLightboxImg] = useState('');
 
@@ -232,6 +237,16 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
             setInternalNoteText('');
             setStatusNote('');
             setMarkWaiting(false);
+            setWalletActionType('refund');
+            setWalletActionAmount(data?.order?.totalAmount ? String(data.order.totalAmount) : '');
+            setWalletActionReason(
+                data?.ticket?.issueCategory
+                    ? `Approved refund for ${data.ticket.issueCategory} (${data.ticket.ticketId})`
+                    : ''
+            );
+            setWalletCancelOrder(
+                Boolean(data?.order && ['Pending', 'Preparing'].includes(data.order.status))
+            );
         } catch (err) {
             toast.error(err.response?.data?.message || 'Could not load ticket details.');
             setSelectedTicketDetail(null);
@@ -266,6 +281,43 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
             loadOverview();
         } catch (err) {
             toast.error(err.response?.data?.message || 'Status update failed.');
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
+    const handleWalletActionSubmit = async (e) => {
+        e.preventDefault();
+        if (!selectedTicketDetail?.ticket?.ticketId) return;
+        const amt = Number(walletActionAmount);
+        if (!Number.isFinite(amt) || amt <= 0) {
+            return toast.error('Enter a valid amount greater than ₹0.');
+        }
+        if (walletActionReason.trim().length < 3) {
+            return toast.error('Please enter a brief reason (shown in email & wallet history).');
+        }
+        setActionBusy(true);
+        try {
+            const res = await executeTicketWalletAction(selectedTicketDetail.ticket.ticketId, {
+                actionType: walletActionType,
+                amount: amt,
+                reason: walletActionReason.trim(),
+                cancelOrder: walletActionType === 'refund' ? walletCancelOrder : false,
+            });
+            toast.success(res.message || 'Credited to customer wallet!');
+            setSelectedTicketDetail((prev) => prev ? {
+                ...prev,
+                ticket: res.ticket || prev.ticket,
+                customer: res.customer ? { ...prev.customer, ...res.customer } : prev.customer,
+                order: res.order || prev.order,
+            } : prev);
+            setWalletActionAmount(walletActionType === 'compensation' ? '' : walletActionAmount);
+            setWalletActionReason('');
+            loadTickets();
+            loadRefunds();
+            loadOverview();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to process wallet credit.');
         } finally {
             setActionBusy(false);
         }
@@ -1209,6 +1261,121 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
                                         />
                                     </div>
                                 </div>
+
+                                {/* Instant Wallet Refund & Compensation Box */}
+                                <form
+                                    className="asd-info-box"
+                                    onSubmit={handleWalletActionSubmit}
+                                    style={{ background: '#F4FBF6', borderColor: '#B7E4C7' }}
+                                >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+                                        <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 7, color: '#1F5C38' }}>
+                                            <FaWallet /> Instant Wallet Refund &amp; Compensation
+                                        </h4>
+                                        <div className="asd-toggle-group">
+                                            <button
+                                                type="button"
+                                                className={`asd-toggle-btn ${walletActionType === 'refund' ? 'active' : ''}`}
+                                                onClick={() => {
+                                                    setWalletActionType('refund');
+                                                    setWalletActionAmount(selectedTicketDetail.order?.totalAmount ? String(selectedTicketDetail.order.totalAmount) : '');
+                                                    setWalletActionReason(`Approved refund for ${selectedTicketDetail.ticket.issueCategory} (${selectedTicketDetail.ticket.ticketId})`);
+                                                }}
+                                            >
+                                                <FaMoneyBillWave style={{ marginRight: 4 }} /> Refund Order
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`asd-toggle-btn ${walletActionType === 'compensation' ? 'active' : ''}`}
+                                                onClick={() => {
+                                                    setWalletActionType('compensation');
+                                                    setWalletActionAmount('20');
+                                                    setWalletActionReason(`Goodwill compensation for ${selectedTicketDetail.ticket.issueCategory}`);
+                                                }}
+                                            >
+                                                <FaGift style={{ marginRight: 4 }} /> Compensation
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <p style={{ margin: '0 0 10px', fontSize: 12, color: '#2D5A3E' }}>
+                                        No automated bank/UPI gateway is connected yet — approving immediately credits the customer&apos;s FoodExpress Wallet, logs detailed history, and sends both an <strong>Email</strong> and <strong>Push Notification</strong>.
+                                    </p>
+
+                                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+                                        {walletActionType === 'refund' && selectedTicketDetail.order?.totalAmount ? (
+                                            <button
+                                                type="button"
+                                                className="asd-btn asd-btn-outline asd-btn-sm"
+                                                onClick={() => setWalletActionAmount(String(selectedTicketDetail.order.totalAmount))}
+                                            >
+                                                Full Order ₹{selectedTicketDetail.order.totalAmount}
+                                            </button>
+                                        ) : null}
+                                        {walletActionType === 'compensation' && [10, 20, 50, 100].map((amt) => (
+                                            <button
+                                                key={amt}
+                                                type="button"
+                                                className="asd-btn asd-btn-outline asd-btn-sm"
+                                                onClick={() => setWalletActionAmount(String(amt))}
+                                            >
+                                                +₹{amt}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <div className="asd-detail-grid" style={{ marginBottom: 8 }}>
+                                        <input
+                                            className="asd-input"
+                                            type="number"
+                                            step="0.01"
+                                            min="1"
+                                            max={walletActionType === 'refund' && selectedTicketDetail.order?.totalAmount ? selectedTicketDetail.order.totalAmount : undefined}
+                                            placeholder="Amount in ₹"
+                                            value={walletActionAmount}
+                                            onChange={(e) => setWalletActionAmount(e.target.value)}
+                                            required
+                                        />
+                                        <input
+                                            className="asd-input"
+                                            type="text"
+                                            placeholder="Reason (shown in Email & Wallet History)..."
+                                            value={walletActionReason}
+                                            onChange={(e) => setWalletActionReason(e.target.value)}
+                                            required
+                                        />
+                                    </div>
+
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                        {walletActionType === 'refund' && selectedTicketDetail.order && ['Pending', 'Preparing'].includes(selectedTicketDetail.order.status) ? (
+                                            <label style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 6, color: '#1F5C38', fontWeight: 600 }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={walletCancelOrder}
+                                                    onChange={(e) => setWalletCancelOrder(e.target.checked)}
+                                                />
+                                                Also cancel Order #{String(selectedTicketDetail.order._id).slice(-6).toUpperCase()} ({selectedTicketDetail.order.status})
+                                            </label>
+                                        ) : (
+                                            <span style={{ fontSize: 12, color: '#2D5A3E' }}>
+                                                Current Wallet: <strong>₹{selectedTicketDetail.customer?.walletBalance ?? 0}</strong>
+                                            </span>
+                                        )}
+
+                                        <button
+                                            type="submit"
+                                            className="asd-btn asd-btn-success"
+                                            disabled={actionBusy}
+                                        >
+                                            {walletActionType === 'refund' ? <FaWallet /> : <FaGift />}
+                                            {actionBusy
+                                                ? 'Crediting...'
+                                                : walletActionType === 'refund'
+                                                    ? `Approve & Refund ₹${walletActionAmount || 0} to Wallet`
+                                                    : `Send ₹${walletActionAmount || 0} Compensation`}
+                                        </button>
+                                    </div>
+                                </form>
 
                                 {/* Customer Conversation */}
                                 <div className="asd-info-box">

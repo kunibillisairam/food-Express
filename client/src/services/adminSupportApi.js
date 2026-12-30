@@ -147,3 +147,12 @@ export const endAdminSupportChat = async (conversationId, token) => {
     );
     return res.data;
 };
+
+export const executeTicketWalletAction = async (ticketId, payload, token) => {
+    const res = await axios.post(
+        `${API_BASE_URL}/api/admin/support/tickets/${encodeURIComponent(ticketId)}/wallet-action`,
+        payload,
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};

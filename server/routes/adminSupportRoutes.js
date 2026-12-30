@@ -95,6 +95,98 @@ const notifyCustomer = async (userId, title, body, data = {}) => {
     }
 };
 
+// Reuse Render-compatible HTTPS email sending (Resend -> Brevo)
+const sendSupportEmail = async ({ to, name = 'Customer', subject, html }) => {
+    if (!to) return { sent: false, method: 'none' };
+    try {
+        if (process.env.RESEND_API_KEY) {
+            const res = await fetch('https://api.resend.com/emails', {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    from: process.env.RESEND_FROM || 'FoodExpress <onboarding@resend.dev>',
+                    to: [to],
+                    subject,
+                    html,
+                }),
+                signal: AbortSignal.timeout(10000),
+            });
+            if (!res.ok) {
+                const errText = await res.text();
+                console.warn(`[Support Email] Resend error (${res.status}): ${errText}`);
+                return { sent: false, method: 'resend_error' };
+            }
+            return { sent: true, method: 'resend' };
+        }
+
+        if (process.env.BREVO_API_KEY) {
+            const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+                method: 'POST',
+                headers: {
+                    'api-key': process.env.BREVO_API_KEY,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    sender: {
+                        name: 'FoodExpress',
+                        email: process.env.EMAIL_USER || 'noreply@foodexpress.app',
+                    },
+                    to: [{ email: to, name }],
+                    subject,
+                    htmlContent: html,
+                }),
+                signal: AbortSignal.timeout(10000),
+            });
+            if (!res.ok) {
+                const errText = await res.text();
+                console.warn(`[Support Email] Brevo error (${res.status}): ${errText}`);
+                return { sent: false, method: 'brevo_error' };
+            }
+            return { sent: true, method: 'brevo' };
+        }
+        return { sent: false, method: 'not_configured' };
+    } catch (err) {
+        console.warn('[Support Email Warning]', err.message);
+        return { sent: false, method: 'error' };
+    }
+};
+
+const buildCreditEmailHtml = ({ username, isCompensation, amount, ticketId, orderShort, reason, newBalance, refId }) => {
+    const heading = isCompensation ? 'Compensation Credited to Your Wallet' : 'Refund Credited to Your Wallet';
+    const badge = isCompensation ? 'COMPENSATION' : 'INSTANT REFUND';
+    const subline = isCompensation
+        ? 'We sincerely apologize for the inconvenience and have added goodwill compensation directly to your FoodExpress Wallet.'
+        : 'Since automated bank/UPI gateway refunds are currently unavailable, we have immediately credited your refund directly to your FoodExpress Wallet.';
+    return `
+        <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; background: #FFF9F2; border: 1px solid #EFE8DF; border-radius: 10px; overflow: hidden;">
+            <div style="background: #F47721; color: #FFFFFF; padding: 20px 24px;">
+                <div style="font-size: 11px; letter-spacing: 1px; font-weight: bold; opacity: 0.9;">FOODEXPRESS SUPPORT • ${badge}</div>
+                <h2 style="margin: 6px 0 0; font-size: 20px;">${heading}</h2>
+            </div>
+            <div style="background: #FFFFFF; padding: 22px 24px; color: #222222;">
+                <p style="margin: 0 0 12px; font-size: 14px;">Hi <strong>${username}</strong>,</p>
+                <p style="margin: 0 0 16px; font-size: 13.5px; color: #555555; line-height: 1.5;">${subline}</p>
+                <div style="background: #FFF9F2; border: 1px solid #EFE8DF; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px;">
+                    <div style="font-size: 24px; font-weight: bold; color: #299B55; margin-bottom: 8px;">+₹${amount}</div>
+                    <div style="font-size: 12.5px; color: #444444; line-height: 1.7;">
+                        <div><strong>Reference:</strong> ${refId}</div>
+                        ${ticketId ? `<div><strong>Ticket ID:</strong> ${ticketId}</div>` : ''}
+                        ${orderShort ? `<div><strong>Order ID:</strong> #${orderShort}</div>` : ''}
+                        <div><strong>Reason:</strong> ${reason}</div>
+                        <div><strong>Updated Wallet Balance:</strong> ₹${newBalance}</div>
+                    </div>
+                </div>
+                <p style="margin: 0; font-size: 12px; color: #777777;">
+                    You can view this credit anytime under <strong>FoodExpress → Wallet → Transaction History</strong>.
+                </p>
+            </div>
+        </div>
+    `;
+};
+
 // GET /api/admin/support/overview -> Real MongoDB KPIs & analytics
 router.get('/overview', async (req, res) => {
     try {
@@ -472,6 +564,226 @@ router.post('/tickets/:ticketId/reply', async (req, res) => {
     }
 });
 
+// POST /api/admin/support/tickets/:ticketId/wallet-action
+// Admin immediately credits Refund OR Compensation directly to customer's FoodExpress Wallet
+// + logs detailed history + sends Email (Brevo/Resend) AND FCM Push Notification
+router.post('/tickets/:ticketId/wallet-action', async (req, res) => {
+    try {
+        const ticket = await findTicketByKey(req.params.ticketId, false);
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: 'Support ticket not found.' });
+        }
+
+        const actionType = String(req.body?.actionType || 'refund').toLowerCase() === 'compensation'
+            ? 'compensation'
+            : 'refund';
+        const isCompensation = actionType === 'compensation';
+        const amount = Math.round(Number(req.body?.amount) * 100) / 100;
+        const reason = String(req.body?.reason || '').trim().slice(0, 500);
+        const cancelOrder = Boolean(req.body?.cancelOrder);
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+            return res.status(400).json({ success: false, message: 'Please enter a valid amount greater than ₹0.' });
+        }
+        if (reason.length < 3) {
+            return res.status(400).json({ success: false, message: 'Please provide a brief reason for this credit.' });
+        }
+
+        const customer = await User.findById(ticket.userId);
+        if (!customer) {
+            return res.status(404).json({ success: false, message: 'Customer account not found.' });
+        }
+
+        // Load linked order if present
+        let orderDoc = null;
+        if (ticket.orderId) {
+            orderDoc = mongoose.Types.ObjectId.isValid(ticket.orderId)
+                ? await Order.findById(ticket.orderId)
+                : await Order.findOne({ orderId: ticket.orderId });
+        }
+
+        if (!isCompensation && orderDoc && amount > Number(orderDoc.totalAmount || 0)) {
+            return res.status(400).json({
+                success: false,
+                message: `Refund amount (₹${amount}) cannot exceed order total (₹${orderDoc.totalAmount}).`
+            });
+        }
+
+        const now = new Date();
+        const orderShort = orderDoc ? String(orderDoc._id).slice(-6).toUpperCase() : (ticket.orderId ? String(ticket.orderId).slice(-6).toUpperCase() : '');
+
+        // Create/update RefundRequest record when actionType is 'refund'
+        let refundDoc = null;
+        let refId = '';
+        if (!isCompensation) {
+            refundDoc = await RefundRequest.findOne({
+                userId: customer._id,
+                ticketId: ticket.ticketId,
+                status: { $in: ['Requested', 'Under Review', 'Approved', 'Processing'] },
+            });
+
+            if (refundDoc) {
+                refId = `WALLET-${refundDoc.refundId}`;
+                refundDoc.requestedAmount = amount;
+                refundDoc.status = 'Completed';
+                refundDoc.transactionReference = refId;
+                refundDoc.adminNote = reason;
+                refundDoc.processedAt = refundDoc.processedAt || now;
+                refundDoc.completedAt = now;
+                refundDoc.history.push({
+                    status: 'Completed',
+                    note: `₹${amount} immediately credited to FoodExpress Wallet for Ticket ${ticket.ticketId}. Reason: ${reason}`,
+                    actor: `${req.authUser.username} (${req.authUser.role})`,
+                    timestamp: now,
+                });
+                pushAudit(refundDoc, req.authUser, 'Ticket Wallet Refund', `₹${amount} credited to ${customer.username} | Ref: ${refId}`);
+                await refundDoc.save();
+            } else {
+                const latest = await RefundRequest.findOne({}, 'refundId').sort({ createdAt: -1 }).lean();
+                let nextNum = 10001;
+                if (latest?.refundId) {
+                    const match = String(latest.refundId).match(/RFD-(\d+)/);
+                    if (match) nextNum = Math.max(10001, Number(match[1]) + 1);
+                }
+                const refundId = `RFD-${nextNum}`;
+                refId = `WALLET-${refundId}`;
+                refundDoc = await RefundRequest.create({
+                    refundId,
+                    userId: customer._id,
+                    userName: customer.username,
+                    orderId: orderDoc ? String(orderDoc._id) : (ticket.orderId || ticket.ticketId),
+                    ticketId: ticket.ticketId,
+                    originalOrderAmount: orderDoc ? Number(orderDoc.totalAmount || amount) : amount,
+                    requestedAmount: amount,
+                    reason,
+                    paymentMethod: 'FOODEXPRESS WALLET',
+                    transactionReference: refId,
+                    status: 'Completed',
+                    adminNote: reason,
+                    processedAt: now,
+                    completedAt: now,
+                    history: [
+                        {
+                            status: 'Completed',
+                            note: `₹${amount} immediately credited to FoodExpress Wallet by Admin for Ticket ${ticket.ticketId}. Reason: ${reason}`,
+                            actor: `${req.authUser.username} (${req.authUser.role})`,
+                            timestamp: now,
+                        },
+                    ],
+                    auditLog: [
+                        {
+                            action: 'Ticket Wallet Refund',
+                            actorId: mongoose.Types.ObjectId.isValid(req.authUser.id) ? req.authUser.id : null,
+                            actorName: req.authUser.username,
+                            actorRole: req.authUser.role,
+                            details: `₹${amount} credited to ${customer.username} | Ref: ${refId}`,
+                            timestamp: now,
+                        },
+                    ],
+                });
+            }
+        } else {
+            refId = `COMP-${ticket.ticketId}-${String(Date.now()).slice(-4)}`;
+        }
+
+        // Cancel linked order if requested and still Pending/Preparing
+        if (!isCompensation && cancelOrder && orderDoc && ['Pending', 'Preparing'].includes(orderDoc.status)) {
+            orderDoc.status = 'Cancelled';
+            await orderDoc.save();
+        }
+
+        // IMMEDIATELY credit the customer's real MongoDB wallet + detailed transaction history
+        customer.walletBalance = Math.round(((Number(customer.walletBalance) || 0) + amount) * 100) / 100;
+        const txDescription = isCompensation
+            ? `Compensation (${refId}) • Ticket ${ticket.ticketId}${orderShort ? ` • Order #${orderShort}` : ''} — ${reason}`
+            : `Refund (${refId}) • Ticket ${ticket.ticketId}${orderShort ? ` • Order #${orderShort}` : ''} — ${reason}`;
+
+        customer.transactions.push({
+            type: 'Credit',
+            amount,
+            description: txDescription,
+            category: 'wallet',
+            date: now,
+        });
+        await customer.save();
+
+        // Update ticket conversation, timeline, and audit log
+        const label = isCompensation ? 'Compensation' : 'Refund';
+        const customerMsg = isCompensation
+            ? `We apologize for the inconvenience. Admin has credited ₹${amount} compensation to your FoodExpress Wallet (${refId}). Reason: ${reason}. Updated Wallet Balance: ₹${customer.walletBalance}.`
+            : `Your refund of ₹${amount} has been approved and immediately credited to your FoodExpress Wallet (${refId})${cancelOrder && orderDoc?.status === 'Cancelled' ? ' and your order has been cancelled' : ''}. Reason: ${reason}. Updated Wallet Balance: ₹${customer.walletBalance}.`;
+
+        ticket.messages.push({
+            senderRole: 'support',
+            senderName: `${req.authUser.username} (Support)`,
+            message: customerMsg,
+            attachments: [],
+            createdAt: now,
+        });
+        ticket.adminResponse = customerMsg;
+        ticket.timeline.push({
+            event: `${label} Credited to Wallet (+₹${amount})`,
+            note: `${reason} (${refId})`,
+            actor: `${req.authUser.username} (${req.authUser.role})`,
+            timestamp: now,
+        });
+        pushAudit(
+            ticket,
+            req.authUser,
+            `${label} Credited to Wallet`,
+            `+₹${amount} to ${customer.username} | ${refId} | New Bal: ₹${customer.walletBalance} | Reason: ${reason}`
+        );
+        await ticket.save();
+
+        // Send BOTH Push Notification AND Email (Brevo / Resend)
+        notifyCustomer(
+            customer._id,
+            isCompensation ? `₹${amount} Compensation Added!` : `₹${amount} Refunded to Wallet!`,
+            `${reason} (Ticket ${ticket.ticketId} • Wallet Balance: ₹${customer.walletBalance})`,
+            { ticketId: ticket.ticketId, url: '/#wallet' }
+        );
+
+        const emailResult = await sendSupportEmail({
+            to: customer.email,
+            name: customer.username,
+            subject: isCompensation
+                ? `FoodExpress: ₹${amount} Compensation Credited to Your Wallet`
+                : `FoodExpress: ₹${amount} Refund Credited to Your Wallet (${ticket.ticketId})`,
+            html: buildCreditEmailHtml({
+                username: customer.username,
+                isCompensation,
+                amount,
+                ticketId: ticket.ticketId,
+                orderShort,
+                reason,
+                newBalance: customer.walletBalance,
+                refId,
+            }),
+        });
+
+        return res.json({
+            success: true,
+            message: `₹${amount} ${label.toLowerCase()} credited to ${customer.username}'s Wallet!${emailResult.sent ? ' Email & notification sent.' : ' Push notification sent.'}`,
+            ticket,
+            customer: {
+                _id: customer._id,
+                username: customer.username,
+                email: customer.email,
+                phone: customer.phone,
+                walletBalance: customer.walletBalance,
+            },
+            order: orderDoc || null,
+            refund: refundDoc,
+            emailSent: emailResult.sent,
+            emailMethod: emailResult.method,
+            newWalletBalance: customer.walletBalance,
+        });
+    } catch (err) {
+        console.error('[Ticket Wallet Action Error]', err);
+        return res.status(500).json({ success: false, message: 'Failed to process wallet credit.', error: err.message });
+    }
+});
+
 // POST /api/admin/support/tickets/:ticketId/internal-notes -> Staff-only note (hidden from customers)
 router.post('/tickets/:ticketId/internal-notes', async (req, res) => {
     try {
@@ -745,14 +1057,30 @@ router.post('/refunds/:refundId/wallet-refund', async (req, res) => {
             customer._id,
             `₹${customAmount} Refunded to Wallet`,
             note || `Your refund ${refund.refundId} (₹${customAmount}) has been added to your FoodExpress Wallet.`,
-            { refundId: refund.refundId, url: '/#refund-support' }
+            { refundId: refund.refundId, url: '/#wallet' }
         );
+        const emailResult = await sendSupportEmail({
+            to: customer.email,
+            name: customer.username,
+            subject: `FoodExpress: ₹${customAmount} Refund Credited to Your Wallet (${refund.refundId})`,
+            html: buildCreditEmailHtml({
+                username: customer.username,
+                isCompensation: false,
+                amount: customAmount,
+                ticketId: refund.ticketId,
+                orderShort: String(refund.orderId || '').slice(-6).toUpperCase(),
+                reason: note || refund.reason || 'Admin approved refund',
+                newBalance: customer.walletBalance,
+                refId: txnRef,
+            }),
+        });
 
         return res.json({
             success: true,
-            message: `₹${customAmount} refunded to ${customer.username}'s FoodExpress Wallet.`,
+            message: `₹${customAmount} refunded to ${customer.username}'s FoodExpress Wallet.${emailResult.sent ? ' Email sent.' : ''}`,
             refund,
             newWalletBalance: customer.walletBalance,
+            emailSent: emailResult.sent,
         });
     } catch (err) {
         console.error('[Wallet Refund Error]', err);
