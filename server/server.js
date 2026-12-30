@@ -77,6 +77,7 @@ const SupportChat = require('./models/SupportChat');
 const createSupportChatRouter = require('./routes/supportChatRoutes');
 const refundRoutes = require('./routes/refundRoutes');
 const adminSupportRoutes = require('./routes/adminSupportRoutes');
+const adminOrderRoutes = require('./routes/adminOrderRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const {
     initRealtime,
@@ -1458,6 +1459,9 @@ app.use('/api/support/refunds', refundRoutes);
 
 // Mount RBAC-protected Admin Support Management Dashboard API
 app.use('/api/admin/support', adminSupportRoutes);
+
+// Mount RBAC-protected Admin Order Management Center API
+app.use('/api/admin/orders', adminOrderRoutes);
 
 // Mount persistent Notifications REST API
 app.use('/api/notifications', notificationRoutes);

@@ -33,6 +33,18 @@ const OrderSchema = new mongoose.Schema({
     walletUsedAmount: { type: Number, default: 0 },
     cashPayableAmount: { type: Number, default: 0 },
     status: { type: String, default: 'Pending' },
+    assignedWorkerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    assignedWorkerName: { type: String, default: '' },
+    assignedWorkerPhone: { type: String, default: '' },
+    priorityOverride: { type: String, enum: ['Auto', 'High', 'Medium', 'Low'], default: 'Auto' },
+    timeline: [
+        {
+            event: { type: String, required: true },
+            note: { type: String, default: '' },
+            actor: { type: String, default: 'System' },
+            timestamp: { type: Date, default: Date.now },
+        }
+    ],
     earnedXp: { type: Number, default: 0 },
     earnedCredits: { type: Number, default: 0 },
     xpUsed: { type: Number, default: 0 },
@@ -42,5 +54,7 @@ const OrderSchema = new mongoose.Schema({
 OrderSchema.index({ userName: 1, createdAt: -1 });
 OrderSchema.index({ status: 1, createdAt: -1 });
 OrderSchema.index({ orderId: 1 });
+OrderSchema.index({ createdAt: -1 });
+OrderSchema.index({ assignedWorkerId: 1, status: 1 });
 
 module.exports = mongoose.model('Order', OrderSchema);

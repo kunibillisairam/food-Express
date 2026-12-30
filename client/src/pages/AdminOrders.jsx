@@ -7,6 +7,7 @@ import CampaignManager from './CampaignManager';
 import CouponManager from './CouponManager';
 import AdminSupportDashboard from './AdminSupportDashboard';
 import AdminRefunds from './AdminRefunds';
+import AdminOrderCenter from './AdminOrderCenter';
 import toast from 'react-hot-toast';
 import { AuthContext } from '../context/AuthContext';
 import { useRealtimeUpdates } from '../hooks/useRealtimeUpdates';
@@ -552,74 +553,10 @@ const AdminOrders = ({ setView }) => {
                         </div>
                     )}
 
-                    {/* Orders View */}
+                    {/* Orders View — Production Real-Time Order Management Center */}
                     {activeTab === 'orders' && (
                         <div className="fade-in">
-                            <h2 className="section-title">Order Management</h2>
-                            <div className="table-card">
-                                <table className="modern-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Order ID</th>
-                                            <th>Customer</th>
-                                            <th>Date</th>
-                                            <th>Amount</th>
-                                            <th>Status</th>
-                                            <th>Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {getFilteredOrders().map(order => {
-                                            const nextStatus = getNextStatus(order.status);
-                                            return (
-                                                <tr key={order._id}>
-                                                    <td>#{order._id.substring(order._id.length - 6)}</td>
-                                                    <td>{order.userName}</td>
-                                                    <td>{new Date(order.createdAt).toLocaleDateString()}</td>
-                                                    <td style={{ fontWeight: 'bold' }}>₹{order.totalAmount}</td>
-                                                    <td>
-                                                        <select
-                                                            value={order.status}
-                                                            onChange={(e) => handleUpdateStatus(order._id, e.target.value)}
-                                                            className={`status-badge ${order.status === 'Delivered' ? 'success' :
-                                                                order.status === 'Cancelled' ? 'danger' : 'pending'
-                                                                }`}
-                                                            style={{ border: 'none', cursor: 'pointer' }}
-                                                        >
-                                                            <option value="Pending">Pending</option>
-                                                            <option value="Preparing">Preparing</option>
-                                                            <option value="Ready">Ready</option>
-                                                            <option value="Out for Delivery">Out for Delivery</option>
-                                                            <option value="Delivered">Delivered</option>
-                                                            <option value="Cancelled">Cancelled</option>
-                                                        </select>
-                                                    </td>
-                                                    <td>
-                                                        <div className="action-btn-group">
-                                                            <button
-                                                                className="table-btn btn-blue"
-                                                                onClick={() => handleProcessNext(order)}
-                                                                disabled={!nextStatus}
-                                                                title={nextStatus ? `Advance to ${nextStatus}` : 'Order Completed'}
-                                                            >
-                                                                {nextStatus ? `➡ ${nextStatus}` : '✅ Completed'}
-                                                            </button>
-                                                            <button
-                                                                className="table-btn btn-red"
-                                                                onClick={() => handleRefund(order._id)}
-                                                                disabled={order.status === 'Delivered' || order.status === 'Cancelled'}
-                                                            >
-                                                                Cancel
-                                                            </button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            )
-                                        })}
-                                        {getFilteredOrders().length === 0 && <tr><td colSpan="6" style={{ textAlign: 'center' }}>No orders found</td></tr>}
-                                    </tbody>
-                                </table>
-                            </div>
+                            <AdminOrderCenter onOpenSupport={() => setActiveTab('support')} />
                         </div>
                     )}
 
