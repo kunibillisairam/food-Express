@@ -6,7 +6,7 @@ import {
 } from 'react-icons/fi';
 import { FaRocket } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
-import LocationPickerModal from '../components/LocationPickerModal';
+const LocationPickerModal = React.lazy(() => import('../components/LocationPickerModal'));
 import SavedAddressesManager from '../components/SavedAddressesManager';
 import './CustomerPages.css';
 
@@ -424,10 +424,14 @@ const Profile = ({ setView }) => {
             </div>
 
             {/* Interactive Map Location Picker Modal */}
-            <LocationPickerModal
-                isOpen={showLocationPicker}
-                onClose={() => setShowLocationPicker(false)}
-            />
+            {showLocationPicker && (
+                <React.Suspense fallback={null}>
+                    <LocationPickerModal
+                        isOpen={showLocationPicker}
+                        onClose={() => setShowLocationPicker(false)}
+                    />
+                </React.Suspense>
+            )}
         </div>
     );
 };

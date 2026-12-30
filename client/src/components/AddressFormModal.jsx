@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FiX, FiHome, FiBriefcase, FiMapPin, FiCrosshair } from 'react-icons/fi';
-import LocationPickerModal from './LocationPickerModal';
+const LocationPickerModal = React.lazy(() => import('./LocationPickerModal'));
 import './SavedAddresses.css';
 
 const ADDRESS_TYPES = [
@@ -320,11 +320,13 @@ const AddressFormModal = ({ isOpen, onClose, onSave, initialAddress = null, user
             </div>
 
             {showMap && (
-                <LocationPickerModal
-                    isOpen={showMap}
-                    onClose={() => setShowMap(false)}
-                    onLocationPicked={handleMapPicked}
-                />
+                <React.Suspense fallback={null}>
+                    <LocationPickerModal
+                        isOpen={showMap}
+                        onClose={() => setShowMap(false)}
+                        onLocationPicked={handleMapPicked}
+                    />
+                </React.Suspense>
             )}
         </>
     );

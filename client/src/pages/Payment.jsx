@@ -6,7 +6,7 @@ import API_BASE_URL from '../config';
 import PaymentProcessing from '../components/PaymentProcessing';
 import { AnimatePresence } from 'framer-motion';
 import useSound from '../hooks/useSound';
-import LocationPickerModal from '../components/LocationPickerModal';
+const LocationPickerModal = React.lazy(() => import('../components/LocationPickerModal'));
 import SavedAddressesManager from '../components/SavedAddressesManager';
 import { toast } from 'react-hot-toast';
 
@@ -328,14 +328,16 @@ const Payment = ({ setView }) => {
 
     if (showAddressPrompt) {
         return (
-            <LocationPickerModal
-                isOpen={showAddressPrompt}
-                onClose={() => setShowAddressPrompt(false)}
-                onAddressSaved={(savedAddr) => {
-                    setMissingAddress(savedAddr);
-                    setShowAddressPrompt(false);
-                }}
-            />
+            <React.Suspense fallback={null}>
+                <LocationPickerModal
+                    isOpen={showAddressPrompt}
+                    onClose={() => setShowAddressPrompt(false)}
+                    onAddressSaved={(savedAddr) => {
+                        setMissingAddress(savedAddr);
+                        setShowAddressPrompt(false);
+                    }}
+                />
+            </React.Suspense>
         );
     }
 

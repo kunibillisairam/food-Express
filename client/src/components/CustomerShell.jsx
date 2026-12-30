@@ -8,7 +8,7 @@ import {
     FiCheck, FiPlus, FiChevronDown, FiBriefcase
 } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
-import LocationPickerModal from './LocationPickerModal';
+const LocationPickerModal = React.lazy(() => import('./LocationPickerModal'));
 import {
     fetchSavedAddresses,
     setDefaultSavedAddress,
@@ -462,14 +462,18 @@ const CustomerShell = ({
                 })}
             </nav>
 
-            <LocationPickerModal
-                isOpen={showLocationPicker}
-                onClose={() => setShowLocationPicker(false)}
-                onAddressSaved={(addr) => {
-                    setGuestAddress(addr);
-                    if (user) syncAddressesFromBackend();
-                }}
-            />
+            {showLocationPicker && (
+                <React.Suspense fallback={null}>
+                    <LocationPickerModal
+                        isOpen={showLocationPicker}
+                        onClose={() => setShowLocationPicker(false)}
+                        onAddressSaved={(addr) => {
+                            setGuestAddress(addr);
+                            if (user) syncAddressesFromBackend();
+                        }}
+                    />
+                </React.Suspense>
+            )}
         </div>
     );
 };

@@ -27,7 +27,9 @@ const DeliveryDashboard = ({ setView }) => {
     // Fetch orders on mount and polling
     useEffect(() => {
         fetchOrders();
-        const interval = setInterval(fetchOrders, 5000);
+        const interval = setInterval(() => {
+            if (!document.hidden) fetchOrders();
+        }, 5000);
         return () => clearInterval(interval);
     }, []);
 

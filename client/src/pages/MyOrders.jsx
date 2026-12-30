@@ -157,7 +157,9 @@ const MyOrders = ({ setView }) => {
             }
             fetchOrders(!Array.isArray(cachedOrders));
             fetchUserRatings();
-            intervalId = setInterval(() => fetchOrders(false), 8000);
+            intervalId = setInterval(() => {
+                if (!document.hidden) fetchOrders(false);
+            }, 8000);
         } else {
             setLoading(false); // If no user, stop loading
         }

@@ -45,7 +45,9 @@ const DeliveryTracker = ({ setView, orderId }) => {
         };
 
         fetchStatus();
-        const interval = setInterval(fetchStatus, 5000);
+        const interval = setInterval(() => {
+            if (!document.hidden) fetchStatus();
+        }, 5000);
         return () => clearInterval(interval);
     }, [orderId]);
 
