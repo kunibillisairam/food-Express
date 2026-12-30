@@ -21,6 +21,21 @@ const attachmentSchema = new mongoose.Schema({
     dataUrl: { type: String, required: true },
 }, { _id: false });
 
+const messageSchema = new mongoose.Schema({
+    senderRole: { type: String, enum: ['customer', 'support'], required: true },
+    senderName: { type: String, required: true, trim: true },
+    message: { type: String, trim: true, default: '', maxlength: 2000 },
+    attachments: { type: [attachmentSchema], default: [] },
+    createdAt: { type: Date, default: Date.now },
+});
+
+const timelineEventSchema = new mongoose.Schema({
+    event: { type: String, required: true, trim: true },
+    note: { type: String, trim: true, default: '' },
+    actor: { type: String, trim: true, default: 'System' },
+    timestamp: { type: Date, default: Date.now },
+}, { _id: false });
+
 const supportTicketSchema = new mongoose.Schema({
     ticketId: { type: String, required: true, unique: true, index: true },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -35,6 +50,8 @@ const supportTicketSchema = new mongoose.Schema({
     requestedResolution: { type: String, enum: RESOLUTIONS, default: 'Support Assistance' },
     status: { type: String, enum: TICKET_STATUSES, default: 'Open', index: true },
     adminResponse: { type: String, trim: true, default: '' },
+    messages: { type: [messageSchema], default: [] },
+    timeline: { type: [timelineEventSchema], default: [] },
     reopenedCount: { type: Number, default: 0 },
 }, { timestamps: true });
 

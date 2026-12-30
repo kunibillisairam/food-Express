@@ -623,9 +623,9 @@ const Support = ({ setView }) => {
                         <button
                             type="button"
                             className="fe-sup-link-btn"
-                            onClick={() => openIssueForm(null, 'Other Issues')}
+                            onClick={() => setView('support-tickets')}
                         >
-                            + New ticket
+                            View all tickets →
                         </button>
                     </div>
 

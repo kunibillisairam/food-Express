@@ -1,0 +1,417 @@
+/* =========================================================
+   FoodExpress Support Ticket Tracking System (Phase 3)
+   ========================================================= */
+
+.fe-tkts-page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding-bottom: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.fe-tkts-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.fe-tkts-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.fe-tkts-back-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid #EFE8DF;
+    background: #FFFFFF;
+    color: #222222;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.fe-tkts-back-btn:hover {
+    background: #FFF2E5;
+    border-color: #F4C7A1;
+    color: #C2520A;
+}
+
+.fe-tkts-header h1 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    color: #222222;
+}
+
+.fe-tkts-header p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: #777777;
+}
+
+.fe-tkts-toolbar {
+    background: #FFFFFF;
+    border: 1px solid #EFE8DF;
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.fe-tkts-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.fe-tkts-tab {
+    border: 1px solid #EFE8DF;
+    background: #FFF9F2;
+    color: #555555;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.fe-tkts-tab.active {
+    background: #F47721;
+    border-color: #F47721;
+    color: #FFFFFF;
+}
+
+.fe-tkts-search {
+    position: relative;
+    flex: 1;
+    min-width: 210px;
+    max-width: 300px;
+}
+
+.fe-tkts-search-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #888888;
+    font-size: 14px;
+}
+
+.fe-tkts-search input {
+    width: 100%;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid #E5DBD0;
+    padding: 0 12px 0 33px;
+    font-size: 13px;
+    color: #222222;
+    font-family: inherit;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.fe-tkts-search input:focus {
+    border-color: #F47721;
+}
+
+.fe-tkts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.fe-tkt-row {
+    background: #FFFFFF;
+    border: 1px solid #EFE8DF;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    width: 100%;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fe-tkt-row:hover {
+    border-color: #F47721;
+    box-shadow: 0 6px 16px rgba(40, 30, 20, 0.06);
+}
+
+.fe-tkt-row-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: #FFF2E5;
+    color: #F47721;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.fe-tkt-row-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.fe-tkt-row-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.fe-tkt-row-id {
+    font-size: 14px;
+    font-weight: 700;
+    color: #222222;
+}
+
+.fe-tkt-row-cat {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #555555;
+}
+
+.fe-tkt-row-desc {
+    margin: 3px 0 5px;
+    font-size: 12.5px;
+    color: #666666;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fe-tkt-row-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 11.5px;
+    color: #888888;
+}
+
+.fe-tkt-row-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+/* Detail View Grid */
+.fe-tkt-detail-grid {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 16px;
+    align-items: start;
+}
+
+.fe-tkt-card {
+    background: #FFFFFF;
+    border: 1px solid #EFE8DF;
+    border-radius: 12px;
+    padding: 18px;
+    box-sizing: border-box;
+}
+
+.fe-tkt-card h2 {
+    margin: 0 0 12px;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: #222222;
+}
+
+.fe-tkt-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #F2ECE4;
+}
+
+.fe-tkt-meta-item {
+    background: #FFF9F2;
+    border: 1px solid #F2E7DA;
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+.fe-tkt-meta-item span {
+    display: block;
+    font-size: 10.5px;
+    color: #777777;
+    font-weight: 600;
+}
+
+.fe-tkt-meta-item strong {
+    font-size: 13px;
+    color: #222222;
+}
+
+/* Real Chronological Timeline */
+.fe-tkt-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding-left: 6px;
+}
+
+.fe-tkt-tl-item {
+    position: relative;
+    padding: 0 0 16px 22px;
+    border-left: 2px solid #F4C7A1;
+}
+
+.fe-tkt-tl-item:last-child {
+    border-left-color: transparent;
+    padding-bottom: 2px;
+}
+
+.fe-tkt-tl-dot {
+    position: absolute;
+    left: -7px;
+    top: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #F47721;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 0 2px #F4C7A1;
+}
+
+.fe-tkt-tl-event {
+    font-size: 13px;
+    font-weight: 700;
+    color: #222222;
+}
+
+.fe-tkt-tl-note {
+    font-size: 12px;
+    color: #555555;
+    margin-top: 2px;
+    line-height: 1.4;
+}
+
+.fe-tkt-tl-time {
+    font-size: 11px;
+    color: #888888;
+    margin-top: 2px;
+}
+
+/* Conversation Messages */
+.fe-tkt-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.fe-tkt-msg {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #EFE8DF;
+    background: #FFF9F2;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.fe-tkt-msg.support {
+    background: #EEF9F2;
+    border-color: #BFE6CC;
+}
+
+.fe-tkt-msg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-size: 11.5px;
+}
+
+.fe-tkt-msg-head strong {
+    color: #222222;
+}
+
+.fe-tkt-msg-head span {
+    color: #777777;
+}
+
+/* Reply & Reopen Forms */
+.fe-tkt-reply-box {
+    border-top: 1px solid #EFE8DF;
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.fe-tkt-reply-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.fe-tkt-reopen-box {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    background: #FFF6EB;
+    border: 1px solid #F4D8BC;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+@media (max-width: 900px) {
+    .fe-tkt-detail-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .fe-tkt-row {
+        flex-wrap: wrap;
+    }
+
+    .fe-tkt-row-right {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+    }
+
+    .fe-tkt-meta-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .fe-tkts-search {
+        max-width: 100%;
+    }
+}

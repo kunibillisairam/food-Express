@@ -10,7 +10,6 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_ATTACHMENTS = 3;
 const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
 
-// Generate sequential unique Ticket ID (e.g. TKT-10001)
 const generateTicketId = async () => {
     const latest = await SupportTicket.findOne({}, 'ticketId')
         .sort({ createdAt: -1 })
@@ -24,7 +23,6 @@ const generateTicketId = async () => {
         }
     }
 
-    // Double-check uniqueness in case of simultaneous submissions
     for (let attempt = 0; attempt < 5; attempt++) {
         const candidate = `TKT-${nextNum + attempt}`;
         const exists = await SupportTicket.exists({ ticketId: candidate });
@@ -33,7 +31,6 @@ const generateTicketId = async () => {
     return `TKT-${Date.now().toString().slice(-6)}`;
 };
 
-// Validate & sanitize base64 image attachments
 const validateAttachments = (rawList) => {
     if (!Array.isArray(rawList) || rawList.length === 0) {
         return { valid: true, attachments: [] };
@@ -55,7 +52,6 @@ const validateAttachments = (rawList) => {
         if (!dataUrl.startsWith(`data:${mimeType};base64,`)) {
             return { valid: false, message: 'Invalid image data format.' };
         }
-        // Estimate decoded byte size from base64 length
         const base64Part = dataUrl.split(',')[1] || '';
         const approxBytes = Math.ceil((base64Part.length * 3) / 4);
         if (approxBytes > MAX_FILE_BYTES || size > MAX_FILE_BYTES) {
@@ -73,10 +69,45 @@ const validateAttachments = (rawList) => {
     return { valid: true, attachments: clean };
 };
 
-// All routes require valid authentication
+// Backfill real-only timeline entries for older tickets created before Phase 3
+const normalizeTicketForResponse = (ticketObj) => {
+    if (!ticketObj) return ticketObj;
+    const timeline = Array.isArray(ticketObj.timeline) ? [...ticketObj.timeline] : [];
+    if (timeline.length === 0 && ticketObj.createdAt) {
+        timeline.push({
+            event: 'Complaint Submitted',
+            note: ticketObj.issueCategory || 'Support request created',
+            actor: ticketObj.userName || 'Customer',
+            timestamp: ticketObj.createdAt,
+        });
+        if (ticketObj.adminResponse) {
+            timeline.push({
+                event: 'Support Response',
+                note: 'Support team responded to your request',
+                actor: 'FoodExpress Support',
+                timestamp: ticketObj.updatedAt || ticketObj.createdAt,
+            });
+        }
+        if (ticketObj.status === 'Resolved' || ticketObj.status === 'Closed') {
+            timeline.push({
+                event: ticketObj.status,
+                note: `Ticket marked as ${ticketObj.status}`,
+                actor: 'FoodExpress Support',
+                timestamp: ticketObj.updatedAt || ticketObj.createdAt,
+            });
+        }
+    }
+    return {
+        ...ticketObj,
+        messages: Array.isArray(ticketObj.messages) ? ticketObj.messages : [],
+        timeline: timeline.sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0)),
+    };
+};
+
+// All routes require authentication
 router.use(requireAuth);
 
-// POST /api/support/tickets -> Create a new support ticket for an order or general inquiry
+// POST /api/support/tickets -> Create a new support ticket
 router.post('/', async (req, res) => {
     try {
         const {
@@ -112,7 +143,6 @@ router.post('/', async (req, res) => {
             return res.status(400).json({ success: false, message: attCheck.message });
         }
 
-        // Verify ownership if an orderId is supplied
         let verifiedOrderId = null;
         if (orderId && String(orderId).trim()) {
             const rawOrderId = String(orderId).trim();
@@ -133,6 +163,7 @@ router.post('/', async (req, res) => {
         }
 
         const ticketId = await generateTicketId();
+        const now = new Date();
         const ticket = await SupportTicket.create({
             ticketId,
             userId: req.authUser.id,
@@ -146,12 +177,27 @@ router.post('/', async (req, res) => {
             attachments: attCheck.attachments,
             requestedResolution: cleanResolution,
             status: 'Open',
+            messages: [],
+            timeline: [
+                {
+                    event: 'Complaint Submitted',
+                    note: `${cleanCategory} (${cleanResolution})`,
+                    actor: req.authUser.username,
+                    timestamp: now,
+                },
+                {
+                    event: 'Ticket Received',
+                    note: `Ticket ${ticketId} has been logged in our support queue.`,
+                    actor: 'FoodExpress Support',
+                    timestamp: new Date(now.getTime() + 500),
+                },
+            ],
         });
 
         return res.status(201).json({
             success: true,
             message: `Support ticket ${ticket.ticketId} submitted successfully.`,
-            ticket,
+            ticket: normalizeTicketForResponse(ticket.toObject()),
         });
     } catch (err) {
         console.error('[SupportTicket Create Error]', err);
@@ -159,20 +205,23 @@ router.post('/', async (req, res) => {
     }
 });
 
-// GET /api/support/tickets/my-tickets -> Fetch only the logged-in customer's tickets
+// GET /api/support/tickets/my-tickets -> Logged-in customer's tickets only
 router.get('/my-tickets', async (req, res) => {
     try {
         const tickets = await SupportTicket.find({ userId: req.authUser.id })
-            .sort({ createdAt: -1 })
+            .sort({ updatedAt: -1, createdAt: -1 })
             .lean();
-        return res.json({ success: true, tickets });
+        return res.json({
+            success: true,
+            tickets: tickets.map(normalizeTicketForResponse),
+        });
     } catch (err) {
         console.error('[SupportTicket List Error]', err);
         return res.status(500).json({ success: false, message: 'Failed to fetch support tickets.', error: err.message });
     }
 });
 
-// GET /api/support/tickets/:ticketId -> Fetch single ticket (owner only)
+// GET /api/support/tickets/:ticketId -> Owner-only ticket detail
 router.get('/:ticketId', async (req, res) => {
     try {
         const key = String(req.params.ticketId || '').trim();
@@ -186,16 +235,84 @@ router.get('/:ticketId', async (req, res) => {
         if (String(ticket.userId) !== String(req.authUser.id)) {
             return res.status(403).json({ success: false, message: 'Access denied to this support ticket.' });
         }
-        return res.json({ success: true, ticket });
+        return res.json({ success: true, ticket: normalizeTicketForResponse(ticket) });
     } catch (err) {
         return res.status(500).json({ success: false, message: 'Failed to load support ticket.', error: err.message });
     }
 });
 
-// PATCH /api/support/tickets/:ticketId/reopen -> Reopen a Resolved or Closed ticket (owner only)
+// POST /api/support/tickets/:ticketId/reply -> Customer reply + optional evidence upload (owner only)
+router.post('/:ticketId/reply', async (req, res) => {
+    try {
+        const key = String(req.params.ticketId || '').trim();
+        const { message = '', attachments = [] } = req.body || {};
+        const cleanMsg = String(message || '').trim();
+
+        const attCheck = validateAttachments(attachments);
+        if (!attCheck.valid) {
+            return res.status(400).json({ success: false, message: attCheck.message });
+        }
+        if (!cleanMsg && attCheck.attachments.length === 0) {
+            return res.status(400).json({ success: false, message: 'Please type a reply or attach an evidence photo.' });
+        }
+        if (cleanMsg.length > 2000) {
+            return res.status(400).json({ success: false, message: 'Reply must be 2000 characters or fewer.' });
+        }
+
+        let ticket = await SupportTicket.findOne({ ticketId: key });
+        if (!ticket && mongoose.Types.ObjectId.isValid(key)) {
+            ticket = await SupportTicket.findById(key);
+        }
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: 'Support ticket not found.' });
+        }
+        if (String(ticket.userId) !== String(req.authUser.id)) {
+            return res.status(403).json({ success: false, message: 'You can only reply to your own tickets.' });
+        }
+        if (ticket.status === 'Closed') {
+            return res.status(400).json({ success: false, message: 'This ticket is closed. Reopen it to send a reply.' });
+        }
+
+        const now = new Date();
+        ticket.messages.push({
+            senderRole: 'customer',
+            senderName: req.authUser.username,
+            message: cleanMsg,
+            attachments: attCheck.attachments,
+            createdAt: now,
+        });
+
+        ticket.timeline.push({
+            event: 'Customer Reply',
+            note: cleanMsg
+                ? `${cleanMsg.slice(0, 80)}${cleanMsg.length > 80 ? '...' : ''}`
+                : `Uploaded ${attCheck.attachments.length} additional evidence photo(s).`,
+            actor: req.authUser.username,
+            timestamp: now,
+        });
+
+        if (ticket.status === 'Waiting for Customer') {
+            ticket.status = 'In Progress';
+        }
+
+        await ticket.save();
+        return res.json({
+            success: true,
+            message: 'Reply sent to FoodExpress Support.',
+            ticket: normalizeTicketForResponse(ticket.toObject()),
+        });
+    } catch (err) {
+        console.error('[SupportTicket Reply Error]', err);
+        return res.status(500).json({ success: false, message: 'Failed to send reply.', error: err.message });
+    }
+});
+
+// PATCH /api/support/tickets/:ticketId/reopen -> Reopen a Resolved/Closed ticket with reason (owner only)
 router.patch('/:ticketId/reopen', async (req, res) => {
     try {
         const key = String(req.params.ticketId || '').trim();
+        const reason = String(req.body?.reason || '').trim();
+
         let ticket = await SupportTicket.findOne({ ticketId: key });
         if (!ticket && mongoose.Types.ObjectId.isValid(key)) {
             ticket = await SupportTicket.findById(key);
@@ -209,15 +326,32 @@ router.patch('/:ticketId/reopen', async (req, res) => {
         if (!['Resolved', 'Closed'].includes(ticket.status)) {
             return res.status(400).json({ success: false, message: 'Only Resolved or Closed tickets can be reopened.' });
         }
+        if (reason.length < 5) {
+            return res.status(400).json({ success: false, message: 'Please provide a brief reason (at least 5 characters) to reopen.' });
+        }
 
+        const now = new Date();
         ticket.status = 'Open';
         ticket.reopenedCount = Number(ticket.reopenedCount || 0) + 1;
+        ticket.messages.push({
+            senderRole: 'customer',
+            senderName: req.authUser.username,
+            message: `Ticket reopened: ${reason}`,
+            attachments: [],
+            createdAt: now,
+        });
+        ticket.timeline.push({
+            event: 'Ticket Reopened',
+            note: reason.slice(0, 160),
+            actor: req.authUser.username,
+            timestamp: now,
+        });
         await ticket.save();
 
         return res.json({
             success: true,
             message: `Ticket ${ticket.ticketId} has been reopened.`,
-            ticket,
+            ticket: normalizeTicketForResponse(ticket.toObject()),
         });
     } catch (err) {
         return res.status(500).json({ success: false, message: 'Failed to reopen ticket.', error: err.message });
