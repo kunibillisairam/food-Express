@@ -405,7 +405,7 @@ const MyOrders = ({ setView }) => {
                                 background: order.status === 'Pending' ? '#fff0f1' : order.status === 'Cancelled' ? '#f1f2f6' : '#e1ffec',
                                 color: order.status === 'Pending' ? '#ff4757' : order.status === 'Cancelled' ? '#777' : '#2ed573'
                             }}>
-                                {order.status}
+                                {order.status === 'Pending' ? 'Placed' : order.status}
                             </span>
                             <div style={{ marginTop: '0.5rem', fontWeight: 'bold', fontSize: '1.2rem' }}>₹{order.totalAmount}</div>
                         </div>
