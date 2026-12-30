@@ -1185,12 +1185,31 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
                                             <>
                                                 <div className="asd-info-row"><span>Order ID</span><strong>#{String(selectedTicketDetail.order._id).slice(-6).toUpperCase()}</strong></div>
                                                 <div className="asd-info-row"><span>Total</span><strong>₹{selectedTicketDetail.order.totalAmount}</strong></div>
-                                                <div className="asd-info-row"><span>Payment</span><span>{selectedTicketDetail.order.paymentMethod}{selectedTicketDetail.refundPolicy?.isSplitCodWallet ? ' + Wallet Split' : ''}</span></div>
-                                                {selectedTicketDetail.refundPolicy?.isSplitCodWallet && (
+                                                <div className="asd-info-row">
+                                                    <span>Payment</span>
+                                                    <span>
+                                                        {String(selectedTicketDetail.order.paymentMethod || '').toUpperCase()}
+                                                        {selectedTicketDetail.refundPolicy?.isSplitCodWallet ? ' + Wallet Split' : ''}
+                                                    </span>
+                                                </div>
+                                                {selectedTicketDetail.refundPolicy?.isCod ? (
                                                     <>
-                                                        <div className="asd-info-row"><span>Paid via Wallet</span><strong style={{ color: '#299B55' }}>₹{selectedTicketDetail.refundPolicy.walletUsedAmount}</strong></div>
-                                                        <div className="asd-info-row"><span>Cash Payable</span><strong style={{ color: '#E96612' }}>₹{selectedTicketDetail.refundPolicy.cashPayableAmount}</strong></div>
+                                                        <div className="asd-info-row">
+                                                            <span>Wallet Paid</span>
+                                                            <strong style={{ color: '#299B55' }}>₹{selectedTicketDetail.refundPolicy.walletUsedAmount || 0}</strong>
+                                                        </div>
+                                                        <div className="asd-info-row">
+                                                            <span>COD Payable</span>
+                                                            <strong style={{ color: '#E96612' }}>
+                                                                ₹{selectedTicketDetail.refundPolicy.cashPayableAmount ?? Math.max(0, Number(selectedTicketDetail.order.totalAmount || 0) - Number(selectedTicketDetail.refundPolicy.walletUsedAmount || 0))}
+                                                            </strong>
+                                                        </div>
                                                     </>
+                                                ) : (
+                                                    <div className="asd-info-row">
+                                                        <span>Paid ({String(selectedTicketDetail.order.paymentMethod || '').toUpperCase()})</span>
+                                                        <strong style={{ color: '#299B55' }}>₹{selectedTicketDetail.order.totalAmount}</strong>
+                                                    </div>
                                                 )}
                                                 <div className="asd-info-row"><span>Status</span><span>{selectedTicketDetail.order.status}</span></div>
                                             </>

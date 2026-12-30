@@ -871,19 +871,30 @@ app.post('/api/admin/users/:id/transaction', async (req, res) => {
     }
 });
 
-// PUT /api/orders/:id/cancel -> Cancel an order
+// PUT /api/orders/:id/cancel -> Cancel an order anytime BEFORE Delivered (user or admin)
+// Immediately refunds paid Wallet / UPI / Card (or split COD wallet part) into customer's Wallet
+// Sends Email + Push ONLY to that specific customer, and a separate Push alert ONLY to admins
 app.put('/api/orders/:id/cancel', async (req, res) => {
     try {
         const { id } = req.params;
+        const cancelledBy = String(req.body?.cancelledBy || 'Customer').trim();
         const order = await Order.findById(id);
         if (!order) {
             return res.status(404).json({ message: 'Order not found' });
         }
 
-        if (order.status !== 'Cancelled') {
+        if (order.status === 'Delivered') {
+            return res.status(400).json({ message: 'Delivered orders cannot be cancelled. Please raise a support ticket instead.' });
+        }
+
+        let refundedAmount = 0;
+        const orderShort = String(order._id).slice(-6).toUpperCase();
+        const method = String(order.paymentMethod || '').toLowerCase();
+        const alreadyCancelled = order.status === 'Cancelled';
+
+        if (!alreadyCancelled) {
             order.status = 'Cancelled';
 
-            // Deduct XP and Credits back
             const user = await User.findOne({ username: order.userName });
             if (user) {
                 user.xp = Math.max(0, (user.xp || 0) - (order.earnedXp || 0));
@@ -896,20 +907,26 @@ app.put('/api/orders/:id/cancel', async (req, res) => {
                     user.xpHistory.push({
                         type: 'Refunded',
                         xp: order.xpUsed,
-                        description: `Refunded ${order.xpUsed} XP for cancelled order ${order._id}`,
+                        description: `Refunded ${order.xpUsed} XP for cancelled order #${orderShort}`,
                         rupeeValue: refundCredits,
                         date: new Date()
                     });
                 }
 
-                // Refund wallet balance if paymentMethod was wallet
-                if (order.paymentMethod === 'wallet') {
-                    user.walletBalance = (user.walletBalance || 0) + order.totalAmount;
+                // Compute exact paid amount to credit immediately to customer's FoodExpress Wallet
+                if (method === 'wallet' || method === 'upi' || method === 'card') {
+                    refundedAmount = Math.round(Number(order.totalAmount || 0) * 100) / 100;
+                } else if (method === 'cod' && Number(order.walletUsedAmount || 0) > 0) {
+                    refundedAmount = Math.round(Math.min(Number(order.walletUsedAmount), Number(order.totalAmount || 0)) * 100) / 100;
+                }
+
+                if (refundedAmount > 0) {
+                    user.walletBalance = Math.round(((Number(user.walletBalance) || 0) + refundedAmount) * 100) / 100;
                     user.transactions.push({
                         type: 'Credit',
-                        amount: order.totalAmount,
+                        amount: refundedAmount,
                         category: 'wallet',
-                        description: `Refund for cancelled order ${order._id}`,
+                        description: `Auto-Refund (Order Cancelled) • Order #${orderShort} — Paid via ${method.toUpperCase()}`,
                         date: new Date()
                     });
                 }
@@ -921,17 +938,97 @@ app.put('/api/orders/:id/cancel', async (req, res) => {
                     user.xpHistory.push({
                         type: 'Deducted',
                         xp: order.earnedXp || Math.round((order.earnedCredits || 0) * 10),
-                        description: `Deducted ${order.earnedXp || Math.round((order.earnedCredits || 0) * 10)} XP for cancelled order ${order._id}`,
+                        description: `Deducted ${order.earnedXp || Math.round((order.earnedCredits || 0) * 10)} XP for cancelled order #${orderShort}`,
                         rupeeValue: order.earnedCredits || 0,
                         date: new Date()
                     });
                 }
                 await user.save();
+
+                // 1) Send Push Notification ONLY to THIS specific customer (NOT all users)
+                if (admin.apps && admin.apps.length > 0) {
+                    const userTokens = Array.from(new Set([
+                        ...(Array.isArray(user.fcmTokens) ? user.fcmTokens : []),
+                        ...(user.fcmToken ? [user.fcmToken] : [])
+                    ].filter(Boolean)));
+                    if (userTokens.length > 0) {
+                        const custTitle = refundedAmount > 0
+                            ? `Order #${orderShort} Cancelled • ₹${refundedAmount} Refunded`
+                            : `Order #${orderShort} Cancelled`;
+                        const custBody = refundedAmount > 0
+                            ? `₹${refundedAmount} (${method.toUpperCase()}) has been credited immediately to your FoodExpress Wallet.`
+                            : `Your Cash on Delivery order #${orderShort} has been cancelled. No amount was charged.`;
+                        admin.messaging().sendEachForMulticast({
+                            tokens: userTokens,
+                            notification: { title: custTitle, body: custBody },
+                            data: { url: refundedAmount > 0 ? '/#wallet' : '/#my-orders', orderId: String(order._id) }
+                        }).catch(err => console.warn('[Cancel Customer Push Warning]', err.message));
+                    }
+                }
+
+                // 2) Send Email ONLY to THIS specific customer
+                if (user.email) {
+                    const emailHtml = `
+                        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #FFF9F2; border: 1px solid #EFE8DF; border-radius: 10px; overflow: hidden;">
+                            <div style="background: #F47721; color: #FFFFFF; padding: 18px 22px;">
+                                <div style="font-size: 11px; font-weight: bold; letter-spacing: 1px;">FOODEXPRESS ORDER UPDATE</div>
+                                <h2 style="margin: 6px 0 0; font-size: 19px;">Order #${orderShort} Cancelled</h2>
+                            </div>
+                            <div style="background: #FFFFFF; padding: 20px 22px; color: #222222; font-size: 13.5px; line-height: 1.55;">
+                                <p style="margin: 0 0 12px;">Hi <strong>${user.username}</strong>,</p>
+                                <p style="margin: 0 0 14px;">Your order <strong>#${orderShort}</strong> (${order.paymentMethod.toUpperCase()} · ₹${order.totalAmount}) has been cancelled.</p>
+                                ${refundedAmount > 0 ? `
+                                    <div style="background: #E9F7EF; border: 1px solid #B7E4C7; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; color: #1F5C38;">
+                                        <strong>+₹${refundedAmount}</strong> has been credited immediately to your <strong>FoodExpress Wallet</strong>.<br/>
+                                        Updated Wallet Balance: <strong>₹${user.walletBalance}</strong>
+                                    </div>
+                                ` : `
+                                    <div style="background: #FFF2E5; border: 1px solid #F2D8C0; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;">
+                                        Since this was a Cash on Delivery order with no online/wallet payment made, <strong>₹0</strong> was charged.
+                                    </div>
+                                `}
+                                <p style="margin: 0; font-size: 12px; color: #777777;">Thank you for ordering with FoodExpress.</p>
+                            </div>
+                        </div>
+                    `;
+                    sendEmailMessage({
+                        to: user.email,
+                        name: user.username,
+                        subject: refundedAmount > 0
+                            ? `FoodExpress: Order #${orderShort} Cancelled — ₹${refundedAmount} Credited to Wallet`
+                            : `FoodExpress: Order #${orderShort} Cancelled`,
+                        html: emailHtml
+                    }).catch(err => console.warn('[Cancel Customer Email Warning]', err.message));
+                }
+
+                // 3) Notify ONLY ADMINS immediately (never broadcast to all customers)
+                if (admin.apps && admin.apps.length > 0) {
+                    const admins = await User.find({ role: 'admin' }).select('fcmTokens fcmToken').lean();
+                    const adminTokens = Array.from(new Set(
+                        admins.flatMap(a => [
+                            ...(Array.isArray(a.fcmTokens) ? a.fcmTokens : []),
+                            ...(a.fcmToken ? [a.fcmToken] : [])
+                        ]).filter(Boolean)
+                    ));
+                    if (adminTokens.length > 0) {
+                        admin.messaging().sendEachForMulticast({
+                            tokens: adminTokens,
+                            notification: {
+                                title: `Order #${orderShort} Cancelled (${cancelledBy})`,
+                                body: `${user.username} • ₹${order.totalAmount} (${method.toUpperCase()})${refundedAmount > 0 ? ` • ₹${refundedAmount} auto-refunded to wallet` : ''}`
+                            },
+                            data: { url: '/#admin-orders', orderId: String(order._id) }
+                        }).catch(err => console.warn('[Cancel Admin Push Warning]', err.message));
+                    }
+                }
             }
         }
 
         const updatedOrder = await order.save();
-        res.json(updatedOrder);
+        res.json({
+            ...updatedOrder.toObject(),
+            refundedAmount
+        });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

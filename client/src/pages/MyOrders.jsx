@@ -280,15 +280,17 @@ const MyOrders = ({ setView }) => {
         }
     };
 
-    const handleCancel = async (orderId, amount) => {
-        if (!window.confirm('Are you sure you want to cancel this order? Amount will be refunded to your wallet.')) return;
+    const handleCancel = async (orderId) => {
+        if (!window.confirm('Are you sure you want to cancel this order? Any paid Wallet/UPI/Card amount will be refunded immediately to your FoodExpress Wallet.')) return;
 
         setCancellingId(orderId);
         try {
-            console.log(`Attempting to cancel order: ${orderId} at ${API_BASE_URL}`);
-            const response = await axios.put(`${API_BASE_URL}/api/orders/${orderId}/cancel`);
+            const response = await axios.put(`${API_BASE_URL}/api/orders/${orderId}/cancel`, {
+                cancelledBy: 'Customer'
+            });
 
             if (response.status === 200) {
+                const refunded = Number(response.data?.refundedAmount || 0);
                 // Update local state immediately
                 setOrders(prev => prev.map(o => o._id === orderId ? { ...o, status: 'Cancelled' } : o));
 
@@ -302,12 +304,16 @@ const MyOrders = ({ setView }) => {
                     console.error("Failed to sync user data", e);
                 }
 
-                alert('✅ Order cancelled successfully! XP/Credits updated.');
+                toast.success(
+                    refunded > 0
+                        ? `Order cancelled! ₹${refunded} refunded immediately to your Wallet.`
+                        : 'Order cancelled successfully.'
+                );
             }
         } catch (err) {
             console.error("Cancel Error:", err);
             const errorMsg = err.response ? err.response.data.message || err.response.statusText : err.message;
-            alert(`❌ Failed to cancel order. \nReason: ${errorMsg}`);
+            toast.error(`Failed to cancel order: ${errorMsg}`);
 
             // If the error suggests status changed, force a refresh
             if (err.response && (err.response.status === 400 || err.response.status === 404)) {
@@ -402,9 +408,9 @@ const MyOrders = ({ setView }) => {
                                 🚀 Track
                             </button>
 
-                            {order.status === 'Pending' && (
+                            {order.status !== 'Delivered' && order.status !== 'Cancelled' && (
                                 <button
-                                    onClick={() => handleCancel(order._id, order.totalAmount)}
+                                    onClick={() => handleCancel(order._id)}
                                     disabled={cancellingId === order._id}
                                     style={{
                                         background: cancellingId === order._id ? '#7f8c8d' : '#ff4757',
