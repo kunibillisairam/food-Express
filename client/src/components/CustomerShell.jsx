@@ -1,6 +1,7 @@
 import React, { useContext, useState, useEffect, useRef } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { CartContext } from '../context/CartContext';
+import NotificationDropdown from './NotificationDropdown';
 import {
     FiHome, FiShoppingBag, FiHeart, FiTag, FiCreditCard,
     FiUser, FiHeadphones, FiLogOut, FiGift, FiSearch,
@@ -403,14 +404,7 @@ const CustomerShell = ({
                                 <span>{user.xp || 0} XP</span>
                             </button>
                         )}
-                        <button
-                            type="button"
-                            className="fe-icon-btn"
-                            aria-label="Notifications"
-                            onClick={() => setView(user ? 'my-orders' : 'login')}
-                        >
-                            <FiBell />
-                        </button>
+                        <NotificationDropdown setView={setView} />
                         <button
                             type="button"
                             className="fe-icon-btn fe-cart-btn"

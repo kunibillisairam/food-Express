@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
+import { useRealtimeUpdates } from '../hooks/useRealtimeUpdates';
 import {
     FaHeadset, FaSync, FaTicketAlt, FaFolderOpen, FaSpinner,
     FaCheckCircle, FaMoneyBillWave, FaClock, FaSearch, FaTimes,
@@ -226,6 +227,22 @@ const AdminSupportDashboard = ({ onOpenRefunds }) => {
     useEffect(() => {
         refreshAll();
     }, [refreshAll]);
+
+    // Real-time Support Hub updates (new tickets, customer replies, reopened, refunds)
+    useRealtimeUpdates({
+        'ticket:new': () => { loadTickets(); loadOverview(); },
+        'ticket:updated': () => { loadTickets(); loadOverview(); },
+        'ticket:message': (data) => {
+            loadTickets();
+            loadOverview();
+            if (data?.ticket?.ticketId) {
+                setSelectedTicketDetail((prev) => prev?.ticket?.ticketId === data.ticket.ticketId ? { ...prev, ticket: data.ticket } : prev);
+            }
+        },
+        'ticket:reopened': () => { loadTickets(); loadOverview(); },
+        'refund:requested': () => { loadRefunds(); loadOverview(); },
+        'refund:completed': () => { loadRefunds(); loadOverview(); },
+    }, () => refreshAll());
 
     const openTicketModal = async (ticketId) => {
         setDetailLoading(true);

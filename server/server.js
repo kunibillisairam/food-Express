@@ -77,6 +77,15 @@ const SupportChat = require('./models/SupportChat');
 const createSupportChatRouter = require('./routes/supportChatRoutes');
 const refundRoutes = require('./routes/refundRoutes');
 const adminSupportRoutes = require('./routes/adminSupportRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
+const {
+    initRealtime,
+    emitToUser,
+    emitToAdmins,
+    emitToOrder,
+    createAndEmitNotification,
+    notifyAdmins,
+} = require('./services/realtime');
 const { createAuthToken, verifyAuthToken, requireAuth, requireAdmin, isSelfOrAdmin } = require('./utils/authToken');
 const { startCampaignScheduler, sendCampaignNotification, INDIAN_FESTIVALS } = require('./campaignScheduler');
 
@@ -252,12 +261,27 @@ const { Server } = require('socket.io');
 
 const app = express();
 const server = http.createServer(app);
+const ALLOWED_SOCKET_ORIGINS = [
+    'https://food-express-sandy.vercel.app',
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'http://127.0.0.1:5173',
+];
 const io = new Server(server, {
     cors: {
-        origin: "*", // Adjust this in production
-        methods: ["GET", "POST"]
-    }
+        origin: (origin, callback) => {
+            if (!origin) return callback(null, true);
+            if (ALLOWED_SOCKET_ORIGINS.includes(origin) || /\.vercel\.app$/.test(origin) || /^http:\/\/(192\.168\.|10\.)/.test(origin)) {
+                return callback(null, true);
+            }
+            return callback(null, true);
+        },
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+        credentials: true,
+    },
+    transports: ['websocket', 'polling'],
 });
+initRealtime(io);
 
 const PORT = process.env.PORT || 5000;
 
@@ -1025,6 +1049,61 @@ app.put('/api/orders/:id/cancel', async (req, res) => {
         }
 
         const updatedOrder = await order.save();
+
+        // Emit real-time cancellation updates to customer & admins
+        emitToAdmins('order:cancelled', {
+            orderId: String(updatedOrder._id),
+            order: updatedOrder.toObject(),
+            cancelledBy,
+            refundedAmount,
+        });
+        emitToOrder(String(updatedOrder._id), 'order:statusChanged', {
+            orderId: String(updatedOrder._id),
+            status: 'Cancelled',
+            order: updatedOrder.toObject(),
+        });
+        const cancelUser = await User.findOne({ username: order.userName }).select('_id walletBalance').lean();
+        if (cancelUser) {
+            emitToUser(cancelUser._id, 'order:cancelled', {
+                orderId: String(updatedOrder._id),
+                status: 'Cancelled',
+                refundedAmount,
+                order: updatedOrder.toObject(),
+            });
+            if (refundedAmount > 0) {
+                emitToUser(cancelUser._id, 'wallet:updated', {
+                    walletBalance: cancelUser.walletBalance,
+                });
+                emitToUser(cancelUser._id, 'transaction:new', {
+                    type: 'Credit',
+                    amount: refundedAmount,
+                    description: `Auto-Refund (Order Cancelled) • Order #${orderShort}`,
+                    date: new Date(),
+                });
+            }
+            if (!alreadyCancelled) {
+                createAndEmitNotification({
+                    userId: cancelUser._id,
+                    title: refundedAmount > 0
+                        ? `Order #${orderShort} Cancelled • ₹${refundedAmount} Refunded`
+                        : `Order #${orderShort} Cancelled`,
+                    message: refundedAmount > 0
+                        ? `₹${refundedAmount} has been credited immediately to your FoodExpress Wallet.`
+                        : `Your Cash on Delivery order #${orderShort} has been cancelled.`,
+                    type: 'order',
+                    relatedOrderId: String(updatedOrder._id),
+                    route: refundedAmount > 0 ? 'wallet' : 'my-orders',
+                });
+                notifyAdmins({
+                    title: `Order #${orderShort} Cancelled (${cancelledBy})`,
+                    message: `${order.userName} • ₹${order.totalAmount}${refundedAmount > 0 ? ` • ₹${refundedAmount} refunded` : ''}`,
+                    type: 'order',
+                    relatedOrderId: String(updatedOrder._id),
+                    route: 'admin-orders',
+                });
+            }
+        }
+
         res.json({
             ...updatedOrder.toObject(),
             refundedAmount
@@ -1115,6 +1194,25 @@ app.put('/api/orders/:id/status', async (req, res) => {
 
             // Send FCM Notification for Status Update (Multi-Device + Legacy Fallback)
             const user = await User.findOne({ username: order.userName });
+            const statusPayload = {
+                orderId: String(updatedOrder._id),
+                status,
+                order: updatedOrder.toObject(),
+                message: `Order #${String(updatedOrder._id).slice(-6).toUpperCase()} is now ${status}`,
+            };
+            emitToAdmins('order:statusChanged', statusPayload);
+            emitToOrder(String(updatedOrder._id), 'order:statusChanged', statusPayload);
+            if (user) {
+                emitToUser(user._id, 'order:statusChanged', statusPayload);
+                createAndEmitNotification({
+                    userId: user._id,
+                    title: `Order ${status}`,
+                    message: `Your order #${String(updatedOrder._id).slice(-6).toUpperCase()} is now ${status}.`,
+                    type: 'order',
+                    relatedOrderId: String(updatedOrder._id),
+                    route: 'my-orders',
+                });
+            }
 
             // Collect all valid tokens (Array + Legacy String)
             const allTokens = new Set(user?.fcmTokens || []);
@@ -1360,6 +1458,9 @@ app.use('/api/support/refunds', refundRoutes);
 
 // Mount RBAC-protected Admin Support Management Dashboard API
 app.use('/api/admin/support', adminSupportRoutes);
+
+// Mount persistent Notifications REST API
+app.use('/api/notifications', notificationRoutes);
 
 // POST /api/orders
 app.post('/api/orders', async (req, res) => {
@@ -1621,12 +1722,26 @@ app.post('/api/orders', async (req, res) => {
             orderId: randomOrderId
         });
 
-        let savedOrder;
-        try {
-            savedOrder = await newOrder.save();
-        } catch (saveErr) {
-            console.error("[Order Save Error]", saveErr);
-            return res.status(500).json({ error: "Database save failed", details: saveErr.message });
+        const savedOrder = await newOrder.save();
+        // Real-time event: notify admins & order owner immediately
+        emitToAdmins('order:new', { order: savedOrder.toObject() });
+        if (user) {
+            emitToUser(user._id, 'order:new', { order: savedOrder.toObject() });
+            createAndEmitNotification({
+                userId: user._id,
+                title: `Order #${String(savedOrder._id).slice(-6).toUpperCase()} Placed!`,
+                message: `Your order of ₹${finalAmount} (${String(paymentMethod || '').toUpperCase()}) has been received.`,
+                type: 'order',
+                relatedOrderId: String(savedOrder._id),
+                route: 'my-orders',
+            });
+            notifyAdmins({
+                title: `New Order #${String(savedOrder._id).slice(-6).toUpperCase()}`,
+                message: `${userName} placed an order worth ₹${finalAmount} (${String(paymentMethod || '').toUpperCase()}).`,
+                type: 'order',
+                relatedOrderId: String(savedOrder._id),
+                route: 'admin-orders',
+            });
         }
 
         // Automatically delete orders beyond the last 10 for this user

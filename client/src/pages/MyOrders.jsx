@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { AuthContext } from '../context/AuthContext';
+import { useRealtimeUpdates } from '../hooks/useRealtimeUpdates';
 import API_BASE_URL from '../config';
 import { readDeviceCache, writeDeviceCache } from '../utils/deviceCache';
 
@@ -143,6 +144,27 @@ const MyOrders = ({ setView }) => {
     const [cancellingId, setCancellingId] = useState(null);
     const [error, setError] = useState(null);
 
+    // Real-time order updates via Socket.IO (eliminates manual refresh & polling)
+    useRealtimeUpdates({
+        'order:new': (data) => {
+            if (!data?.order?._id) return;
+            setOrders((prev) => {
+                if (prev.some((o) => o._id === data.order._id)) return prev;
+                return [data.order, ...prev];
+            });
+        },
+        'order:statusChanged': (data) => {
+            if (!data?.orderId) return;
+            setOrders((prev) => prev.map((o) => (String(o._id) === String(data.orderId) ? { ...o, status: data.status } : o)));
+        },
+        'order:cancelled': (data) => {
+            if (!data?.orderId) return;
+            setOrders((prev) => prev.map((o) => (String(o._id) === String(data.orderId) ? { ...o, status: 'Cancelled' } : o)));
+        },
+    }, () => {
+        if (user) fetchOrders(false);
+    });
+
     useEffect(() => {
         let intervalId;
         if (user) {
@@ -157,9 +179,7 @@ const MyOrders = ({ setView }) => {
             }
             fetchOrders(!Array.isArray(cachedOrders));
             fetchUserRatings();
-            intervalId = setInterval(() => {
-                if (!document.hidden) fetchOrders(false);
-            }, 8000);
+            // Real-time order status sync is now handled via Socket.IO useRealtimeUpdates (no polling needed)
         } else {
             setLoading(false); // If no user, stop loading
         }

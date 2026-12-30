@@ -4,6 +4,7 @@ const RefundRequest = require('../models/RefundRequest');
 const Order = require('../models/Order');
 const SupportTicket = require('../models/SupportTicket');
 const { requireAuth } = require('../utils/authToken');
+const { emitToAdmins, notifyAdmins } = require('../services/realtime');
 
 const router = express.Router();
 
@@ -129,6 +130,16 @@ router.post('/', async (req, res) => {
                     timestamp: now,
                 },
             ],
+        });
+
+        emitToAdmins('refund:requested', { refund: refund.toObject ? refund.toObject() : refund });
+        notifyAdmins({
+            title: `New Refund Request • ${refund.refundId}`,
+            message: `${req.authUser.username} requested ₹${refund.requestedAmount} refund`,
+            type: 'refund',
+            relatedRefundId: refund.refundId,
+            relatedOrderId: refund.orderId,
+            route: 'admin-orders',
         });
 
         return res.status(201).json({

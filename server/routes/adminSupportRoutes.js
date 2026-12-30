@@ -8,6 +8,11 @@ const RefundRequest = require('../models/RefundRequest');
 const User = require('../models/User');
 const Order = require('../models/Order');
 const { requireAdminOrSupport } = require('../utils/authToken');
+const {
+    emitToUser,
+    emitToAdmins,
+    createAndEmitNotification,
+} = require('../services/realtime');
 
 const router = express.Router();
 
@@ -526,6 +531,19 @@ router.patch('/tickets/:ticketId/status', async (req, res) => {
             `${currentStatus} → ${nextStatus}${note ? ` | Note: ${note}` : ''}`
         );
         await ticket.save();
+        emitToUser(ticket.userId, 'ticket:updated', { ticketId: ticket.ticketId, status: nextStatus, ticket: ticket.toObject() });
+        if (nextStatus === 'Resolved' || nextStatus === 'Closed') {
+            emitToUser(ticket.userId, 'ticket:resolved', { ticketId: ticket.ticketId, status: nextStatus });
+        }
+        emitToAdmins('ticket:updated', { ticketId: ticket.ticketId, status: nextStatus, ticket: ticket.toObject() });
+        createAndEmitNotification({
+            userId: ticket.userId,
+            title: `Ticket ${ticket.ticketId} • ${nextStatus}`,
+            message: note || `Your support ticket status was updated to ${nextStatus}.`,
+            type: 'ticket',
+            relatedTicketId: ticket.ticketId,
+            route: 'support-tickets',
+        });
         notifyCustomer(
             ticket.userId,
             `Ticket ${ticket.ticketId} Updated`,
@@ -585,6 +603,16 @@ router.post('/tickets/:ticketId/reply', async (req, res) => {
             cleanMsg.slice(0, 120)
         );
         await ticket.save();
+        emitToUser(ticket.userId, 'ticket:message', { ticketId: ticket.ticketId, ticket: ticket.toObject(), senderRole: 'support' });
+        emitToAdmins('ticket:message', { ticketId: ticket.ticketId, ticket: ticket.toObject(), senderRole: 'support' });
+        createAndEmitNotification({
+            userId: ticket.userId,
+            title: `Support Reply • ${ticket.ticketId}`,
+            message: cleanMsg.slice(0, 120),
+            type: 'ticket',
+            relatedTicketId: ticket.ticketId,
+            route: 'support-tickets',
+        });
         notifyCustomer(
             ticket.userId,
             `New Support Reply • ${ticket.ticketId}`,
@@ -786,7 +814,27 @@ router.post('/tickets/:ticketId/wallet-action', async (req, res) => {
         );
         await ticket.save();
 
-        // Send BOTH Push Notification AND Email (Brevo / Resend)
+        // Send BOTH Push Notification, persistent In-App Notification, Realtime Events AND Email
+        emitToUser(customer._id, 'wallet:updated', { walletBalance: customer.walletBalance });
+        emitToUser(customer._id, 'transaction:new', {
+            type: 'Credit',
+            amount,
+            description: txDescription,
+            date: now,
+        });
+        emitToUser(customer._id, 'ticket:message', { ticketId: ticket.ticketId, ticket: ticket.toObject(), senderRole: 'support' });
+        if (!isCompensation && refundDoc) {
+            emitToUser(customer._id, 'refund:completed', { refundId: refundDoc.refundId, refund: refundDoc.toObject ? refundDoc.toObject() : refundDoc });
+            emitToAdmins('refund:completed', { refundId: refundDoc.refundId, refund: refundDoc.toObject ? refundDoc.toObject() : refundDoc });
+        }
+        createAndEmitNotification({
+            userId: customer._id,
+            title: isCompensation ? `₹${amount} Compensation Added!` : `₹${amount} Refunded to Wallet!`,
+            message: `${reason} (Wallet Balance: ₹${customer.walletBalance})`,
+            type: isCompensation ? 'wallet' : 'refund',
+            relatedTicketId: ticket.ticketId,
+            route: 'wallet',
+        });
         notifyCustomer(
             customer._id,
             isCompensation ? `₹${amount} Compensation Added!` : `₹${amount} Refunded to Wallet!`,
@@ -1450,6 +1498,25 @@ router.patch('/refunds/:refundId/status', async (req, res) => {
             `${currentStatus} → ${nextStatus}${transactionReference ? ` | Ref: ${transactionReference}` : ''}${nextStatus === 'Rejected' ? ` | Reason: ${rejectionReason}` : ''}`
         );
         await refund.save();
+        const refundEventMap = {
+            Approved: 'refund:approved',
+            Rejected: 'refund:rejected',
+            Completed: 'refund:completed',
+        };
+        const rEv = refundEventMap[nextStatus] || 'refund:updated';
+        emitToUser(refund.userId, rEv, { refundId: refund.refundId, status: nextStatus, refund: refund.toObject() });
+        emitToAdmins(rEv, { refundId: refund.refundId, status: nextStatus, refund: refund.toObject() });
+        createAndEmitNotification({
+            userId: refund.userId,
+            title: `Refund ${refund.refundId} • ${nextStatus}`,
+            message: nextStatus === 'Rejected'
+                ? `Rejected: ${rejectionReason.slice(0, 110)}`
+                : `Your refund request (₹${refund.requestedAmount}) is now ${nextStatus}.`,
+            type: 'refund',
+            relatedRefundId: refund.refundId,
+            relatedOrderId: refund.orderId,
+            route: 'refund-support',
+        });
         notifyCustomer(
             refund.userId,
             `Refund ${refund.refundId} • ${nextStatus}`,

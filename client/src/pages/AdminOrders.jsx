@@ -9,6 +9,7 @@ import AdminSupportDashboard from './AdminSupportDashboard';
 import AdminRefunds from './AdminRefunds';
 import toast from 'react-hot-toast';
 import { AuthContext } from '../context/AuthContext';
+import { useRealtimeUpdates } from '../hooks/useRealtimeUpdates';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
     PieChart, Pie, Cell, AreaChart, Area
@@ -48,6 +49,25 @@ const AdminOrders = ({ setView }) => {
         else if (activeTab === 'users') fetchUsers();
         else if (activeTab === 'analytics') fetchAnalytics();
     }, [activeTab]);
+
+    // Real-time Admin Dashboard sync (orders, cancellations, status updates, support, refunds)
+    useRealtimeUpdates({
+        'order:new': () => {
+            if (activeTab === 'orders') fetchOrders();
+            if (activeTab === 'analytics') fetchAnalytics();
+        },
+        'order:cancelled': () => {
+            if (activeTab === 'orders') fetchOrders();
+            if (activeTab === 'analytics') fetchAnalytics();
+        },
+        'order:statusChanged': () => {
+            if (activeTab === 'orders') fetchOrders();
+            if (activeTab === 'analytics') fetchAnalytics();
+        },
+    }, () => {
+        if (activeTab === 'orders') fetchOrders();
+        if (activeTab === 'analytics') fetchAnalytics();
+    });
 
     const fetchAnalytics = async (overrideFrom = dashFromDate, overrideTo = dashToDate) => {
         setLoading(true);

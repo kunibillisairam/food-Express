@@ -4,6 +4,7 @@ const SupportTicket = require('../models/SupportTicket');
 const SupportFeedback = require('../models/SupportFeedback');
 const Order = require('../models/Order');
 const { requireAuth } = require('../utils/authToken');
+const { emitToAdmins, notifyAdmins } = require('../services/realtime');
 
 const router = express.Router();
 
@@ -196,10 +197,21 @@ router.post('/', async (req, res) => {
             ],
         });
 
+        const safeTicket = normalizeTicketForResponse(ticket.toObject());
+        emitToAdmins('ticket:new', { ticket: safeTicket });
+        notifyAdmins({
+            title: `New Support Ticket ${safeTicket.ticketId}`,
+            message: `${safeTicket.userName} reported "${safeTicket.issueCategory}"`,
+            type: 'ticket',
+            relatedTicketId: safeTicket.ticketId,
+            relatedOrderId: safeTicket.orderId || null,
+            route: 'admin-orders',
+        });
+
         return res.status(201).json({
             success: true,
             message: `Support ticket ${ticket.ticketId} submitted successfully.`,
-            ticket: normalizeTicketForResponse(ticket.toObject()),
+            ticket: safeTicket,
         });
     } catch (err) {
         console.error('[SupportTicket Create Error]', err);
@@ -299,10 +311,23 @@ router.post('/:ticketId/reply', async (req, res) => {
         }
 
         await ticket.save();
+        const safeReplyTicket = normalizeTicketForResponse(ticket.toObject());
+        emitToAdmins('ticket:message', {
+            ticketId: safeReplyTicket.ticketId,
+            ticket: safeReplyTicket,
+            senderRole: 'customer',
+        });
+        notifyAdmins({
+            title: `Customer Reply • ${safeReplyTicket.ticketId}`,
+            message: cleanMsg ? cleanMsg.slice(0, 120) : 'Customer uploaded new evidence.',
+            type: 'ticket',
+            relatedTicketId: safeReplyTicket.ticketId,
+            route: 'admin-orders',
+        });
         return res.json({
             success: true,
             message: 'Reply sent to FoodExpress Support.',
-            ticket: normalizeTicketForResponse(ticket.toObject()),
+            ticket: safeReplyTicket,
         });
     } catch (err) {
         console.error('[SupportTicket Reply Error]', err);
@@ -350,11 +375,20 @@ router.patch('/:ticketId/reopen', async (req, res) => {
             timestamp: now,
         });
         await ticket.save();
+        const safeReopenTicket = normalizeTicketForResponse(ticket.toObject());
+        emitToAdmins('ticket:reopened', { ticket: safeReopenTicket });
+        notifyAdmins({
+            title: `Ticket Reopened • ${safeReopenTicket.ticketId}`,
+            message: `${req.authUser.username}: ${reason.slice(0, 100)}`,
+            type: 'ticket',
+            relatedTicketId: safeReopenTicket.ticketId,
+            route: 'admin-orders',
+        });
 
         return res.json({
             success: true,
             message: `Ticket ${ticket.ticketId} has been reopened.`,
-            ticket: normalizeTicketForResponse(ticket.toObject()),
+            ticket: safeReopenTicket,
         });
     } catch (err) {
         return res.status(500).json({ success: false, message: 'Failed to reopen ticket.', error: err.message });

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { useRealtimeUpdates } from '../hooks/useRealtimeUpdates';
 import {
     FaMoneyBillWave, FaWallet, FaBan, FaCommentDots, FaPlus,
     FaSearch, FaSync, FaTimes, FaCheckCircle, FaClock, FaShieldAlt,
@@ -145,6 +146,14 @@ const AdminRefunds = () => {
     useEffect(() => {
         loadAll();
     }, [loadAll]);
+
+    // Real-time Refund Center updates
+    useRealtimeUpdates({
+        'refund:requested': () => loadAll(),
+        'refund:approved': () => loadAll(),
+        'refund:rejected': () => loadAll(),
+        'refund:completed': () => loadAll(),
+    }, () => loadAll());
 
     const openDirectRefundModal = async () => {
         setShowDirectModal(true);

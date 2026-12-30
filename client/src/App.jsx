@@ -1,5 +1,6 @@
 import React, { useState, useContext, useEffect } from 'react';
 import { AuthProvider, AuthContext } from './context/AuthContext';
+import { SocketProvider } from './context/SocketContext';
 import { CartProvider } from './context/CartContext';
 import Navbar from './components/Navbar';
 import CustomerShell from './components/CustomerShell';
@@ -348,12 +349,14 @@ const Main = () => {
 const App = () => {
   return (
     <AuthProvider>
-      <CartProvider>
-        <CartAnimationProvider>
-          <Toaster position="bottom-center" />
-          <Main />
-        </CartAnimationProvider>
-      </CartProvider>
+      <SocketProvider>
+        <CartProvider>
+          <CartAnimationProvider>
+            <Toaster position="bottom-center" />
+            <Main />
+          </CartAnimationProvider>
+        </CartProvider>
+      </SocketProvider>
     </AuthProvider>
   );
 };

@@ -5,6 +5,7 @@ import {
     FiSend, FiRefreshCw, FiChevronRight, FiCheckCircle, FiStar
 } from 'react-icons/fi';
 import { AuthContext } from '../context/AuthContext';
+import { useRealtimeUpdates } from '../hooks/useRealtimeUpdates';
 import { readDeviceCache, writeDeviceCache } from '../utils/deviceCache';
 import {
     fetchMyTickets,
@@ -136,6 +137,25 @@ const SupportTickets = ({ setView, initialTicketId = null }) => {
     useEffect(() => {
         loadAllTickets();
     }, [user?._id, user?.username, user?.authToken]);
+
+    // Real-time ticket updates from Support/Admin
+    useRealtimeUpdates({
+        'ticket:updated': (data) => {
+            if (!data?.ticket?.ticketId) return;
+            const t = data.ticket;
+            setTickets((prev) => prev.map((item) => item.ticketId === t.ticketId ? { ...item, ...t } : item));
+            setSelectedTicket((prev) => prev?.ticketId === t.ticketId ? { ...prev, ...t } : prev);
+        },
+        'ticket:resolved': () => {
+            loadAllTickets();
+        },
+        'ticket:message': (data) => {
+            if (!data?.ticket?.ticketId) return;
+            const t = data.ticket;
+            setTickets((prev) => prev.map((item) => item.ticketId === t.ticketId ? { ...item, ...t } : item));
+            setSelectedTicket((prev) => prev?.ticketId === t.ticketId ? { ...prev, ...t } : prev);
+        },
+    }, () => loadAllTickets());
 
     // Ensure existing feedback is always loaded when opening any resolved/closed ticket (including deep links)
     useEffect(() => {

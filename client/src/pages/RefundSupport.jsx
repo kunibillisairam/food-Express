@@ -5,6 +5,7 @@ import {
     FiArrowLeft, FiPlus, FiDollarSign, FiInfo, FiX, FiChevronRight, FiExternalLink
 } from 'react-icons/fi';
 import { AuthContext } from '../context/AuthContext';
+import { useRealtimeUpdates } from '../hooks/useRealtimeUpdates';
 import API_BASE_URL from '../config';
 import { readDeviceCache, writeDeviceCache } from '../utils/deviceCache';
 import { createRefundRequest, fetchMyRefunds, fetchRefundById } from '../services/refundApi';
@@ -103,6 +104,14 @@ const RefundSupport = ({ setView }) => {
     useEffect(() => {
         loadData();
     }, [user?._id, user?.username, user?.authToken]);
+
+    // Real-time refund status updates from Admin
+    useRealtimeUpdates({
+        'refund:approved': () => loadData(),
+        'refund:rejected': () => loadData(),
+        'refund:completed': () => loadData(),
+        'refund:updated': () => loadData(),
+    }, () => loadData());
 
     useEffect(() => {
         if (!showNewModal && !activeRefund) return;
