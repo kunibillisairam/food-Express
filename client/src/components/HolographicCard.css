@@ -148,6 +148,49 @@
     background: #E96612;
 }
 
+.holo-card .favorite-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 10;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.92);
+    color: #555555;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.holo-card .favorite-btn.active {
+    color: #ef4444;
+    background: #fff5f5;
+    border-color: #fecaca;
+}
+
+.holo-card .favorite-btn:hover {
+    transform: translateY(-2px) scale(1.12);
+    color: #ef4444;
+    background: #ffffff;
+    box-shadow: 0 6px 14px rgba(239, 68, 68, 0.25);
+}
+
+.holo-card .favorite-btn:active {
+    transform: translateY(0) scale(0.92);
+}
+
+.holo-card .favorite-btn:focus-visible {
+    outline: 2px solid #F47721;
+    outline-offset: 2px;
+}
+
 @media (max-width: 768px) {
     .holo-card .food-img-container {
         height: 125px;

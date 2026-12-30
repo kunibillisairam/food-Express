@@ -292,21 +292,48 @@ export const AuthProvider = ({ children }) => {
         if (!idStr || idStr === 'undefined' || idStr === 'null' || idStr === 'NaN') {
             return { success: false, message: "Invalid item" };
         }
-        try {
-            const res = await axios.post(`${API_BASE_URL}/api/users/favorites/toggle`, {
-                username: user.username,
-                foodId: idStr
+
+        // 1. Instant optimistic UI + local device cache update (< 1ms)
+        const prevFavorites = (Array.isArray(user.favorites) ? user.favorites : []).map(String);
+        const alreadyFav = prevFavorites.includes(idStr);
+        const nextIsFavorite = !alreadyFav;
+        const optimisticFavorites = alreadyFav
+            ? prevFavorites.filter(f => f !== idStr)
+            : [...prevFavorites, idStr];
+
+        const optimisticUser = { ...user, favorites: optimisticFavorites };
+        setUser(optimisticUser);
+        localStorage.setItem('user', JSON.stringify(optimisticUser));
+        writeDeviceCache('favorites', optimisticUser, optimisticFavorites);
+
+        // 2. Sync to MongoDB in the background (rollback only if request fails)
+        axios.post(`${API_BASE_URL}/api/users/favorites/toggle`, {
+            username: user.username,
+            foodId: idStr
+        }).then((res) => {
+            if (Array.isArray(res.data)) {
+                const synced = res.data.map(String);
+                setUser(prev => {
+                    if (!prev) return prev;
+                    const updated = { ...prev, favorites: synced };
+                    localStorage.setItem('user', JSON.stringify(updated));
+                    writeDeviceCache('favorites', updated, synced);
+                    return updated;
+                });
+            }
+        }).catch((err) => {
+            console.error("Failed to sync favorite", err);
+            setUser(prev => {
+                if (!prev) return prev;
+                const reverted = { ...prev, favorites: prevFavorites };
+                localStorage.setItem('user', JSON.stringify(reverted));
+                writeDeviceCache('favorites', reverted, prevFavorites);
+                return reverted;
             });
-            const newFavorites = Array.isArray(res.data) ? res.data.map(String) : [];
-            const updatedUser = { ...user, favorites: newFavorites };
-            setUser(updatedUser);
-            localStorage.setItem('user', JSON.stringify(updatedUser));
-            writeDeviceCache('favorites', updatedUser, newFavorites);
-            return { success: true, isFavorite: newFavorites.includes(idStr) };
-        } catch (err) {
-            console.error("Failed to toggle favorite", err);
-            return { success: false, message: err.response?.data?.message || "Failed to update favorites" };
-        }
+            toast.error("Could not sync favorite. Please try again.");
+        });
+
+        return { success: true, isFavorite: nextIsFavorite };
     };
 
     const syncLocalUser = (updates) => {

@@ -129,24 +129,15 @@ const HolographicCard = ({ item, handleAdd, setCategory, rating, onOpenDetails }
                     />
 
                     {/* Favorite Button */}
-                    <div
-                        className="favorite-btn"
+                    <button
+                        type="button"
+                        className={`favorite-btn ${isFavorite ? 'active' : ''}`}
                         onClick={handleFavoriteClick}
-                        style={{
-                            position: 'absolute',
-                            top: '10px',
-                            right: '10px',
-                            zIndex: 10,
-                            cursor: 'pointer',
-                            fontSize: '1.5rem',
-                            color: isFavorite ? '#ff4757' : 'rgba(255, 255, 255, 0.6)',
-                            transform: isHovered ? 'translateZ(60px)' : 'translateZ(0)',
-                            transition: 'all 0.3s ease',
-                            filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.5))'
-                        }}
+                        aria-label={isFavorite ? `Remove ${item.name} from favorites` : `Add ${item.name} to favorites`}
+                        aria-pressed={isFavorite}
                     >
                         {isFavorite ? <FaHeart /> : <FaRegHeart />}
-                    </div>
+                    </button>
 
                     {(item.offer || item.offerTag?.text) && (
                         <span
