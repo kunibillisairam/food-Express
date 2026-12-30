@@ -304,7 +304,11 @@ app.use(bodyParser.json({ limit: '8mb' }));
 // MongoDB Connection
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/restaurant_app';
 
-mongoose.connect(MONGO_URI)
+mongoose.connect(MONGO_URI, {
+    maxPoolSize: 20,
+    minPoolSize: 2,
+    serverSelectionTimeoutMS: 5000
+})
     .then(() => {
         console.log('MongoDB Connected');
         // Seed Admin
@@ -1605,6 +1609,7 @@ app.get('/api/campaigns', async (req, res) => {
 // GET /api/campaigns/active - Get currently active campaigns
 app.get('/api/campaigns/active', async (req, res) => {
     try {
+        res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
         const now = new Date();
         const dayOfWeek = now.getDay();
         const dayOfMonth = now.getDate();
@@ -1944,6 +1949,7 @@ app.get('/api/coupons', async (req, res) => {
 // GET /api/coupons/active - Get active coupons (User)
 app.get('/api/coupons/active', async (req, res) => {
     try {
+        res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
         const now = new Date();
         const activeCoupons = await Coupon.find({
             isActive: true,
@@ -2315,6 +2321,7 @@ const recalculateFoodRating = async ({ foodId, foodName }) => {
 // GET /api/reviews/summary -> Get average ratings for all food items (keyed by foodId & foodName)
 app.get('/api/reviews/summary', async (req, res) => {
     try {
+        res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
         const allReviews = await Review.find({}, 'foodId foodName rating').lean();
 
         const summaryMap = {};
@@ -3063,6 +3070,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
 // GET /api/users/:username -> Fetch User Details (Authenticated self or Admin only)
 app.get('/api/users/:username', requireAuth, async (req, res) => {
     try {
+        res.set('Cache-Control', 'no-store');
         const { username } = req.params;
         if (!isSelfOrAdmin(req, username)) {
             return res.status(403).json({ message: 'Forbidden: cannot access another user profile.' });

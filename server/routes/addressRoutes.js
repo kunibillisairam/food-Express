@@ -171,8 +171,12 @@ async function migrateLegacyAddressesIfNeeded(userId) {
     }
 }
 
-// All routes require authenticated user
+// All routes require authenticated user; never cache private address data
 router.use(requireAuth);
+router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+});
 
 // GET /api/addresses -> list all addresses belonging to authenticated user
 router.get('/', async (req, res) => {
