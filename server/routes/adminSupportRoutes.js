@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const admin = require('firebase-admin');
 const SupportTicket = require('../models/SupportTicket');
 const SupportFeedback = require('../models/SupportFeedback');
+const SupportChat = require('../models/SupportChat');
 const RefundRequest = require('../models/RefundRequest');
 const User = require('../models/User');
 const Order = require('../models/Order');
@@ -500,6 +501,375 @@ router.post('/tickets/:ticketId/internal-notes', async (req, res) => {
         return res.json({ success: true, message: 'Internal note added.', ticket });
     } catch (err) {
         return res.status(500).json({ success: false, message: 'Failed to save internal note.', error: err.message });
+    }
+});
+
+// GET /api/admin/support/refunds/summary -> Live refund KPIs from MongoDB
+router.get('/refunds/summary', async (req, res) => {
+    try {
+        const refunds = await RefundRequest.find({}, 'status requestedAmount originalOrderAmount').lean();
+        const totalRefunds = refunds.length;
+        const pendingCount = refunds.filter((r) => ['Requested', 'Under Review'].includes(r.status)).length;
+        const approvedCount = refunds.filter((r) => r.status === 'Approved').length;
+        const processingCount = refunds.filter((r) => r.status === 'Processing').length;
+        const completedCount = refunds.filter((r) => r.status === 'Completed').length;
+        const rejectedCount = refunds.filter((r) => r.status === 'Rejected').length;
+        const totalRefundedAmount = Math.round(
+            refunds.filter((r) => r.status === 'Completed').reduce((s, r) => s + (Number(r.requestedAmount) || 0), 0) * 100
+        ) / 100;
+        const pendingAmount = Math.round(
+            refunds.filter((r) => ACTIVE_REFUND_STATUSES.includes(r.status)).reduce((s, r) => s + (Number(r.requestedAmount) || 0), 0) * 100
+        ) / 100;
+
+        return res.json({
+            success: true,
+            summary: {
+                totalRefunds,
+                pendingCount,
+                approvedCount,
+                processingCount,
+                completedCount,
+                rejectedCount,
+                totalRefundedAmount,
+                pendingAmount,
+            },
+        });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: 'Failed to load refund summary.', error: err.message });
+    }
+});
+
+// POST /api/admin/support/refunds/manual -> Admin issues a direct refund for any customer order
+router.post('/refunds/manual', async (req, res) => {
+    try {
+        const {
+            orderId,
+            amount,
+            reason = 'Direct refund issued by FoodExpress Admin',
+            message = '',
+            mode = 'wallet', // 'wallet' | 'manual'
+            ticketId = null,
+        } = req.body || {};
+
+        const rawOrderId = String(orderId || '').trim();
+        if (!rawOrderId) {
+            return res.status(400).json({ success: false, message: 'Order ID is required.' });
+        }
+
+        let orderDoc = null;
+        if (mongoose.Types.ObjectId.isValid(rawOrderId)) {
+            orderDoc = await Order.findById(rawOrderId).lean();
+        }
+        if (!orderDoc) {
+            orderDoc = await Order.findOne({ orderId: rawOrderId }).lean();
+        }
+        if (!orderDoc) {
+            return res.status(404).json({ success: false, message: 'Order not found.' });
+        }
+
+        const customer = await User.findOne({ username: orderDoc.userName });
+        if (!customer) {
+            return res.status(404).json({ success: false, message: `Customer "${orderDoc.userName}" not found.` });
+        }
+
+        const originalOrderAmount = Number(orderDoc.totalAmount || 0);
+        const refundAmt = Math.round(Number(amount || originalOrderAmount) * 100) / 100;
+        if (!Number.isFinite(refundAmt) || refundAmt <= 0) {
+            return res.status(400).json({ success: false, message: 'Refund amount must be greater than ₹0.' });
+        }
+        if (refundAmt > originalOrderAmount) {
+            return res.status(400).json({
+                success: false,
+                message: `Refund amount (₹${refundAmt}) cannot exceed order total (₹${originalOrderAmount}).`
+            });
+        }
+
+        const cleanReason = String(reason || '').trim().slice(0, 1000) || 'Admin direct refund';
+        if (cleanReason.length < 10) {
+            return res.status(400).json({ success: false, message: 'Please enter a reason (at least 10 characters).' });
+        }
+        const cleanMsg = String(message || '').trim().slice(0, 500);
+
+        // Generate unique Refund ID
+        const latest = await RefundRequest.findOne({}, 'refundId').sort({ createdAt: -1 }).lean();
+        let nextNum = 10001;
+        if (latest?.refundId) {
+            const match = String(latest.refundId).match(/RFD-(\d+)/);
+            if (match) nextNum = Math.max(10001, Number(match[1]) + 1);
+        }
+        const refundId = `RFD-${nextNum}`;
+        const now = new Date();
+        const isWallet = mode === 'wallet';
+
+        let txnRef = '';
+        if (isWallet) {
+            txnRef = `WALLET-${refundId}`;
+            customer.walletBalance = Math.round(((Number(customer.walletBalance) || 0) + refundAmt) * 100) / 100;
+            customer.transactions.push({
+                type: 'Credit',
+                amount: refundAmt,
+                description: `Refund ${refundId} for Order #${String(orderDoc._id).slice(-6).toUpperCase()}${cleanMsg ? ` — ${cleanMsg}` : ''}`,
+                category: 'wallet',
+                date: now,
+            });
+            await customer.save();
+        }
+
+        const refund = await RefundRequest.create({
+            refundId,
+            userId: customer._id,
+            userName: customer.username,
+            orderId: String(orderDoc._id),
+            ticketId: ticketId ? String(ticketId).trim() : null,
+            originalOrderAmount,
+            requestedAmount: refundAmt,
+            reason: cleanReason,
+            paymentMethod: isWallet ? 'FOODEXPRESS WALLET' : String(orderDoc.paymentMethod || 'COD').toUpperCase(),
+            transactionReference: txnRef,
+            status: isWallet ? 'Completed' : 'Approved',
+            adminNote: cleanMsg || (isWallet ? `₹${refundAmt} credited directly to FoodExpress Wallet.` : 'Direct manual refund approved by admin.'),
+            processedAt: now,
+            completedAt: isWallet ? now : null,
+            history: [
+                {
+                    status: isWallet ? 'Completed' : 'Approved',
+                    note: isWallet
+                        ? `₹${refundAmt} refunded directly to customer's FoodExpress Wallet.${cleanMsg ? ` Message: ${cleanMsg}` : ''}`
+                        : `Direct manual refund approved by ${req.authUser.username}.${cleanMsg ? ` Message: ${cleanMsg}` : ''}`,
+                    actor: `${req.authUser.username} (${req.authUser.role})`,
+                    timestamp: now,
+                },
+            ],
+            auditLog: [
+                {
+                    action: isWallet ? 'Direct Wallet Refund Issued' : 'Direct Manual Refund Approved',
+                    actorId: mongoose.Types.ObjectId.isValid(req.authUser.id) ? req.authUser.id : null,
+                    actorName: req.authUser.username,
+                    actorRole: req.authUser.role,
+                    details: `₹${refundAmt} for order #${String(orderDoc._id).slice(-6).toUpperCase()}${txnRef ? ` | Ref: ${txnRef}` : ''}`,
+                    timestamp: now,
+                },
+            ],
+        });
+
+        notifyCustomer(
+            customer._id,
+            isWallet ? `₹${refundAmt} Refunded to Wallet` : `Refund ${refundId} Approved`,
+            cleanMsg || (isWallet
+                ? `₹${refundAmt} for Order #${String(orderDoc._id).slice(-6).toUpperCase()} has been credited to your FoodExpress Wallet.`
+                : `Your refund ${refundId} of ₹${refundAmt} has been approved.`),
+            { refundId: refund.refundId, url: '/#refund-support' }
+        );
+
+        return res.status(201).json({
+            success: true,
+            message: isWallet
+                ? `₹${refundAmt} refunded to ${customer.username}'s Wallet (${refundId}).`
+                : `Manual refund ${refundId} approved.`,
+            refund,
+            newWalletBalance: isWallet ? customer.walletBalance : undefined,
+        });
+    } catch (err) {
+        console.error('[Direct Refund Error]', err);
+        return res.status(500).json({ success: false, message: 'Failed to issue direct refund.', error: err.message });
+    }
+});
+
+// POST /api/admin/support/refunds/:refundId/wallet-refund -> Credit customer's real FoodExpress Wallet & mark Completed
+router.post('/refunds/:refundId/wallet-refund', async (req, res) => {
+    try {
+        const refund = await findRefundByKey(req.params.refundId, false);
+        if (!refund) {
+            return res.status(404).json({ success: false, message: 'Refund request not found.' });
+        }
+        if (refund.status === 'Completed') {
+            return res.status(400).json({ success: false, message: 'This refund has already been completed.' });
+        }
+        if (refund.status === 'Rejected') {
+            return res.status(400).json({ success: false, message: 'Cannot refund a rejected request. Move it to Under Review first.' });
+        }
+
+        const customAmount = req.body?.amount !== undefined && req.body?.amount !== ''
+            ? Math.round(Number(req.body.amount) * 100) / 100
+            : Number(refund.requestedAmount);
+        const note = String(req.body?.note || '').trim().slice(0, 500);
+
+        if (!Number.isFinite(customAmount) || customAmount <= 0) {
+            return res.status(400).json({ success: false, message: 'Refund amount must be greater than ₹0.' });
+        }
+        if (customAmount > Number(refund.originalOrderAmount)) {
+            return res.status(400).json({
+                success: false,
+                message: `Refund amount (₹${customAmount}) cannot exceed original order total (₹${refund.originalOrderAmount}).`
+            });
+        }
+
+        const customer = await User.findById(refund.userId);
+        if (!customer) {
+            return res.status(404).json({ success: false, message: 'Customer account not found.' });
+        }
+
+        const now = new Date();
+        const txnRef = `WALLET-${refund.refundId}`;
+        customer.walletBalance = Math.round(((Number(customer.walletBalance) || 0) + customAmount) * 100) / 100;
+        customer.transactions.push({
+            type: 'Credit',
+            amount: customAmount,
+            description: `Refund ${refund.refundId} for Order #${String(refund.orderId).slice(-6).toUpperCase()}${note ? ` — ${note}` : ''}`,
+            category: 'wallet',
+            date: now,
+        });
+        await customer.save();
+
+        refund.requestedAmount = customAmount;
+        refund.status = 'Completed';
+        refund.transactionReference = txnRef;
+        refund.processedAt = refund.processedAt || now;
+        refund.completedAt = now;
+        refund.adminNote = note || `₹${customAmount} refunded directly to FoodExpress Wallet.`;
+        refund.history.push({
+            status: 'Completed',
+            note: `₹${customAmount} credited to customer's FoodExpress Wallet (${txnRef}).${note ? ` Message: ${note}` : ''}`,
+            actor: `${req.authUser.username} (${req.authUser.role})`,
+            timestamp: now,
+        });
+        pushAudit(
+            refund,
+            req.authUser,
+            'Refunded to Wallet',
+            `₹${customAmount} credited to ${customer.username} | New Balance: ₹${customer.walletBalance} | Ref: ${txnRef}`
+        );
+        await refund.save();
+
+        notifyCustomer(
+            customer._id,
+            `₹${customAmount} Refunded to Wallet`,
+            note || `Your refund ${refund.refundId} (₹${customAmount}) has been added to your FoodExpress Wallet.`,
+            { refundId: refund.refundId, url: '/#refund-support' }
+        );
+
+        return res.json({
+            success: true,
+            message: `₹${customAmount} refunded to ${customer.username}'s FoodExpress Wallet.`,
+            refund,
+            newWalletBalance: customer.walletBalance,
+        });
+    } catch (err) {
+        console.error('[Wallet Refund Error]', err);
+        return res.status(500).json({ success: false, message: 'Failed to process wallet refund.', error: err.message });
+    }
+});
+
+// POST /api/admin/support/refunds/:refundId/message -> Send a message to customer on a refund request
+router.post('/refunds/:refundId/message', async (req, res) => {
+    try {
+        const refund = await findRefundByKey(req.params.refundId, false);
+        if (!refund) {
+            return res.status(404).json({ success: false, message: 'Refund request not found.' });
+        }
+        const message = String(req.body?.message || '').trim().slice(0, 600);
+        if (message.length < 3) {
+            return res.status(400).json({ success: false, message: 'Please type a message (at least 3 characters).' });
+        }
+
+        const now = new Date();
+        refund.adminNote = message;
+        refund.history.push({
+            status: refund.status,
+            note: `Message from Support: ${message}`,
+            actor: `${req.authUser.username} (${req.authUser.role})`,
+            timestamp: now,
+        });
+        pushAudit(refund, req.authUser, 'Refund Message Sent', message.slice(0, 120));
+        await refund.save();
+
+        notifyCustomer(
+            refund.userId,
+            `Update on Refund ${refund.refundId}`,
+            message.slice(0, 120),
+            { refundId: refund.refundId, url: '/#refund-support' }
+        );
+
+        return res.json({
+            success: true,
+            message: 'Message sent to customer.',
+            refund,
+        });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: 'Failed to send refund message.', error: err.message });
+    }
+});
+
+// GET /api/admin/support/chats -> All customer live chat conversations for admin management
+router.get('/chats', async (req, res) => {
+    try {
+        const { status = 'All' } = req.query || {};
+        const query = status && status !== 'All' ? { status: String(status).trim() } : {};
+        const conversations = await SupportChat.find(query)
+            .sort({ updatedAt: -1, createdAt: -1 })
+            .lean();
+        return res.json({ success: true, conversations });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: 'Failed to load support chats.', error: err.message });
+    }
+});
+
+// POST /api/admin/support/chats/:conversationId/reply -> Admin replies to a live chat conversation
+router.post('/chats/:conversationId/reply', async (req, res) => {
+    try {
+        const key = String(req.params.conversationId || '').trim();
+        const text = String(req.body?.text || '').trim().slice(0, 2000);
+        if (!text) {
+            return res.status(400).json({ success: false, message: 'Reply text cannot be empty.' });
+        }
+
+        const conv = await SupportChat.findOne({ conversationId: key });
+        if (!conv) {
+            return res.status(404).json({ success: false, message: 'Conversation not found.' });
+        }
+        if (conv.status === 'ended') {
+            return res.status(400).json({ success: false, message: 'This conversation has already ended.' });
+        }
+
+        conv.messages.push({
+            senderRole: 'agent',
+            senderName: `${req.authUser.username} (Support)`,
+            senderId: String(req.authUser.id),
+            text,
+            attachment: null,
+            status: 'delivered',
+            createdAt: new Date(),
+        });
+        await conv.save();
+
+        notifyCustomer(
+            conv.userId,
+            `New Support Chat Message`,
+            text.slice(0, 120),
+            { conversationId: conv.conversationId, url: '/#support-chat' }
+        );
+
+        return res.json({ success: true, message: 'Chat reply sent.', conversation: conv });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: 'Failed to send chat reply.', error: err.message });
+    }
+});
+
+// PATCH /api/admin/support/chats/:conversationId/end -> Admin ends a live chat conversation
+router.patch('/chats/:conversationId/end', async (req, res) => {
+    try {
+        const key = String(req.params.conversationId || '').trim();
+        const conv = await SupportChat.findOne({ conversationId: key });
+        if (!conv) {
+            return res.status(404).json({ success: false, message: 'Conversation not found.' });
+        }
+        conv.status = 'ended';
+        conv.endedAt = new Date();
+        conv.endedBy = `${req.authUser.username} (${req.authUser.role})`;
+        await conv.save();
+        return res.json({ success: true, message: 'Conversation ended.', conversation: conv });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: 'Failed to end conversation.', error: err.message });
     }
 });
 

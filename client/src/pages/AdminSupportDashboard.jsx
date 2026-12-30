@@ -4,7 +4,7 @@ import {
     FaHeadset, FaSync, FaTicketAlt, FaFolderOpen, FaSpinner,
     FaCheckCircle, FaMoneyBillWave, FaClock, FaSearch, FaTimes,
     FaPaperPlane, FaLock, FaHistory, FaChartBar, FaUserTie, FaShieldAlt,
-    FaStar, FaThumbsUp, FaThumbsDown
+    FaStar, FaThumbsUp, FaThumbsDown, FaComments
 } from 'react-icons/fa';
 import {
     ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -21,6 +21,9 @@ import {
     fetchAdminRefunds,
     updateAdminRefundStatus,
     fetchAdminFeedbackAnalytics,
+    fetchAdminSupportChats,
+    replyAdminSupportChat,
+    endAdminSupportChat,
 } from '../services/adminSupportApi';
 import './AdminSupportDashboard.css';
 
@@ -84,7 +87,14 @@ const formatResolutionTime = (hrs) => {
     return `${(hrs / 24).toFixed(1)}d`;
 };
 
-const AdminSupportDashboard = () => {
+const QUICK_REPLY_PRESETS = [
+    'We are checking this with the restaurant and will update you shortly.',
+    'We have refunded the amount to your FoodExpress Wallet.',
+    'Could you please share a clear photo of the item or packaging?',
+    'Thank you for your patience. Your issue has now been resolved.',
+];
+
+const AdminSupportDashboard = ({ onOpenRefunds }) => {
     const [activeSubTab, setActiveSubTab] = useState('overview');
     const [volumeMode, setVolumeMode] = useState('daily');
     const [loading, setLoading] = useState(true);
@@ -94,6 +104,9 @@ const AdminSupportDashboard = () => {
     const [overview, setOverview] = useState(null);
     const [tickets, setTickets] = useState([]);
     const [refunds, setRefunds] = useState([]);
+    const [chats, setChats] = useState([]);
+    const [activeChat, setActiveChat] = useState(null);
+    const [chatReplyText, setChatReplyText] = useState('');
     const [feedbackAnalytics, setFeedbackAnalytics] = useState(null);
 
     // Ticket filters
@@ -185,11 +198,25 @@ const AdminSupportDashboard = () => {
         }
     }, []);
 
+    const loadChats = useCallback(async () => {
+        try {
+            const list = await fetchAdminSupportChats();
+            setChats(list);
+            setActiveChat((prev) => prev ? (list.find((c) => c.conversationId === prev.conversationId) || prev) : null);
+        } catch (err) {
+            if (err.response?.status === 401 || err.response?.status === 403) {
+                setAuthError(err.response?.data?.message || 'Access denied.');
+            } else {
+                toast.error(err.response?.data?.message || 'Failed to load live chats.');
+            }
+        }
+    }, []);
+
     const refreshAll = useCallback(async () => {
         setLoading(true);
-        await Promise.all([loadOverview(), loadTickets(), loadRefunds(), loadFeedbackAnalytics()]);
+        await Promise.all([loadOverview(), loadTickets(), loadRefunds(), loadFeedbackAnalytics(), loadChats()]);
         setLoading(false);
-    }, [loadOverview, loadTickets, loadRefunds, loadFeedbackAnalytics]);
+    }, [loadOverview, loadTickets, loadRefunds, loadFeedbackAnalytics, loadChats]);
 
     useEffect(() => {
         refreshAll();
@@ -281,6 +308,51 @@ const AdminSupportDashboard = () => {
         }
     };
 
+    const handleSendChatReply = async (e) => {
+        e.preventDefault();
+        if (!activeChat || !chatReplyText.trim()) return;
+        setActionBusy(true);
+        try {
+            const res = await replyAdminSupportChat(activeChat.conversationId, chatReplyText.trim());
+            toast.success(res.message || 'Chat reply sent.');
+            setChatReplyText('');
+            setActiveChat(res.conversation);
+            loadChats();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Could not send chat reply.');
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
+    const handleEndChat = async (conversationId) => {
+        setActionBusy(true);
+        try {
+            const res = await endAdminSupportChat(conversationId);
+            toast.success(res.message || 'Conversation ended.');
+            setActiveChat(res.conversation);
+            loadChats();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to end chat.');
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
+    const handleQuickTicketStatus = async (ticketId, nextStatus) => {
+        setActionBusy(true);
+        try {
+            const res = await updateAdminTicketStatus(ticketId, nextStatus, `Quick status update to ${nextStatus}`);
+            toast.success(res.message || `Ticket marked ${nextStatus}`);
+            loadTickets();
+            loadOverview();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Status update failed.');
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
     const openRefundModal = (refund) => {
         setSelectedRefund(refund);
         setRefundActionNote(refund.adminNote || '');
@@ -359,9 +431,16 @@ const AdminSupportDashboard = () => {
                         Live MongoDB tickets, customer complaints, refund reviews, analytics, and staff audit history.
                     </p>
                 </div>
-                <button className="asd-refresh-btn" onClick={refreshAll} disabled={loading}>
-                    <FaSync className={loading ? 'fa-spin' : ''} /> Refresh Data
-                </button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {onOpenRefunds && (
+                        <button className="asd-btn asd-btn-primary" onClick={onOpenRefunds}>
+                            <FaMoneyBillWave /> Open Refunds Page
+                        </button>
+                    )}
+                    <button className="asd-refresh-btn" onClick={refreshAll} disabled={loading}>
+                        <FaSync className={loading ? 'fa-spin' : ''} /> Refresh Data
+                    </button>
+                </div>
             </div>
 
             {/* 6 Real Overview KPIs */}
@@ -434,6 +513,12 @@ const AdminSupportDashboard = () => {
                     onClick={() => { setActiveSubTab('tickets'); loadTickets(); }}
                 >
                     <FaTicketAlt /> Tickets <span className="asd-badge-count">{tickets.length}</span>
+                </button>
+                <button
+                    className={`asd-tab ${activeSubTab === 'chats' ? 'active' : ''}`}
+                    onClick={() => { setActiveSubTab('chats'); loadChats(); }}
+                >
+                    <FaComments /> Live Chats <span className="asd-badge-count">{chats.filter((c) => c.status === 'active').length}</span>
                 </button>
                 <button
                     className={`asd-tab ${activeSubTab === 'refunds' ? 'active' : ''}`}
@@ -625,14 +710,142 @@ const AdminSupportDashboard = () => {
                                             <td><span className={statusPillClass(t.status)}>{t.status}</span></td>
                                             <td style={{ fontSize: '11.5px', color: '#666' }}>{formatDate(t.updatedAt || t.createdAt)}</td>
                                             <td>
-                                                <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => openTicketModal(t.ticketId)}>
-                                                    Manage
-                                                </button>
+                                                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                                                    {t.status === 'Open' && (
+                                                        <button
+                                                            className="asd-btn asd-btn-primary asd-btn-sm"
+                                                            disabled={actionBusy}
+                                                            onClick={() => handleQuickTicketStatus(t.ticketId, 'In Progress')}
+                                                        >
+                                                            Start
+                                                        </button>
+                                                    )}
+                                                    {!['Resolved', 'Closed'].includes(t.status) && (
+                                                        <button
+                                                            className="asd-btn asd-btn-success asd-btn-sm"
+                                                            disabled={actionBusy}
+                                                            onClick={() => handleQuickTicketStatus(t.ticketId, 'Resolved')}
+                                                        >
+                                                            Resolve
+                                                        </button>
+                                                    )}
+                                                    <button className="asd-btn asd-btn-outline asd-btn-sm" onClick={() => openTicketModal(t.ticketId)}>
+                                                        Manage
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* LIVE CHATS MANAGEMENT */}
+            {activeSubTab === 'chats' && (
+                <div className="asd-detail-grid" style={{ gridTemplateColumns: 'minmax(260px, 340px) 1fr' }}>
+                    <div className="asd-panel" style={{ padding: 10 }}>
+                        <h3 className="asd-panel-title" style={{ margin: '4px 6px 10px' }}>All Customer Conversations ({chats.length})</h3>
+                        {chats.length === 0 ? (
+                            <div className="asd-empty">No live chat conversations yet.</div>
+                        ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 460, overflowY: 'auto' }}>
+                                {chats.map((c) => (
+                                    <button
+                                        key={c.conversationId}
+                                        type="button"
+                                        onClick={() => { setActiveChat(c); setChatReplyText(''); }}
+                                        style={{
+                                            textAlign: 'left',
+                                            background: activeChat?.conversationId === c.conversationId ? '#FFF2E5' : '#FFFFFF',
+                                            border: activeChat?.conversationId === c.conversationId ? '1px solid #F47721' : '1px solid #EFE8DF',
+                                            borderRadius: 8,
+                                            padding: '10px 12px',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                                            <strong style={{ fontSize: 13 }}>{c.userName}</strong>
+                                            <span className={statusPillClass(c.status === 'active' ? 'open' : 'closed')}>
+                                                {c.status === 'active' ? 'Active' : 'Ended'}
+                                            </span>
+                                        </div>
+                                        <div style={{ fontSize: 11.5, color: '#666', marginTop: 3 }}>{c.subject} • {c.conversationId}</div>
+                                        <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>
+                                            {(c.messages || []).length} messages · {formatDate(c.updatedAt)}
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="asd-panel">
+                        {!activeChat ? (
+                            <div className="asd-empty">Select a conversation on the left to view messages and reply.</div>
+                        ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                <div className="asd-panel-head" style={{ marginBottom: 0 }}>
+                                    <div>
+                                        <h3 className="asd-panel-title">{activeChat.userName} — {activeChat.subject}</h3>
+                                        <div style={{ fontSize: 11.5, color: '#777' }}>{activeChat.conversationId}</div>
+                                    </div>
+                                    {activeChat.status === 'active' && (
+                                        <button
+                                            className="asd-btn asd-btn-danger asd-btn-sm"
+                                            disabled={actionBusy}
+                                            onClick={() => handleEndChat(activeChat.conversationId)}
+                                        >
+                                            End Chat
+                                        </button>
+                                    )}
+                                </div>
+
+                                <div className="asd-msg-list" style={{ maxHeight: 340 }}>
+                                    {(activeChat.messages || []).length === 0 ? (
+                                        <div style={{ fontSize: 12.5, color: '#777' }}>No messages yet.</div>
+                                    ) : (
+                                        activeChat.messages.map((m, idx) => (
+                                            <div key={idx} className={`asd-msg ${m.senderRole === 'agent' ? 'support' : 'customer'}`}>
+                                                <div className="asd-msg-meta">
+                                                    <span>{m.senderName}</span>
+                                                    <span>{formatDate(m.createdAt)}</span>
+                                                </div>
+                                                {m.text && <div>{m.text}</div>}
+                                                {m.attachment?.dataUrl && (
+                                                    <img
+                                                        src={m.attachment.dataUrl}
+                                                        alt="Chat attachment"
+                                                        className="asd-evidence-img"
+                                                        style={{ marginTop: 6 }}
+                                                        onClick={() => setLightboxImg(m.attachment.dataUrl)}
+                                                    />
+                                                )}
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+
+                                {activeChat.status === 'active' ? (
+                                    <form onSubmit={handleSendChatReply} style={{ display: 'flex', gap: 8 }}>
+                                        <input
+                                            className="asd-input"
+                                            placeholder="Reply to customer live chat..."
+                                            value={chatReplyText}
+                                            onChange={(e) => setChatReplyText(e.target.value)}
+                                        />
+                                        <button className="asd-btn asd-btn-primary" type="submit" disabled={actionBusy}>
+                                            <FaPaperPlane /> Send
+                                        </button>
+                                    </form>
+                                ) : (
+                                    <div style={{ fontSize: 12, color: '#777' }}>
+                                        Ended {activeChat.endedAt ? `on ${formatDate(activeChat.endedAt)}` : ''} {activeChat.endedBy ? `by ${activeChat.endedBy}` : ''}.
+                                    </div>
+                                )}
+                            </div>
                         )}
                     </div>
                 </div>
@@ -1016,6 +1229,19 @@ const AdminSupportDashboard = () => {
                                         )}
                                     </div>
                                     <form onSubmit={handleSendReply} style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                            {QUICK_REPLY_PRESETS.map((preset) => (
+                                                <button
+                                                    key={preset}
+                                                    type="button"
+                                                    className="asd-btn asd-btn-outline asd-btn-sm"
+                                                    style={{ fontSize: 11, fontWeight: 500 }}
+                                                    onClick={() => setReplyText(preset)}
+                                                >
+                                                    {preset.slice(0, 34)}…
+                                                </button>
+                                            ))}
+                                        </div>
                                         <textarea
                                             className="asd-textarea"
                                             rows={2}

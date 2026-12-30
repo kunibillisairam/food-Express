@@ -87,3 +87,63 @@ export const fetchAdminFeedbackAnalytics = async (token) => {
     });
     return res.data;
 };
+
+export const fetchAdminRefundSummary = async (token) => {
+    const res = await axios.get(`${API_BASE_URL}/api/admin/support/refunds/summary`, {
+        headers: getHeaders(token),
+    });
+    return res.data?.summary || null;
+};
+
+export const issueAdminWalletRefund = async (refundId, payload = {}, token) => {
+    const res = await axios.post(
+        `${API_BASE_URL}/api/admin/support/refunds/${encodeURIComponent(refundId)}/wallet-refund`,
+        payload,
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};
+
+export const sendAdminRefundMessage = async (refundId, message, token) => {
+    const res = await axios.post(
+        `${API_BASE_URL}/api/admin/support/refunds/${encodeURIComponent(refundId)}/message`,
+        { message },
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};
+
+export const issueAdminDirectRefund = async (payload, token) => {
+    const res = await axios.post(
+        `${API_BASE_URL}/api/admin/support/refunds/manual`,
+        payload,
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};
+
+export const fetchAdminSupportChats = async (params = {}, token) => {
+    const res = await axios.get(`${API_BASE_URL}/api/admin/support/chats`, {
+        params,
+        headers: getHeaders(token),
+    });
+    return Array.isArray(res.data?.conversations) ? res.data.conversations : [];
+};
+
+export const replyAdminSupportChat = async (conversationId, text, token) => {
+    const res = await axios.post(
+        `${API_BASE_URL}/api/admin/support/chats/${encodeURIComponent(conversationId)}/reply`,
+        { text },
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};
+
+export const endAdminSupportChat = async (conversationId, token) => {
+    const res = await axios.patch(
+        `${API_BASE_URL}/api/admin/support/chats/${encodeURIComponent(conversationId)}/end`,
+        {},
+        { headers: getHeaders(token) }
+    );
+    return res.data;
+};
