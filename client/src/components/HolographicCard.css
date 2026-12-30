@@ -204,3 +204,25 @@
         font-size: 13px;
     }
 }
+
+/* Phase 9: Prevent badge/heart overlap & awkward delivery-time wrapping */
+.holo-card .offer-badge {
+    max-width: calc(100% - 56px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.holo-card .food-delivery-time {
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .holo-card .favorite-btn {
+        min-width: 38px;
+        min-height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+}

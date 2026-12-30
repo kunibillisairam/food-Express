@@ -155,3 +155,20 @@
 .fe-coupon-copy-btn:hover {
     color: #F47721;
 }
+
+/* Phase 9: Comfortable touch target on coupon copy buttons */
+.fe-coupon-copy-btn {
+    min-width: 38px;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+}
+
+@media (max-width: 400px) {
+    .fe-offers-view-all {
+        white-space: nowrap;
+        min-height: 38px;
+    }
+}
