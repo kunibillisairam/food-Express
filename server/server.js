@@ -1595,7 +1595,7 @@ app.post('/api/orders', async (req, res) => {
 // GET /api/campaigns - Get all campaigns
 app.get('/api/campaigns', async (req, res) => {
     try {
-        const campaigns = await Campaign.find().sort({ createdAt: -1 });
+        const campaigns = await Campaign.find().sort({ createdAt: -1 }).lean();
         res.json(campaigns);
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -1841,7 +1841,7 @@ app.get('/api/menu', async (req, res) => {
     try {
         // Cache for 5 minutes (300 seconds)
         res.set('Cache-Control', 'public, max-age=300');
-        const menu = await Menu.find({ isAvailable: true }).sort({ category: 1, name: 1 });
+        const menu = await Menu.find({ isAvailable: true }).sort({ category: 1, name: 1 }).lean();
         res.json(menu);
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -1853,7 +1853,7 @@ app.get('/api/admin/menu', async (req, res) => {
     try {
         // Simple security: Check if username param is admin (Optional but good)
         // For now, returning all for the admin dashboard
-        const menu = await Menu.find({}).sort({ createdAt: -1 });
+        const menu = await Menu.find({}).sort({ createdAt: -1 }).lean();
         res.json(menu);
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -1934,7 +1934,7 @@ app.delete('/api/admin/menu/:id', async (req, res) => {
 // GET /api/coupons - Get all coupons (Admin)
 app.get('/api/coupons', async (req, res) => {
     try {
-        const coupons = await Coupon.find().sort({ createdAt: -1 });
+        const coupons = await Coupon.find().sort({ createdAt: -1 }).lean();
         res.json(coupons);
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -3351,7 +3351,7 @@ app.post('/api/users/clear-fcm-tokens', async (req, res) => {
 // GET /api/reviews -> Get all reviews (for averages)
 app.get('/api/reviews', async (req, res) => {
     try {
-        const reviews = await Review.find();
+        const reviews = await Review.find().limit(500).lean();
         res.json(reviews);
     } catch (err) {
         res.status(500).json({ error: err.message });

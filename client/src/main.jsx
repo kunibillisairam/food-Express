@@ -7,6 +7,9 @@ import './styles/theme.css'
 import './styles/design-system.css'
 import App from './App.jsx'
 
+// Prevent hung network requests from blocking UI indefinitely
+axios.defaults.timeout = 15000;
+
 // Automatically attach signed authToken to all outgoing API requests
 axios.interceptors.request.use((config) => {
   try {

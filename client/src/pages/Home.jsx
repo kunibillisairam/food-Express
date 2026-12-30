@@ -160,14 +160,16 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                 }
             }
 
+            const controller = new AbortController();
             try {
-                const res = await axios.get(`${API_BASE_URL}/api/menu`);
+                const res = await axios.get(`${API_BASE_URL}/api/menu`, { signal: controller.signal });
                 setFoodItems(res.data);
                 localStorage.setItem("menu", JSON.stringify(res.data));
                 const uniqueCats = ["All", ...new Set(res.data.map(item => item.category))];
                 setDerivedCategories(uniqueCats);
                 setError(null);
             } catch (err) {
+                if (axios.isCancel(err) || err.name === 'CanceledError') return;
                 console.error("Failed to fetch menu", err);
                 if (!cachedMenu) {
                     setError("Failed to load menu. Please check your connection.");
@@ -175,8 +177,11 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
             } finally {
                 setLoading(false);
             }
+            return () => controller.abort();
         };
-        fetchMenu();
+        let cleanup;
+        fetchMenu().then((fn) => { cleanup = fn; });
+        return () => { if (cleanup) cleanup(); };
     }, []);
 
     // Fetch ratings summary (instant from device cache, silent refresh from DB)
@@ -186,9 +191,10 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
             setRatings(cachedRatings);
         }
 
+        const controller = new AbortController();
         const fetchRatings = async () => {
             try {
-                const res = await axios.get(`${API_BASE_URL}/api/reviews/summary`);
+                const res = await axios.get(`${API_BASE_URL}/api/reviews/summary`, { signal: controller.signal });
                 const ratingMap = {};
                 if (Array.isArray(res.data)) {
                     res.data.forEach(item => {
@@ -203,6 +209,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                 setRatings(ratingMap);
                 writePublicCache('ratings_summary', ratingMap);
             } catch (err) {
+                if (axios.isCancel(err) || err.name === 'CanceledError') return;
                 console.error("Failed to fetch ratings", err);
             }
         };
@@ -220,7 +227,10 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
             });
         };
         window.addEventListener('fe-ratings-updated', handleRatingsUpdated);
-        return () => window.removeEventListener('fe-ratings-updated', handleRatingsUpdated);
+        return () => {
+            controller.abort();
+            window.removeEventListener('fe-ratings-updated', handleRatingsUpdated);
+        };
     }, []);
 
     // Fetch active coupons for Exclusive Offers strip (instant from device cache)
