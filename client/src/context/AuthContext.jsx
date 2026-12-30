@@ -3,6 +3,7 @@ import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import API_BASE_URL from '../config';
 import { clearCachedAddresses } from '../services/addressApi';
+import { clearUserDeviceCache, writeDeviceCache } from '../utils/deviceCache';
 
 export const AuthContext = createContext();
 
@@ -248,6 +249,7 @@ export const AuthProvider = ({ children }) => {
 
         // 1. Immediately clear local session so UI transitions to Login in < 1 ms (no white screen)
         clearCachedAddresses(user);
+        clearUserDeviceCache(user);
         localStorage.removeItem('fcmToken');
         localStorage.removeItem('authToken');
         localStorage.removeItem('user');
@@ -299,6 +301,7 @@ export const AuthProvider = ({ children }) => {
             const updatedUser = { ...user, favorites: newFavorites };
             setUser(updatedUser);
             localStorage.setItem('user', JSON.stringify(updatedUser));
+            writeDeviceCache('favorites', updatedUser, newFavorites);
             return { success: true, isFavorite: newFavorites.includes(idStr) };
         } catch (err) {
             console.error("Failed to toggle favorite", err);

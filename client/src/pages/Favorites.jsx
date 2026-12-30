@@ -5,27 +5,62 @@ import { FiHeart, FiShoppingCart, FiTrash2 } from 'react-icons/fi';
 import axios from 'axios';
 import API_BASE_URL from '../config';
 import { toast } from 'react-hot-toast';
+import { readDeviceCache, writeDeviceCache } from '../utils/deviceCache';
 import './CustomerPages.css';
 
 const Favorites = ({ setView }) => {
-    const { user, toggleFavorite } = useContext(AuthContext);
+    const { user, toggleFavorite, syncLocalUser } = useContext(AuthContext);
     const { addToCart } = useContext(CartContext);
-    const [menuItems, setMenuItems] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [menuItems, setMenuItems] = useState(() => {
+        try {
+            const cached = localStorage.getItem('menu');
+            const parsed = cached ? JSON.parse(cached) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    });
+    const [loading, setLoading] = useState(() => {
+        try {
+            const cached = localStorage.getItem('menu');
+            const parsed = cached ? JSON.parse(cached) : [];
+            return !(Array.isArray(parsed) && parsed.length > 0);
+        } catch {
+            return true;
+        }
+    });
 
     useEffect(() => {
+        // 1. Sync latest menu in background and cache it on device
         axios.get(`${API_BASE_URL}/api/menu`)
-            .then(res => setMenuItems(Array.isArray(res.data) ? res.data : []))
-            .catch(() => {
-                try {
-                    const cached = localStorage.getItem('menu');
-                    if (cached) setMenuItems(JSON.parse(cached) || []);
-                } catch {
-                    setMenuItems([]);
+            .then(res => {
+                if (Array.isArray(res.data)) {
+                    setMenuItems(res.data);
+                    try {
+                        localStorage.setItem('menu', JSON.stringify(res.data));
+                    } catch { /* ignore */ }
                 }
             })
+            .catch(() => { /* keep cached menu */ })
             .finally(() => setLoading(false));
-    }, []);
+
+        // 2. Load cached favorites instantly & refresh latest from MongoDB
+        if (user?.username) {
+            const cachedFavs = readDeviceCache('favorites', user);
+            if (Array.isArray(cachedFavs) && (!Array.isArray(user.favorites) || user.favorites.length === 0)) {
+                syncLocalUser && syncLocalUser({ favorites: cachedFavs });
+            }
+            axios.get(`${API_BASE_URL}/api/users/${encodeURIComponent(user.username)}/favorites`)
+                .then(res => {
+                    if (Array.isArray(res.data)) {
+                        const normalized = res.data.map(String);
+                        writeDeviceCache('favorites', user, normalized);
+                        if (syncLocalUser) syncLocalUser({ favorites: normalized });
+                    }
+                })
+                .catch(() => { /* keep cached favorites */ });
+        }
+    }, [user?._id, user?.username]);
 
     if (!user) {
         return (

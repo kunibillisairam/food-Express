@@ -3,6 +3,7 @@ import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { AuthContext } from '../context/AuthContext';
 import API_BASE_URL from '../config';
+import { readDeviceCache, writeDeviceCache } from '../utils/deviceCache';
 
 const RATING_LABELS = {
     1: 'Poor',
@@ -124,19 +125,37 @@ const getRatingKey = (orderId, itemName) =>
     `${String(orderId || '').trim()}::${String(itemName || '').trim().toLowerCase()}`;
 
 const MyOrders = ({ setView }) => {
-    const [orders, setOrders] = useState([]);
-    const [loading, setLoading] = useState(true);
     const { user, updateUser } = useContext(AuthContext);
+    const [orders, setOrders] = useState(() => {
+        const cached = readDeviceCache('orders', user);
+        return Array.isArray(cached) ? cached : [];
+    });
+    const [loading, setLoading] = useState(() => {
+        if (!user) return false;
+        return !Array.isArray(readDeviceCache('orders', user));
+    });
     const [reviewTarget, setReviewTarget] = useState(null); // { orderId, item, existingRating, existingComment }
     const [submittingReview, setSubmittingReview] = useState(false);
-    const [userRatings, setUserRatings] = useState({}); // { 'orderId::foodname': { rating, comment } }
+    const [userRatings, setUserRatings] = useState(() => {
+        const cached = readDeviceCache('ratings', user);
+        return cached && typeof cached === 'object' ? cached : {};
+    }); // { 'orderId::foodname': { rating, comment } }
     const [cancellingId, setCancellingId] = useState(null);
     const [error, setError] = useState(null);
 
     useEffect(() => {
         let intervalId;
         if (user) {
-            fetchOrders(true);
+            const cachedOrders = readDeviceCache('orders', user);
+            if (Array.isArray(cachedOrders)) {
+                setOrders(cachedOrders);
+                setLoading(false);
+            }
+            const cachedRatings = readDeviceCache('ratings', user);
+            if (cachedRatings && typeof cachedRatings === 'object') {
+                setUserRatings(cachedRatings);
+            }
+            fetchOrders(!Array.isArray(cachedOrders));
             fetchUserRatings();
             intervalId = setInterval(() => fetchOrders(false), 8000);
         } else {
@@ -145,7 +164,7 @@ const MyOrders = ({ setView }) => {
         return () => {
             if (intervalId) clearInterval(intervalId);
         };
-    }, [user]);
+    }, [user?._id, user?.username]);
 
     const fetchUserRatings = async () => {
         if (!user?.username) return;
@@ -162,6 +181,7 @@ const MyOrders = ({ setView }) => {
                 }
             });
             setUserRatings(map);
+            writeDeviceCache('ratings', user, map);
         } catch (err) {
             console.error("Failed to fetch user ratings", err);
         }
@@ -195,10 +215,14 @@ const MyOrders = ({ setView }) => {
             });
 
             const key = getRatingKey(orderId, item.name);
-            setUserRatings(prev => ({
-                ...prev,
-                [key]: { rating: Number(rating), comment: (comment || '').trim() }
-            }));
+            setUserRatings(prev => {
+                const next = {
+                    ...prev,
+                    [key]: { rating: Number(rating), comment: (comment || '').trim() }
+                };
+                writeDeviceCache('ratings', user, next);
+                return next;
+            });
 
             // Broadcast live average update to Home / FoodDetails
             const avg = res.data?.averageRating;
@@ -235,6 +259,7 @@ const MyOrders = ({ setView }) => {
 
             if (Array.isArray(res.data)) {
                 setOrders(res.data);
+                writeDeviceCache('orders', user, res.data);
             } else {
                 console.error("Received non-array data for orders:", res.data);
                 setOrders([]);

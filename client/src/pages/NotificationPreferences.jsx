@@ -5,6 +5,7 @@ import { FiArrowLeft, FiCheck, FiChevronDown, FiBell } from 'react-icons/fi';
 import { AuthContext } from '../context/AuthContext';
 import API_BASE_URL from '../config';
 import { registerForPush } from '../utils/notifications';
+import { readDeviceCache, writeDeviceCache } from '../utils/deviceCache';
 import './NotificationPreferences.css';
 
 const CHANNELS = [
@@ -90,9 +91,15 @@ const buildDefaultPrefs = () => {
 const NotificationPreferences = ({ setView }) => {
     const { user, syncLocalUser } = useContext(AuthContext);
     const [activeChannel, setActiveChannel] = useState('push');
-    const [prefs, setPrefs] = useState(() => buildDefaultPrefs());
+    const [prefs, setPrefs] = useState(() => {
+        const cached = readDeviceCache('notification_prefs', user);
+        return cached && typeof cached === 'object' ? cached : buildDefaultPrefs();
+    });
     const [expandedId, setExpandedId] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => {
+        if (!user?.username) return false;
+        return !readDeviceCache('notification_prefs', user);
+    });
     const [saveState, setSaveState] = useState('idle'); // 'idle' | 'saving' | 'saved'
     const [enablingPush, setEnablingPush] = useState(false);
     const [browserPerm, setBrowserPerm] = useState(() =>
@@ -104,21 +111,30 @@ const NotificationPreferences = ({ setView }) => {
             setLoading(false);
             return;
         }
-        setLoading(true);
+        const cached = readDeviceCache('notification_prefs', user);
+        if (cached && typeof cached === 'object') {
+            setPrefs(cached);
+            setLoading(false);
+        } else {
+            setLoading(true);
+        }
         try {
             const res = await axios.get(
                 `${API_BASE_URL}/api/users/${encodeURIComponent(user.username)}/notification-preferences`
             );
             if (res.data?.preferences) {
                 setPrefs(res.data.preferences);
+                writeDeviceCache('notification_prefs', user, res.data.preferences);
             }
         } catch (err) {
             console.error('Failed to load notification preferences:', err);
-            toast.error('Could not load saved notification preferences.');
+            if (!cached) {
+                toast.error('Could not load saved notification preferences.');
+            }
         } finally {
             setLoading(false);
         }
-    }, [user?.username]);
+    }, [user?._id, user?.username]);
 
     useEffect(() => {
         loadPreferences();
@@ -134,6 +150,7 @@ const NotificationPreferences = ({ setView }) => {
             );
             const saved = res.data?.preferences || nextPrefs;
             setPrefs(saved);
+            writeDeviceCache('notification_prefs', user, saved);
             if (syncLocalUser) {
                 syncLocalUser({ notificationPreferences: saved });
             }

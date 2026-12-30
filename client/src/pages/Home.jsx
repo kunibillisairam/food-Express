@@ -5,6 +5,7 @@ import API_BASE_URL from '../config';
 import { FaStar } from 'react-icons/fa';
 import { FiPercent, FiTruck, FiGift, FiCopy, FiCheck, FiClock, FiMapPin, FiRotateCw, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
+import { readDeviceCache, writeDeviceCache, readPublicCache, writePublicCache } from '../utils/deviceCache';
 
 const AboutUs = React.lazy(() => import('../components/AboutUs'));
 import HolographicCard from '../components/HolographicCard';
@@ -178,8 +179,13 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         fetchMenu();
     }, []);
 
-    // Fetch ratings summary (keyed by both numeric id and lowercase foodName)
+    // Fetch ratings summary (instant from device cache, silent refresh from DB)
     useEffect(() => {
+        const cachedRatings = readPublicCache('ratings_summary');
+        if (cachedRatings && typeof cachedRatings === 'object') {
+            setRatings(cachedRatings);
+        }
+
         const fetchRatings = async () => {
             try {
                 const res = await axios.get(`${API_BASE_URL}/api/reviews/summary`);
@@ -195,6 +201,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     });
                 }
                 setRatings(ratingMap);
+                writePublicCache('ratings_summary', ratingMap);
             } catch (err) {
                 console.error("Failed to fetch ratings", err);
             }
@@ -208,6 +215,7 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                 const next = { ...prev };
                 if (foodId > 0) next[foodId] = averageRating;
                 if (foodName) next[String(foodName).trim().toLowerCase()] = averageRating;
+                writePublicCache('ratings_summary', next);
                 return next;
             });
         };
@@ -215,51 +223,75 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
         return () => window.removeEventListener('fe-ratings-updated', handleRatingsUpdated);
     }, []);
 
-    // Fetch active coupons for Exclusive Offers strip
+    // Fetch active coupons for Exclusive Offers strip (instant from device cache)
     useEffect(() => {
+        const cachedCoupons = readPublicCache('coupons_active');
+        if (Array.isArray(cachedCoupons) && cachedCoupons.length > 0) {
+            setCoupons(cachedCoupons);
+        }
         axios.get(`${API_BASE_URL}/api/coupons/active`)
             .then(res => {
                 if (Array.isArray(res.data) && res.data.length > 0) {
                     setCoupons(res.data);
+                    writePublicCache('coupons_active', res.data);
                 }
             })
-            .catch(() => setCoupons([]));
+            .catch(() => {
+                if (!Array.isArray(cachedCoupons)) setCoupons([]);
+            });
     }, []);
 
-    // Fetch user's order history for Order Again section (shown only when available)
+    // Fetch user's order history for Order Again section (reuses device-cached orders)
     useEffect(() => {
         if (!user?.username) {
             setPastOrderItems([]);
             return;
         }
+        const applyOrderItems = (orderList) => {
+            if (!Array.isArray(orderList) || orderList.length === 0) {
+                setPastOrderItems([]);
+                return;
+            }
+            const seen = new Set();
+            const collected = [];
+            for (const order of orderList) {
+                if (!Array.isArray(order.items)) continue;
+                for (const item of order.items) {
+                    const key = (item.name || '').toLowerCase();
+                    if (!key || seen.has(key)) continue;
+                    seen.add(key);
+                    collected.push({
+                        ...item,
+                        id: item.id ?? item._id ?? key,
+                        imageUrl: item.imageUrl || item.image || '/images/veg_pizza.png',
+                        lastOrderDate: order.createdAt,
+                    });
+                    if (collected.length >= 8) break;
+                }
+                if (collected.length >= 8) break;
+            }
+            setPastOrderItems(collected);
+        };
+
+        const cachedOrders = readDeviceCache('orders', user);
+        if (Array.isArray(cachedOrders)) {
+            applyOrderItems(cachedOrders);
+        }
+
         axios.get(`${API_BASE_URL}/api/orders/user/${user.username}`)
             .then(res => {
                 if (!Array.isArray(res.data) || res.data.length === 0) {
                     setPastOrderItems([]);
+                    writeDeviceCache('orders', user, []);
                     return;
                 }
-                const seen = new Set();
-                const collected = [];
-                for (const order of res.data) {
-                    if (!Array.isArray(order.items)) continue;
-                    for (const item of order.items) {
-                        const key = (item.name || '').toLowerCase();
-                        if (!key || seen.has(key)) continue;
-                        seen.add(key);
-                        collected.push({
-                            ...item,
-                            id: item.id ?? item._id ?? key,
-                            imageUrl: item.imageUrl || item.image || '/images/veg_pizza.png',
-                            lastOrderDate: order.createdAt,
-                        });
-                        if (collected.length >= 8) break;
-                    }
-                    if (collected.length >= 8) break;
-                }
-                setPastOrderItems(collected);
+                writeDeviceCache('orders', user, res.data);
+                applyOrderItems(res.data);
             })
-            .catch(() => setPastOrderItems([]));
-    }, [user]);
+            .catch(() => {
+                if (!Array.isArray(cachedOrders)) setPastOrderItems([]);
+            });
+    }, [user?._id, user?.username]);
 
     useEffect(() => {
         const checkStandalone = () => {
