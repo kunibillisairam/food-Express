@@ -3,7 +3,7 @@ import { CartContext } from '../context/CartContext';
 import axios from 'axios';
 import API_BASE_URL from '../config';
 import { FaStar } from 'react-icons/fa';
-import { FiPercent, FiTruck, FiGift, FiCopy, FiCheck, FiClock, FiMapPin, FiRotateCw } from 'react-icons/fi';
+import { FiPercent, FiTruck, FiGift, FiCopy, FiCheck, FiClock, FiMapPin, FiRotateCw, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
 
 const AboutUs = React.lazy(() => import('../components/AboutUs'));
@@ -124,6 +124,13 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
     const [recFilter, setRecFilter] = useState('all');
     const [visibleCount, setVisibleCount] = useState(8);
     const sentinelRef = useRef(null);
+    const popularRowRef = useRef(null);
+
+    const scrollPopularRow = (direction) => {
+        if (!popularRowRef.current) return;
+        const step = Math.max(260, Math.round(popularRowRef.current.clientWidth * 0.72));
+        popularRowRef.current.scrollBy({ left: direction * step, behavior: 'smooth' });
+    };
 
     // Dynamic Menu Data (pre-seeded so category pills render immediately with zero CLS)
     const [foodItems, setFoodItems] = useState([]);
@@ -489,24 +496,44 @@ const Home = ({ activeCategory, setCategory, searchTerm, setSearchTerm, setView 
                     ))}
                 </div>
 
-                {/* 1. Popular Near You — Clean 2-col Mobile / 3-col Tablet / 4-col Laptop Dish Cards */}
+                {/* 1. Popular Near You — Single Horizontally Scrollable Row */}
                 {showDiscoverySections && bestsellerItems.length > 0 && (
                     <section className="fe-home-section" aria-label="Popular near you">
                         <div className="fe-section-header" style={{ alignItems: 'center' }}>
                             <h2 className="fe-section-title">Popular near you</h2>
-                            <button
-                                type="button"
-                                className="fe-section-action"
-                                onClick={() => {
-                                    const el = document.getElementById('recommended-section');
-                                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                }}
-                            >
-                                See all
-                            </button>
+                            <div className="fe-section-header-actions">
+                                <div className="fe-row-scroll-controls">
+                                    <button
+                                        type="button"
+                                        className="fe-row-scroll-btn"
+                                        aria-label="Scroll Popular near you left"
+                                        onClick={() => scrollPopularRow(-1)}
+                                    >
+                                        <FiChevronLeft size={16} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="fe-row-scroll-btn"
+                                        aria-label="Scroll Popular near you right"
+                                        onClick={() => scrollPopularRow(1)}
+                                    >
+                                        <FiChevronRight size={16} />
+                                    </button>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="fe-section-action"
+                                    onClick={() => {
+                                        const el = document.getElementById('recommended-section');
+                                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                    }}
+                                >
+                                    See all
+                                </button>
+                            </div>
                         </div>
 
-                        <div className="fe-popular-dish-grid">
+                        <div className="fe-popular-dish-grid" ref={popularRowRef}>
                             {bestsellerItems.slice(0, 8).map((item) => (
                                 <article
                                     key={`best-${item.id ?? item._id}`}
